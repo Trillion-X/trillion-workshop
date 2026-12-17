@@ -1,0 +1,270 @@
+{
+  "drafted_from": "tool:read-silently-mouthed-words-from-headphone-motion's own row (its words, input schema, sample runs and steps) and what its sample runs answered here; read it before relying on it",
+  "start_here": "Say to your AI: \"Turn words or sentences I mouth silently with my AirPods in into text my AIs can act on, from the AirPods' head motion alone: learn my own words from a few takes of each, read a new take as those words with how sure it is, and measure how well it works for me\", with {\"do\":\"train\",\"words\":{\"yes\":\"yes, do it\"},\"takes\":[{\"label\":\"yes\",\"samples\":[{\"t\":0,\"rr\":[0,0,0],\"ua\":[0,0,0]},{\"t\":0.1,\"rr\":[0.2,0.1,0],\"ua\":[0.01,0,0]},{\"t\":0.2,\"rr\":[-0.2,0,0.1],\"ua\":[0,0.01,0]},{\"t\":0.3,\"rr\":[0,0,0],\"ua\":[0,0,0.01]}]},{\"label\":\"yes\",\"samples\":[{\"t\":0,\"rr\":[0,0,0],\"ua\":[0,0,0]},{\"t\":0.1,\"rr\":[0.25,0.1,0],\"ua\":[0.012,0,0]},{\"t\":0.2,\"rr\":[-0.18,0,0.1],\"ua\":[0,0.011,0]},{\"t\":0.3 .... It runs tool:read-silently-mouthed-words-from-headphone-motion and answers {\"model\":{\"kind\":\"dtw-knn\",\"v\":1,\"opts\":{\"channels\":[\"rr.x\",\"rr.y\",\"rr.z\",\"ua.x\",\"ua.y\",\"ua.z\"],\"L\":96,\"hpHz\":1,\"band\":0.05,\"k\":3,\"norm\":\"clip\",\"threshold\":0.85,\"budNorm\":\"mirror\"},\"norm\":{\"mean\":[0,0,0,0,0,0],\"std\":[0.028948146970391796,0.008448848556935588,0.008146057034852277,0.0007672047896023344,0.0007768006609122419,0.0003780504257298394]},\"labels\":[\"none\",\"yes\"],\"words\":{\"yes\":\"yes, do ...",
+  "lists": [],
+  "no_lists_because": "It names no list of yours: it takes its input and answers, and keeps no row.",
+  "workflows": [],
+  "tools": [
+    "tool:read-silently-mouthed-words-from-headphone-motion",
+    "tool:record-headphone-motion-on-this-mac"
+  ],
+  "instructions": [
+    "1. Say to your AI: \"Turn words or sentences I mouth silently with my AirPods in into text my AIs can act on, from the AirPods' head motion alone: learn my own words from a few takes of each, read a new take as those words with how sure it is, and measure how well it works for me\", and give it do (train: takes to a model; read: a model and takes to words; measure: takes to how well they are told apart).",
+    "2. The AI calls do_one_thing_in_my_account at @tools with method tools:run, tool tool:read-silently-mouthed-words-from-headphone-motion and its input (the worked example shows one).",
+    "3. Read what comes back: train: { model, takes_per_label }. read: { readings: [{ words, label, confidence, accepted, top }] }. measure: { protocol, takes, right, accuracy, chance, per_session?, labels, confusion, coverage: [{ bar, fired, wrong, of, nothing_fired }], signal?: { shuffles, p_value, shuffled_accuracy_median, shuffled_accuracy_max } }. A refusal is { error } saying what to give instead."
+  ],
+  "worked_examples": [
+    {
+      "title": "Turn words I mouth with no sound into text, from my AirPods' head motion on its own sample",
+      "ask": "Turn words or sentences I mouth silently with my AirPods in into text my AIs can act on, from the AirPods' head motion alone: learn my own words from a few takes of each, read a new take as those words with how sure it is, and measure how well it works for me",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:read-silently-mouthed-words-from-headphone-motion",
+            "input": {
+              "do": "train",
+              "words": {
+                "yes": "yes, do it"
+              },
+              "takes": [
+                {
+                  "label": "yes",
+                  "samples": [
+                    {
+                      "t": 0,
+                      "rr": [
+                        0,
+                        0,
+                        0
+                      ],
+                      "ua": [
+                        0,
+                        0,
+                        0
+                      ]
+                    },
+                    {
+                      "t": 0.1,
+                      "rr": [
+                        0.2,
+                        0.1,
+                        0
+                      ],
+                      "ua": [
+                        0.01,
+                        0,
+                        0
+                      ]
+                    },
+                    {
+                      "t": 0.2,
+                      "rr": [
+                        -0.2,
+                        0,
+                        0.1
+                      ],
+                      "ua": [
+                        0,
+                        0.01,
+                        0
+                      ]
+                    },
+                    {
+                      "t": 0.3,
+                      "rr": [
+                        0,
+                        0,
+                        0
+                      ],
+                      "ua": [
+                        0,
+                        0,
+                        0.01
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "label": "yes",
+                  "samples": [
+                    {
+                      "t": 0,
+                      "rr": [
+                        0,
+                        0,
+                        0
+                      ],
+                      "ua": [
+                        0,
+                        0,
+                        0
+                      ]
+                    },
+                    {
+                      "t": 0.1,
+                      "rr": [
+                        0.25,
+                        0.1,
+                        0
+                      ],
+                      "ua": [
+                        0.012,
+                        0,
+                        0
+                      ]
+                    },
+                    {
+                      "t": 0.2,
+                      "rr": [
+                        -0.18,
+                        0,
+                        0.1
+                      ],
+                      "ua": [
+                        0,
+                        0.011,
+                        0
+                      ]
+                    },
+                    {
+                      "t": 0.3,
+                      "rr": [
+                        0,
+                        0,
+                        0
+                      ],
+                      "ua": [
+                        0,
+                        0,
+                        0.009
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "label": "none",
+                  "samples": [
+                    {
+                      "t": 0,
+                      "rr": [
+                        0,
+                        0,
+                        0
+                      ],
+                      "ua": [
+                        0,
+                        0,
+                        0
+                      ]
+                    },
+                    {
+                      "t": 0.1,
+                      "rr": [
+                        0.01,
+                        0,
+                        0
+                      ],
+                      "ua": [
+                        0,
+                        0,
+                        0
+                      ]
+                    },
+                    {
+                      "t": 0.2,
+                      "rr": [
+                        0,
+                        0.01,
+                        0
+                      ],
+                      "ua": [
+                        0,
+                        0,
+                        0
+                      ]
+                    },
+                    {
+                      "t": 0.3,
+                      "rr": [
+                        0,
+                        0,
+                        0.01
+                      ],
+                      "ua": [
+                        0,
+                        0,
+                        0
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "label": "none",
+                  "samples": [
+                    {
+                      "t": 0,
+                      "rr": [
+                        0,
+                        0,
+                        0
+                      ],
+                      "ua": [
+                        0,
+                        0,
+                        0
+                      ]
+                    },
+                    {
+                      "t": 0.1,
+                      "rr": [
+                        0,
+                        0.01,
+                        0
+                      ],
+                      "ua": [
+                        0,
+                        0,
+                        0
+                      ]
+                    },
+                    {
+                      "t": 0.2,
+                      "rr": [
+                        0.01,
+                        0,
+                        0
+                      ],
+                      "ua": [
+                        0,
+                        0,
+                        0
+                      ]
+                    },
+                    {
+                      "t": 0.3,
+                      "rr": [
+                        0,
+                        0,
+                        0
+                      ],
+                      "ua": [
+                        0,
+                        0,
+                        0.001
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "given": "The input {\"do\":\"train\",\"words\":{\"yes\":\"yes, do it\"},\"takes\":[{\"label\":\"yes\",\"samples\":[{\"t\":0,\"rr\":[0,0,0],\"ua\":[0,0,0]},{\"t\":0.1,\"rr\":[0.2,0.1,0],\"ua\":[0.01,0,0]},{\"t\":0.2,\"rr\":[-0.2,0,0.1],\"ua\":[0,0.01,0]},{\"t\":0.3,\"rr\":[0,0,0],\"ua\":[0,0,0.01]}]},{\"label\":\"yes\",\"samples\":[{\"t\":0,\"rr\":[0,0,0],\"ua\":[0,0,0]},{\"t\":0.1,\"rr\":[0.25,0.1,0],\"ua\":[0.012,0,0]},{\"t\":0.2,\"rr\":[-0.18,0,0.1],\"ua\":[0,0.011,0]},{\"t\":0.3 ....",
+      "hands_back": "It answered {\"model\":{\"kind\":\"dtw-knn\",\"v\":1,\"opts\":{\"channels\":[\"rr.x\",\"rr.y\",\"rr.z\",\"ua.x\",\"ua.y\",\"ua.z\"],\"L\":96,\"hpHz\":1,\"band\":0.05,\"k\":3,\"norm\":\"clip\",\"threshold\":0.85,\"budNorm\":\"mirror\"},\"norm\":{\"mean\":[0,0,0,0,0,0],\"std\":[0.028948146970391796,0.008448848556935588,0.008146057034852277,0.0007672047896023344,0.0007768006609122419,0.0003780504257298394]},\"labels\":[\"none\",\"yes\"],\"words\":{\"yes\":\"yes, do it\"},\"templates\":[{\"label\":\"yes\",\"x\":[[-0.019683683,0.035966914,0.09161751,0.1472681,0.20291871,0.2585693,0.3142199,0.36971578,0.42513433,0.48055288,0.5359714,0.59138995,0.6468085,0.70221156,0.7575837,0.81295574,0.86832786,0.9237,0.9790721,1.0344442,1.0899391,1.145434,1.200929,1.256424,1.3119189 ...."
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "start_here": "Say to your AI: \"Record a take of my AirPods' head motion on my Mac while I mouth a word with no sound, to train my silent words or to read the take as words at once\", with {\"seconds\":2,\"label\":\"yes\",\"session\":\"gym-monday\"}. It runs tool:record-headphone-motion-on-this-mac on your Mac and answers {\"take\":{\"loc\":\"left\",\"hz\":50,\"samples\":[{\"t\":1.30425,\"rr\":[0.01,-0.02,0.003],\"ua\":[0.001,0.002,-0.001]}, ...],\"label\":\"yes\",\"session\":\"gym-monday\"},\"status\":{\"available\":true,\"authorization\":\"authorized\",\"connected\":true,\"loc\":\"left\",\"hz\":50}}.",
+  "lists": [],
+  "no_lists_because": "It names no list of yours: it records one take and answers it; the caller keeps the takes and the model where the person keeps them.",
+  "workflows": [],
+  "tools": [
+    "tool:record-headphone-motion-on-this-mac",
+    "tool:read-silently-mouthed-words-from-headphone-motion"
+  ],
+  "instructions": [
+    "1. Put AirPods Pro, AirPods (3rd generation or newer) or AirPods Max in your ears and make them the Mac's audio output.",
+    "2. Say to your AI: \"Check whether my Mac can read my AirPods' head motion\"; it runs tool:record-headphone-motion-on-this-mac with {\"check\":true}. If authorization is not authorized, record one take: macOS asks to allow Motion & Fitness for headphone-motion; allow it (System Settings > Privacy & Security > Motion & Fitness).",
+    "3. Record 5 to 15 takes of each word or sentence you want, with label set to the words and session set to the sitting, and as many takes with label none where you keep your mouth closed and still. Each run records seconds (default 3) from the first motion sample.",
+    "4. Give the takes to tool:read-silently-mouthed-words-from-headphone-motion with do train; keep the model it answers. Run it with do measure on the same takes to see how often they would be read right.",
+    "5. From then on, record each new take with model set to that model: the answer's reading gives the words, how sure it is, and accepted (act only when it is true)."
+  ],
+  "worked_examples": [
+    {
+      "title": "Record one training take of the word yes",
+      "ask": "Record a take of my AirPods' head motion on my Mac while I mouth a word with no sound, to train my silent words or to read the take as words at once",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:record-headphone-motion-on-this-mac",
+            "input": { "seconds": 2, "label": "yes", "session": "gym-monday" }
+          }
+        }
+      },
+      "given": "The input {\"seconds\":2,\"label\":\"yes\",\"session\":\"gym-monday\"} on a Mac with AirPods in and Motion & Fitness allowed.",
+      "hands_back": "It answers the take ({\"loc\":\"left\",\"hz\":50,\"samples\":[about 100 samples of t, rr and ua],\"label\":\"yes\",\"session\":\"gym-monday\"}) and the status; with no AirPods connected it answers {\"error\":\"no headphone motion arrived in 5 s ...\",\"status\":{...}} instead."
+    },
+    {
+      "title": "Read a silently mouthed take as words at once",
+      "ask": "Read what I mouth next with my AirPods in as words",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:record-headphone-motion-on-this-mac",
+            "input": { "seconds": 3, "model": { "kind": "dtw-knn", "v": 1, "note": "the model a train run of tool:read-silently-mouthed-words-from-headphone-motion answered" } }
+          }
+        }
+      },
+      "given": "A model trained on the person's takes, and one take mouthed during the 3 seconds.",
+      "hands_back": "The take, the status, and reading: {\"words\":\"yes, do it\",\"label\":\"yes\",\"confidence\":0.93,\"accepted\":true,\"top\":[...]}; a take of nothing answers words \"\" and accepted false."
+    }
+  ]
+}

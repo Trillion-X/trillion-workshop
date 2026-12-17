@@ -1,0 +1,32 @@
+{
+  "what_this_is": "Every number the recognizer uses, as DATA. The defaults were picked by silent-speech (github.com/Spiro-12/silent-speech, commit 5c0c849555, web/src/ml/preprocess.ts and knn.ts) on 582 real AirPods Pro 3 clips of silent mouthing; the label-permutation test is subvox's (github.com/joeblau/subvox, commit 591d028385, README 'How decoding works' step 4).",
+  "grid_hz": 50,
+  "grid_eps": 1e-6,
+  "max_clip_seconds": 60,
+  "std_floor": 1e-8,
+  "channels": {
+    "rr.x": { "field": "rr", "index": 0, "mirrors": false },
+    "rr.y": { "field": "rr", "index": 1, "mirrors": true },
+    "rr.z": { "field": "rr", "index": 2, "mirrors": true },
+    "ua.x": { "field": "ua", "index": 0, "mirrors": true },
+    "ua.y": { "field": "ua", "index": 1, "mirrors": false },
+    "ua.z": { "field": "ua", "index": 2, "mirrors": false }
+  },
+  "defaults": {
+    "channels": ["rr.x", "rr.y", "rr.z", "ua.x", "ua.y", "ua.z"],
+    "L": 96,
+    "hpHz": 1.0,
+    "band": 0.05,
+    "k": 3,
+    "norm": "clip",
+    "threshold": 0.85,
+    "budNorm": "mirror"
+  },
+  "nothing_label": "none",
+  "separation_tau": 0.1,
+  "unknown_at": 1.7,
+  "stillness_at": 1.25,
+  "vote_eps": 1e-9,
+  "permutations": { "default": 100, "max": 1000, "seed": 1 },
+  "coverage_bars": [0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9]
+}

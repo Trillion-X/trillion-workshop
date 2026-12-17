@@ -1,0 +1,170 @@
+{
+  "kind": "tool-rows",
+  "record_set": "read-silently-mouthed-words-from-headphone-motion-tool-records",
+  "what_this_is": "Two rows: tool:read-silently-mouthed-words-from-headphone-motion turns takes of headphone head motion into the person's own trained words (train, read, measure) anywhere; tool:record-headphone-motion-on-this-mac records a take from AirPods on a Mac, and reads it at once when given a model.",
+  "records": [
+    {
+      "id": "package::read-silently-mouthed-words-from-headphone-motion::tool::read-silently-mouthed-words-from-headphone-motion",
+      "address": "package::read-silently-mouthed-words-from-headphone-motion::tool::read-silently-mouthed-words-from-headphone-motion",
+      "path": ["current-item", "published-record"],
+      "payload": {
+        "uses_tools": [
+          "trillion-workshop/content-identity",
+          "trillion-workshop/workflows"
+        ],
+        "kind": "ai-tool-descriptor",
+        "id": "tool:read-silently-mouthed-words-from-headphone-motion",
+        "status": "active",
+        "label": "Turn words I mouth with no sound into text, from my AirPods' head motion",
+        "job": "Turn words or sentences I mouth silently with my AirPods in into text my AIs can act on, from the AirPods' head motion alone: learn my own words from a few takes of each, read a new take as those words with how sure it is, and measure how well it works for me",
+        "description": "Reads silent speech from headphone head motion (AirPods Pro, AirPods 3rd generation or newer, AirPods Max), with no sound and no microphone. Each word or sentence is learned from the person's own takes (5 to 15 of each, plus takes of saying nothing): do 'train' keeps them as a model; do 'read' gives each new take's words, a confidence from 0 to 1 and accepted (sure enough to act on at the model's threshold, 0.85 by default; a take of nothing, or far from every trained word, is never accepted); do 'measure' says how often the takes would be read right on a new day (leave one session out) or a new take (leave one take out), how many fire at each confidence bar and how many of them wrong, and a label-shuffle p value that says whether the motion tells these words apart better than chance. It knows only the words it was trained on; it is not free dictation. Method (MIT, adapted): silent-speech's motion preprocessing and DTW nearest-takes reader, and subvox's shuffle test. On silent-speech's 582 real AirPods Pro 3 takes of 7 sentences it reads 98.1% of same-ear takes right from other sessions (468 of 477), 82.1% act at a 0.70 bar with 0 wrong of 420, and 57.1% when trained on the other ear.",
+        "input_schema": {
+          "type": "object",
+          "required": ["do"],
+          "additionalProperties": false,
+          "properties": {
+            "do": { "type": "string", "enum": ["train", "read", "measure"], "description": "train: takes to a model; read: a model and takes to words; measure: takes to how well they are told apart" },
+            "takes": {
+              "type": "array",
+              "description": "Takes as tool:record-headphone-motion-on-this-mac answers them. Training and measuring takes carry a label: the words, or none for a take with nothing said.",
+              "items": {
+                "type": "object",
+                "required": ["samples"],
+                "properties": {
+                  "label": { "type": "string" },
+                  "session": { "type": "string", "description": "When the take was recorded (one sitting); measure leaves one session out when there are two or more" },
+                  "loc": { "type": "string", "enum": ["left", "right", "default", "unknown"], "description": "The bud with the sensor; right is mirrored into the left frame" },
+                  "samples": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["t", "rr", "ua"],
+                      "properties": {
+                        "t": { "type": "number", "description": "seconds" },
+                        "rr": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "description": "rotation rate, rad/s, x y z" },
+                        "ua": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "description": "user acceleration, g, x y z" }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "sessions": { "type": "array", "items": { "type": "object" }, "description": "Recorded sessions in silent-speech's ss-dataset v1 format; their sentences become the words" },
+            "exclude": { "type": "array", "items": { "type": "string" }, "description": "Clip ids of sessions to leave out" },
+            "words": { "type": "object", "additionalProperties": { "type": "string" }, "description": "What each label stands for, when it is not the label itself" },
+            "model": { "type": "object", "description": "A model a train run answered (read)" },
+            "options": { "type": "object", "description": "Recognizer settings (channels, L, hpHz, band, k, norm, threshold, budNorm); defaults in read-data/settings.json" },
+            "protocol": { "type": "string", "enum": ["session", "take"], "description": "measure: leave one session out, or one take out (default: session when there are two or more)" },
+            "shuffles": { "type": "integer", "minimum": 0, "maximum": 1000, "description": "measure: label shuffles for the p value (default 100; 0 skips it)" }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "description": "train: { model, takes_per_label }. read: { readings: [{ words, label, confidence, accepted, top }] }. measure: { protocol, takes, right, accuracy, chance, per_session?, labels, confusion, coverage: [{ bar, fired, wrong, of, nothing_fired }], signal?: { shuffles, p_value, shuffled_accuracy_median, shuffled_accuracy_max } }. A refusal is { error } saying what to give instead."
+        },
+        "invoke": {
+          "kind": "container",
+          "workdir": "/opt/read-silently-mouthed-words-from-headphone-motion",
+          "stdout": "json",
+          "run": [
+            "node",
+            "/opt/workflows/do-work/run-a-function.mjs",
+            "/opt/read-silently-mouthed-words-from-headphone-motion/do-work/read-silently-mouthed-words.mjs",
+            "readSilentlyMouthedWords"
+          ],
+          "stdin": { "fill": { "from": "input" } },
+          "files": {
+            "package_files": [
+              {
+                "package": "read-silently-mouthed-words-from-headphone-motion",
+                "paths": ["do-work/read-silently-mouthed-words.mjs", "do-work/motion-words.mjs", "read-data/settings.json"],
+                "at": "/opt/read-silently-mouthed-words-from-headphone-motion"
+              },
+              {
+                "package": "workflows",
+                "paths": ["do-work/run-a-function.mjs"],
+                "at": "/opt/workflows"
+              }
+            ]
+          }
+        },
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "do": "train",
+              "words": { "yes": "yes, do it" },
+              "takes": [
+                { "label": "yes", "samples": [{ "t": 0, "rr": [0, 0, 0], "ua": [0, 0, 0] }, { "t": 0.1, "rr": [0.2, 0.1, 0], "ua": [0.01, 0, 0] }, { "t": 0.2, "rr": [-0.2, 0, 0.1], "ua": [0, 0.01, 0] }, { "t": 0.3, "rr": [0, 0, 0], "ua": [0, 0, 0.01] }] },
+                { "label": "yes", "samples": [{ "t": 0, "rr": [0, 0, 0], "ua": [0, 0, 0] }, { "t": 0.1, "rr": [0.25, 0.1, 0], "ua": [0.012, 0, 0] }, { "t": 0.2, "rr": [-0.18, 0, 0.1], "ua": [0, 0.011, 0] }, { "t": 0.3, "rr": [0, 0, 0], "ua": [0, 0, 0.009] }] },
+                { "label": "none", "samples": [{ "t": 0, "rr": [0, 0, 0], "ua": [0, 0, 0] }, { "t": 0.1, "rr": [0.01, 0, 0], "ua": [0, 0, 0] }, { "t": 0.2, "rr": [0, 0.01, 0], "ua": [0, 0, 0] }, { "t": 0.3, "rr": [0, 0, 0.01], "ua": [0, 0, 0] }] },
+                { "label": "none", "samples": [{ "t": 0, "rr": [0, 0, 0], "ua": [0, 0, 0] }, { "t": 0.1, "rr": [0, 0.01, 0], "ua": [0, 0, 0] }, { "t": 0.2, "rr": [0.01, 0, 0], "ua": [0, 0, 0] }, { "t": 0.3, "rr": [0, 0, 0], "ua": [0, 0, 0.001] }] }
+              ]
+            }
+          }
+        ],
+        "result_selector": "$.result",
+        "maker": "maker:read-silently-mouthed-words-from-headphone-motion",
+        "licence_class": "licence:permissive",
+        "placements": ["placement:small-container", "placement:your-computer"],
+        "provenance": {
+          "source": "silent-speech (https://github.com/Spiro-12/silent-speech, commit 5c0c849555, MIT): web/src/ml preprocessing, DTW and nearest-takes reader; subvox (https://github.com/joeblau/subvox, commit 591d028385, MIT): the label-shuffle test. Notices: do-work/third-party-licences.txt."
+        }
+      }
+    },
+    {
+      "id": "package::read-silently-mouthed-words-from-headphone-motion::tool::record-headphone-motion-on-this-mac",
+      "address": "package::read-silently-mouthed-words-from-headphone-motion::tool::record-headphone-motion-on-this-mac",
+      "path": ["current-item", "published-record"],
+      "payload": {
+        "uses_tools": [
+          "trillion-workshop/content-identity",
+          "trillion-workshop/workflows"
+        ],
+        "kind": "ai-tool-descriptor",
+        "id": "tool:record-headphone-motion-on-this-mac",
+        "status": "active",
+        "label": "Record my AirPods' head motion for a few seconds on my Mac (runs on your Mac)",
+        "job": "Record a take of my AirPods' head motion on my Mac while I mouth a word with no sound, to train my silent words or to read the take as words at once",
+        "description": "Runs on the person's Mac with AirPods Pro, AirPods (3rd generation or newer) or AirPods Max connected as its audio output. check: says whether this Mac reads headphone motion and whether Motion access is allowed, without asking for it. Otherwise it records one take of `seconds` (default 3) from the first motion sample and answers { take: { loc, hz, samples: [{ t, rr, ua }] }, status }; with a model from tool:read-silently-mouthed-words-from-headphone-motion it also answers reading (the words, confidence and accepted). The first time, macOS asks to allow Motion & Fitness for headphone-motion; the reader is built once with the Xcode command line tools and kept in the person's cache folder under the BLAKE3 of its source.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "check": { "type": "boolean", "description": "Only say where headphone motion and Motion access stand" },
+            "seconds": { "type": "number", "minimum": 0.5, "maximum": 20, "description": "Length of the take from the first sample (default 3)" },
+            "wait_seconds": { "type": "number", "minimum": 1, "maximum": 30, "description": "How long to wait for the first sample (default 5)" },
+            "label": { "type": "string", "description": "The words this take is, when recording to train" },
+            "session": { "type": "string", "description": "The sitting this take belongs to" },
+            "model": { "type": "object", "description": "A trained model: read the take at once" }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "description": "{ status: { available, authorization, connected, loc, hz } } for a check; { take, status, reading? } for a take; { error, status } when no motion arrived or access is not allowed."
+        },
+        "invoke": {
+          "kind": "on-your-computer",
+          "get_it": [
+            "clone the Workshop repository (package.json repository.url) and run npm install in it",
+            "a Mac with macOS 14 or newer and the Xcode command line tools (xcode-select --install)",
+            "AirPods Pro, AirPods (3rd generation or newer) or AirPods Max, connected as the Mac's audio output"
+          ],
+          "run": "node tools/workflows/do-work/run-a-function.mjs tools/read-silently-mouthed-words-from-headphone-motion/do-work/record-headphone-motion.mjs recordHeadphoneMotion < {request}",
+          "needs": ["node", "swiftc", "codesign", "macOS CoreMotion", "headphones with head tracking"],
+          "say": "This runs on the person's own Mac, from the root of the Workshop checkout, with the request as a JSON file given as {request}. The first take asks the person to allow Motion & Fitness for headphone-motion."
+        },
+        "verify": [
+          { "kind": "needs-a-machine", "requires": "macOS 14 or newer, Motion & Fitness allowed for headphone-motion, AirPods with head tracking in the ears", "proved_on": null }
+        ],
+        "result_selector": "$.result",
+        "maker": "maker:read-silently-mouthed-words-from-headphone-motion",
+        "licence_class": "licence:permissive",
+        "placements": ["placement:your-computer"],
+        "provenance": {
+          "source": "CoreMotion reading after silent-speech's mac/SilentSpeechBridge/MotionStreamer.swift (https://github.com/Spiro-12/silent-speech, commit 5c0c849555, MIT). Notices: do-work/third-party-licences.txt."
+        }
+      }
+    }
+  ]
+}
