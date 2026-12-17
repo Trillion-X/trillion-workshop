@@ -179,8 +179,11 @@ export function recordsInTables(runSql, { rest, rules = RULES } = {}) {
     return tests.length ? `(${tests.join(' and ')})` : 'true';
   }).join(' or ')})`;
 
-  async function list({ type, where = {}, limit = 100, after = null, order = null, present = [], fields = null, matching = null }) {
+  // `changed_after` (a time) lists only the records changed after it (the table's changed_at), so a reader that keeps what it
+  // read reads again only what changed since (CLAUDE.md rule 21: decide once when something changes, never on every read).
+  async function list({ type, where = {}, limit = 100, after = null, order = null, present = [], fields = null, matching = null, changed_after = null }) {
     const table = tableOf(type);
+    if (changed_after !== null && (!table.changed_at || typeof changed_after !== 'string' || !Number.isFinite(Date.parse(changed_after)))) throw new Error('changed_after needs a time, on a table that keeps changed_at.');
     if (matching !== null && !Array.isArray(matching)) throw new Error('matching must be a list of alternatives.');
     if (matching?.length === 0) return { records: [], next: null };
     // Only the named fields that are columns (a field kept in the rest column is not read when fields are named).
@@ -193,6 +196,7 @@ export function recordsInTables(runSql, { rest, rules = RULES } = {}) {
     const conditions = Object.entries(where).map(([column, want]) => { params.push(cell(table, named(column), want)); return `${column} = ${cast(table, column, params.length)}`; });
     for (const field of present) conditions.push(`${field} is not null`);
     if (matching) conditions.push(matchingSql(table, matching, params));
+    if (changed_after !== null) { params.push(changed_after); conditions.push(`${named(table.changed_at)} > $${params.length}::timestamptz`); }
     if (after) { params.push(after); conditions.push(`id > $${params.length}::text`); }
     params.push(order ? limit : limit + 1);
     const rows = await runSql(`select ${['id', ...kept.columns, ...(kept.rest ? [kept.rest] : []), ...(table.changed_at ? [`${named(table.changed_at)}::text as ${table.changed_at}`] : [])].join(', ')} from ${table.table}${conditions.length ? ` where ${conditions.join(' and ')}` : ''} order by ${sorted} limit $${params.length}`, params);
@@ -337,9 +341,12 @@ async function toolResult(resource, tool, input, key, { reads = 5, waitSeconds =
 
 /** The transport task moves go through for a store: `store` names the held connection of the database whose tables keep
  *  the records (`{ credential_name }`), and each statement is one run of the rules' `rows_in_tables.sql_tool` through
- *  `resource`; with no store, `resource` itself (an account whose records door keeps them). */
-export function tasksIn(resource, store, { rules = RULES } = {}) {
+ *  `resource`, or through `runSql` (sql, params) -> rows when the caller runs that tool's SQL on its own computer (a kept
+ *  reader of tools/run-sql-in-my-database, as move-a-stored-task does); with no store, `resource` itself (an account whose
+ *  records door keeps them). */
+export function tasksIn(resource, store, { rules = RULES, runSql: here = null } = {}) {
   if (!store?.credential_name) return resource;
+  if (here) return recordsInTables(here, { rest: resource, rules });
   const tool = rules.rows_in_tables.sql_tool;
   const runSql = async (sql, params) => {
     const answer = await toolResult(resource, tool, { credential_name: store.credential_name, sql, params });

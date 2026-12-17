@@ -29,10 +29,6 @@
       "first": ["workflow:make-one-piece-of-content-from-audience-to-publish", "workflow:make-one-piece-film", "workflow:make-one-piece-sound", "workflow:make-one-piece-edit", "workflow:make-one-piece-checks", "workflow:make-one-piece-checks-next", "workflow:make-one-piece-checks-fix-once"],
       "only_its_own_chat": ["workflow:do-a-job-no-workflow-fits-yet"]
     },
-    "giver_waits": {
-      "what_this_is": "A task whose giver waits on it now (its giver_waits_until, kept by the tasks owner from a give with --wait, is still ahead) is taken on its own lane: it goes before all other work in the taking order, and up to most_per_pass of them start in the same pass as the one batch run, while the computer has headroom, without using the batch run's place or counting toward max_concurrent. workflow_order and everything else keep their order. A task whose wait has passed is ordinary work again. Why (Dec 17 2026, the coordinator): a spoken turn waited To do behind 428 say-each-rule steps; a giver waiting right now never queues behind batch work, and content-first stays as it is for everything else.",
-      "most_per_pass": 4
-    },
     "take_unassigned_when": [],
     "acts_for": [],
     "recover_inactive_owners": {"what": "This existing worker may continue originals whose actual responsible AI has a recorded expired heartbeat, whose task has no recent persisted progress, and whose canonical take is allowed. kinds explicitly names the eligible AI record kinds in this computer's task store; empty enables none. Current owner and task versions are checked together at the take, so a renewed heartbeat or new progress defeats transfer. Waiting dependencies, intentional stops, unknown liveness and human-answer steps are never taken by this route. Full originals use an existing configured native turn and finish only through their original consumer acceptance, never from stdout.", "kinds": []},
