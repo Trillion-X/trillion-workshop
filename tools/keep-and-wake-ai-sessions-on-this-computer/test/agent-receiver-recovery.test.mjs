@@ -9,6 +9,7 @@ import { createInterface } from 'node:readline';
 import test from 'node:test';
 import { deliverDue, RETRY_SECONDS, signDelivery } from '../src/agent-delivery.mjs';
 import { receiverInbox } from '../harness/receiver-inbox.mjs';
+import { installSite } from './support-site.mjs';
 
 // The Trillion address these tests talk to is the one the caller gives; no address is built in.
 process.env.TRILLION_ORIGIN ??= 'https://app.example.com';
@@ -18,7 +19,7 @@ const listen = server => new Promise(resolve => server.listen(0, '127.0.0.1', ()
 const close = server => new Promise(resolve => server.close(resolve));
 
 for (const offline of [false, true, 'unsent']) test(offline === 'unsent' ? 'recover an unsent finish only on the unchanged claim, then erase the local result' : offline ? 'read outages and lost finish replies across restart never repeat a completed command' : 'a failed agent command stays unfinished and the signed event recovers after restart', async () => {
-  const home = tempFolder(join(tmpdir(), 'trillion-agent-receiver-'));
+  const home = installSite(tempFolder(join(tmpdir(), 'trillion-agent-receiver-')));
   const unsent = offline === 'unsent';
   const binding = '1f:' + 'b'.repeat(64);
   let readBinding = binding;
@@ -179,7 +180,7 @@ for (const offline of [false, true, 'unsent']) test(offline === 'unsent' ? 'reco
 
 for (const type of ['handoff.finished', 'proof.result']) {
   test(`a failed ${type} recipient remains pending across restart and a successful delivery is not repeated`, async () => {
-    const home = tempFolder(join(tmpdir(), 'result-receiver-'));
+    const home = installSite(tempFolder(join(tmpdir(), 'result-receiver-')));
     const api = createServer(async (request, response) => {
       let raw = '';
       for await (const chunk of request) raw += chunk;

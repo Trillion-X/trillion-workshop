@@ -4,8 +4,6 @@
   "keychain_item": "trillion-agent-work-key",
   "time_box_ms": 8000,
   "folder": "{support}/keep-written-files",
-  "folder_moved_from": "~/.trillion/keep-written-files",
-  "_folder_moved_from_why": "Where an older install kept this folder. The first run of this code moves it into `folder` once, by rename (support-folder-of-keep-and-wake-ai-sessions supportPlaceMovedFrom), so the sent list is not begun again and nothing is sent twice. Dec 17 2026: the home dot-folder is retired; this row goes once the move is read back on every computer.",
   "folders_file": "folders.json",
   "state_file": "sent.json",
   "media_type": "text/markdown",

@@ -22,22 +22,22 @@
 //   3. Words are kept exactly as the site returns them (src/chat-archives.mjs reads them; a message longer than one
 //      kept message is kept in parts there), and bringing a conversation in again adds nothing twice, so a pass that
 //      is cut off is simply done again.
-//   4. The cursor (~/.trillion/keep-web-chats/<site>.json) moves only past conversations Trillion accepted, in the
+//   4. The cursor ({support}/keep-web-chats/<site>.json, support-place.mjs) moves only past conversations Trillion accepted, in the
 //      order they were last changed, so a refused conversation is read again on the next pass.
 //   5. The account key is handed in by the caller (the helper's own key) or read from the macOS Keychain by name, held
 //      in memory and put only in the Authorization header.
 //
 import { execFile } from 'node:child_process';
 import { mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { accountOrigin, requireAccountKey } from './account-key.mjs';
+import { placeOf } from './support-place.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const settings = JSON.parse(readFileSync(join(HERE, 'keep-web-chats.json'), 'utf8'));
 const DAY = 86400000;
-const expand = path => path.replace(/^~(?=\/|$)/, homedir());
+const expand = path => placeOf(path);
 const wait = ms => new Promise(done => setTimeout(done, ms));
 
 /** A conversation's last-changed time in milliseconds, from an ISO time or seconds. */

@@ -15,7 +15,7 @@
 //   2. Text is sent exactly as written. A part a harness injected (a reminder, the environment, an instruction file)
 //      is left out whole; nothing is trimmed, rewritten or summarized.
 //   3. Every message carries its original time, so a resend is the message already kept (the store dedupes it).
-//   4. The cursor (~/.trillion/record-every-message/<session>.json) moves only past messages Trillion accepted, and it
+//   4. The cursor ({support}/record-every-message/<session>.json, support-place.mjs) moves only past messages Trillion accepted, and it
 //      is a byte offset, so each turn reads only what was written since the last one.
 //   5. A prompt sent before its transcript row uses a kept time mark. Stop reuses that time, so a timed-out send can be
 //      retried without making a second message. It never blocks the turn beyond its time box, prints nothing and exits 0.
@@ -42,7 +42,6 @@
 //
 import { spawn } from 'node:child_process';
 import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import v8 from 'node:v8';
 import vm from 'node:vm';
 import { dirname, join } from 'node:path';
@@ -52,11 +51,12 @@ import { bytesToHex } from '@noble/hashes/utils.js';
 import { keepHookRunOnExit } from './hook-run-receipt.mjs';
 import { queueSourceReturnCandidates } from './source-return-pending.mjs';
 import { accountOrigin, requireAccountKey } from './account-key.mjs';
+import { placeOf } from './support-place.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const settings = JSON.parse(readFileSync(join(HERE, 'record-every-message.json'), 'utf8'));
 
-const expand = path => path.replace(/^~(?=\/|$)/, homedir());
+const expand = path => placeOf(path);
 export const at = (row, path) => path.reduce((value, key) => (value == null ? undefined : value[key]), row);
 
 export function startSourceReturnCheck(candidates, { queue = queueSourceReturnCandidates, spawnChild = spawn } = {}) {

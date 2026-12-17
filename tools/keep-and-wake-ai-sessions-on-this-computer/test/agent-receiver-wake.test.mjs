@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import test from 'node:test';
 import { deliveryHolds, signDelivery } from '../src/agent-delivery.mjs';
+import { installSite, placeIn } from './support-site.mjs';
 
 // The Trillion address these tests talk to is the one the caller gives; no address is built in.
 process.env.TRILLION_ORIGIN ??= 'https://app.example.com';
@@ -17,7 +18,7 @@ const listen = server => new Promise(resolve => server.listen(0, '127.0.0.1', ()
 const close = server => new Promise(resolve => server.close(resolve));
 
 test('signed wake queues the exact chat once without receiver claim or finish', async () => {
-  const home = tempFolder(join(tmpdir(), 'trillion-agent-wake-'));
+  const home = installSite(tempFolder(join(tmpdir(), 'trillion-agent-wake-')));
   const source = 'codex:01a0cee9-02df-76e2-a6ea-6f202cbd0668';
   let claim = null;
   let finished = false;
@@ -74,7 +75,7 @@ test('signed wake queues the exact chat once without receiver claim or finish', 
     assert.equal((await send(event)).status, 202);
     await until(line => line.did === 'woke' && line.handoff_id === 'h_proof');
     await until(line => line.did === 'handled' && line.event_id === event.event_id);
-    const path = join(home, '.trillion', 'agent-receiver', 'proof-codex', `${event.event_id}.json`);
+    const path = join(placeIn(home, 'agent-receiver'), 'proof-codex', `${event.event_id}.json`);
     const saved = JSON.parse(readFileSync(path, 'utf8'));
     assert.equal(saved.state, 'done');
     assert.equal(takeCalls, 0);
@@ -92,7 +93,7 @@ test('signed wake queues the exact chat once without receiver claim or finish', 
     assert.equal((await send(old)).status, 202);
     await until(line => line.did === 'woke' && line.handoff_id === 'h_old');
     await until(line => line.did === 'handled' && line.event_id === old.event_id);
-    assert.equal(JSON.parse(readFileSync(join(home, '.trillion', 'agent-receiver', 'proof-codex', `${old.event_id}.json`), 'utf8')).state, 'done', 'queue acceptance is independent of an earlier claim');
+    assert.equal(JSON.parse(readFileSync(join(placeIn(home, 'agent-receiver'), 'proof-codex', `${old.event_id}.json`), 'utf8')).state, 'done', 'queue acceptance is independent of an earlier claim');
     finished = true;
     const check = { event_id: 'ev_source_result', type: 'source.return.check', subject_id: 'h_proof', to_agent: 'proof-codex', refs: { handoff_id: 'h_proof', transcript_message_id: 'msg_final' } };
     assert.equal((await send(check)).status, 202);

@@ -9,6 +9,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { installSite } from './support-site.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../harness/record-every-message.mjs', import.meta.url));
 const { max_event_bytes: MAX } = JSON.parse(readFileSync(new URL('../harness/record-every-message.json', import.meta.url), 'utf8'));
@@ -24,7 +25,7 @@ const transcriptIn = dir => {
 
 // Runs the entry point as the Stop hook does, with the event on stdin, against a loopback origin that counts requests.
 async function runHook(event) {
-  const home = tempFolder(join(tmpdir(), 'record-every-message-home-'));
+  const home = installSite(tempFolder(join(tmpdir(), 'record-every-message-home-')));
   const keyFile = join(home, 'key');
   writeFileSync(keyFile, 'test-key\n');
   const requests = [];

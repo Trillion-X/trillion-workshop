@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { settings, rowsFrom, drainTranscript } from '../harness/record-every-message.mjs';
+import { installSite, placeIn } from './support-site.mjs';
 
 const script = fileURLToPath(new URL('../harness/record-every-message.mjs', import.meta.url));
 
@@ -43,9 +44,9 @@ test('a live read takes a bounded slice of a large transcript and says more is l
 });
 
 test('twenty drains started while one runs all end at once, and the running one keeps its lock', async t => {
-  const home = tempFolder(join(tmpdir(), 'trillion-drain-home-'));
+  const home = installSite(tempFolder(join(tmpdir(), 'trillion-drain-home-')));
   t.after(() => rmSync(home, { recursive: true, force: true }));
-  const folder = join(home, '.trillion', 'record-every-message');
+  const folder = placeIn(home, 'record-every-message');
   mkdirSync(folder, { recursive: true });
   const holder = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'ignore' });
   t.after(() => holder.kill());
@@ -80,7 +81,7 @@ test('a pass over a 200 MB transcript holds memory to the read window', t => {
 });
 
 test('a drain over a 520 MB transcript stays under 100 MB of memory and ends within its turn', async t => {
-  const home = tempFolder(join(tmpdir(), 'trillion-drain-big-'));
+  const home = installSite(tempFolder(join(tmpdir(), 'trillion-drain-big-')));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const path = join(home, 'huge.jsonl');
   const handle = openSync(path, 'w');
@@ -139,7 +140,7 @@ const reply = (text, minute) => JSON.stringify({ type: 'response_item', timestam
 const meta = id => JSON.stringify({ type: 'session_meta', payload: { id, source: 'vscode' } }) + '\n';
 
 test('a drain over a 520 MB transcript against a server that answers 507 stays under 100 MB and ends by its turn', async t => {
-  const home = tempFolder(join(tmpdir(), 'trillion-drain-507-'));
+  const home = installSite(tempFolder(join(tmpdir(), 'trillion-drain-507-')));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const server = await fakeTrillion(t, (_request, response) => { response.statusCode = 507; response.end('{"error":"This store is full and is freeing space; send this again shortly."}'); });
   const keyFile = join(home, 'key');
@@ -162,7 +163,7 @@ test('a drain over a 520 MB transcript against a server that answers 507 stays u
 });
 
 test('a sweep gives a small chat its turn behind a huge one', async t => {
-  const home = tempFolder(join(tmpdir(), 'trillion-sweep-turns-'));
+  const home = installSite(tempFolder(join(tmpdir(), 'trillion-sweep-turns-')));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const server = await fakeTrillion(t, acceptAll);
   const keyFile = join(home, 'key');
