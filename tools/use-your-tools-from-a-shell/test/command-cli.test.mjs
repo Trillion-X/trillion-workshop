@@ -499,13 +499,14 @@ test('a turn: give --in says words to a chat, --wait prints the reply, and --aft
     const seams = (extra = {}) => seamsFor(folder, { localDoor: () => fake.mcp, ...extra });
     const reply = { reply: 'Hello there, the build is green.', in: 'claude-code:7f1c', to: runner, on: 'server', ai: 'claude-code' };
     const answer = id => async () => store.put(id, 'calendar-task', { ...store.get(id), status: 'Done', result: JSON.stringify(reply) });
-    const first = await main(['say-words-to-an-ai-chat', 'help', 'me', '--in', 'claude-code:new', '--to', runner, '--key', 't1', '--wait', '5'], seams({ wait: answer('record:calendar-task:t1') }));
-    assert.deepEqual(store.get('record:calendar-task:t1').source, { kind: settings.tasks.turn_source_kind, ref: 'claude-code:new' });
+    const first = await main(['say-words-to-an-ai-chat', 'help', 'me', '--in', 'claude-code:new', '--to', runner, '--key', 't1', '--wait', '5'], seams({ wait: answer('record:calendar-task:t1') }));    assert.deepEqual(store.get('record:calendar-task:t1').source, { kind: settings.tasks.turn_source_kind, ref: 'claude-code:new' });
     assert.equal(store.get('record:calendar-task:t1').description, 'help me', 'the words are kept as they were said');
+    assert.deepEqual(store.get('record:calendar-task:t1').asks, settings.tasks.turn_asks, 'a turn says what its answer looks like, so its taker can finish it with the reply');
     assert.match(first, /^Hello there, the build is green\.\n\n\(claude-code on server; to go on: .* say-words-to-an-ai-chat WORDS --after record:calendar-task:t1 --wait SECONDS\)\n$/);
     await main(['say-words-to-an-ai-chat', 'and', 'the', 'tests?', '--after', 'record:calendar-task:t1', '--key', 't2'], seams());
     assert.deepEqual(store.get('record:calendar-task:t2').source, { kind: settings.tasks.turn_source_kind, ref: 'claude-code:7f1c' });
     assert.deepEqual(store.get('record:calendar-task:t2').assignees, [runner]);
+    assert.deepEqual(store.get('record:calendar-task:t2').asks, settings.tasks.turn_asks, 'the next turn says it too');
     await assert.rejects(main(['say-words-to-an-ai-chat', 'x', '--after', 'record:calendar-task:t2', '--key', 't3'], seams()), /is not a finished turn/);
   } finally { await fake.close(); }
 });
