@@ -302,11 +302,71 @@ test('a renewal the meeting point gives no answer to keeps the link, and an unan
   };
   await serveCarrier(config, { credential: async () => 'PRIVATE', state, spawnImpl, wait: async () => {}, signal: controller.signal, report: row => rows.push(row) });
   assert.deepEqual(asked.slice(0, 2), ['{"salt": "", "carried": false}', '{"salt": "", "carried": false}'], 'an unanswered ask refused no port: the same salt is asked again');
-  assert.equal(rows.filter(row => row.renewal === 'unanswered' && row.kept).length, 2, 'each unanswered renewal is said, and the link kept');
+  const renewals = rows.filter(row => row.renewal);
+  assert.deepEqual(renewals.map(row => [row.renewal, row.kept ?? null, row.unanswered ?? null]), [['unanswered', true, null], ['answered', null, 2]],
+    'one line when renewals stop being answered, and one when they are answered again, naming how many went unanswered');
+  assert.ok(renewals[1].unanswered_ms >= 0 && renewals[1].held_ms >= renewals[1].unanswered_ms);
   const ends = rows.filter(row => row.ended && row.why === 'the meeting point refused the carried announcement');
   assert.equal(ends.length, 1, 'only the refused renewal ends the client');
   assert.equal(killed, 1);
   assert.equal(asked.length, 7, 'the renewals after the unanswered ones were still asked');
+});
+
+test('every change of a renewal outcome is one line: answered to unanswered and back, each time it changes, never one per renewal', async t => {
+  const state = folder(t);
+  const answer = { port: 31337, seconds: 120, certificate: 'CERTIFICATE port-31337' };
+  const config = { way: way('ssh-certificate'), relay_host: relayHost, computer_id: 'mac-1', local_port: 9000, values: { public_key: 'ssh-ed25519 AAAAPUB carrier' },
+    announce: { argv: ['/bin/announce', '{"carried": {carried}}'], every_seconds: 0.01, retry_seconds: 0.01, gives: { remote_port: 'port', certificate: 'certificate' } } };
+  const controller = new AbortController();
+  // First ask, then renewals: answered, 3 unanswered, answered, answered, 1 unanswered, answered, refused.
+  const heard = [[answer, 0], [answer, 0], [null, 4], [null, 4], [null, 4], [answer, 0], [answer, 0], [null, 4], [answer, 0], [null, 1]];
+  const rows = [];
+  const spawnImpl = exe => {
+    const child = new EventEmitter(); child.stderr = new PassThrough(); child.stdout = new PassThrough();
+    if (exe === '/bin/announce') {
+      const [given, exit] = heard.shift() ?? [null, 1];
+      setTimeout(() => { child.stdout.end(given ? JSON.stringify(given) : ''); child.emit('exit', exit); }, 1);
+      return child;
+    }
+    child.kill = () => queueMicrotask(() => { child.emit('exit', 143); controller.abort(); });
+    setTimeout(() => child.stderr.write('debug1: remote forward success for: listen 127.0.0.1:31337, connect 127.0.0.1:9000\n'), 2);
+    return child;
+  };
+  await serveCarrier(config, { credential: async () => 'PRIVATE', state, spawnImpl, wait: async () => {}, signal: controller.signal, report: row => rows.push(row) });
+  assert.deepEqual(rows.filter(row => row.renewal).map(row => [row.renewal, row.unanswered ?? null]),
+    [['unanswered', null], ['answered', 3], ['unanswered', null], ['answered', 1]]);
+  assert.equal(rows.filter(row => row.carried).length, 1, 'carried is said once, when first answered');
+});
+
+test('an unanswered renewal is asked again retry_seconds later, not a whole every_seconds', async t => {
+  const state = folder(t);
+  const answer = { port: 31337, seconds: 120, certificate: 'CERTIFICATE port-31337' };
+  // every_seconds is an hour: only the retry can ask again inside this test.
+  const config = { way: way('ssh-certificate'), relay_host: relayHost, computer_id: 'mac-1', local_port: 9000, values: { public_key: 'ssh-ed25519 AAAAPUB carrier' },
+    announce: { argv: ['/bin/announce', '{"carried": {carried}}'], every_seconds: 3600, retry_seconds: 0.02, gives: { remote_port: 'port', certificate: 'certificate' } } };
+  const controller = new AbortController();
+  // The first ask is answered; the renewal sent when the client holds its port is unanswered twice, then answered.
+  const heard = [[answer, 0], [null, 4], [null, 4], [answer, 0]];
+  const askedAt = [], rows = [];
+  const spawnImpl = exe => {
+    const child = new EventEmitter(); child.stderr = new PassThrough(); child.stdout = new PassThrough();
+    if (exe === '/bin/announce') {
+      askedAt.push(Date.now());
+      const [given, exit] = heard.shift() ?? [null, 1];
+      setTimeout(() => { child.stdout.end(given ? JSON.stringify(given) : ''); child.emit('exit', exit); }, 1);
+      return child;
+    }
+    child.kill = () => queueMicrotask(() => child.emit('exit', 143));
+    setTimeout(() => child.stderr.write('debug1: remote forward success for: listen 127.0.0.1:31337, connect 127.0.0.1:9000\n'), 2);
+    return child;
+  };
+  const began = Date.now();
+  // The test stops the carrier once the renewal is answered again; nothing else would ask for an hour.
+  await serveCarrier(config, { credential: async () => 'PRIVATE', state, spawnImpl, wait: async () => {}, signal: controller.signal,
+    report: row => { rows.push(row); if (row.renewal === 'answered') controller.abort(); } });
+  assert.equal(askedAt.length, 4, 'the first ask, the renewal when the port is held, and one retry after each unanswered renewal');
+  assert.ok(Date.now() - began < 5000, 'the retries came within seconds, not every_seconds');
+  assert.deepEqual(rows.filter(row => row.renewal).map(row => row.renewal), ['unanswered', 'answered']);
 });
 
 test('a carrier the meeting point never answers ends to be started again, and one still inside its wait keeps asking', async t => {
