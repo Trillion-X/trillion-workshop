@@ -49,7 +49,7 @@
 // judged back onto the workflow's row.
 
 import { readFileSync } from 'node:fs';
-import { initSync, filterRecords } from '../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
+import { initSync, filterRecords, compileRules, replaceRows, filterLoadedRows } from '../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
 import { conditionProblems, FIRES_WHEN } from './fires-when.mjs';
 initSync({ module: readFileSync(new URL('../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm', import.meta.url)) });
 
@@ -104,6 +104,20 @@ function ruleLeaves(condition) {
   return leaves;
 }
 
+// Each condition's rules compiled once (compileRules), kept by the condition's own content and its operators: a condition
+// whose fires_when changed is another key, so a change takes effect on the next choice and nothing is ever invalidated by
+// hand, and an unchanged one is never compiled again in this process. The parts of one choice are loaded into the engine
+// once (replaceRows) and every condition is judged over that one loaded table (filterLoadedRows). Why (Dec 17 2026, the
+// row-change router on Elestio, run 1797523212-30767937742000): filterRecords was called once per condition with every part,
+// so each of the 588 live conditions copied the whole page of parts into the engine and back; 100 changes took 23,086 ms to
+// choose. Compiled once and loaded once, the same 100 changes took 121 ms (compiling all 588: 9 ms), every match the same.
+const compiled = new Map();
+function bindingOf(condition, operators) {
+  const key = JSON.stringify([condition.fields, condition.tree, operators ?? null]);
+  if (!compiled.has(key)) compiled.set(key, compileRules({ tree: condition.tree, fields: condition.fields, ...(operators ? { operators } : {}) }).binding);
+  return compiled.get(key);
+}
+
 const valueAt = (record, path) => path.reduce((value, key) => (value == null ? undefined : value[key]), record);
 
 // The fields a condition's rules read that a part does not carry at all: such a rule cannot be evaluated for that part.
@@ -153,6 +167,7 @@ export async function chooseTheWorkflowsThatFire(input = {}) {
   // How many workflows hold each rule key, over every live condition: the rarer a key, the more a match on it says.
   const holders = new Map();
   let conditioned = 0;
+  replaceRows(parts);
   for (const workflow of ids) {
     const mine = own.get(workflow), shipped = catalog.get(workflow);
     const label = mine?.label ?? shipped?.label;
@@ -165,7 +180,8 @@ export async function chooseTheWorkflowsThatFire(input = {}) {
       const wrong = conditionProblems([item], `${workflow} ${FIRES_WHEN.field}`);
       if (wrong.length) { unfinished.push({ workflow, condition: item?.label ?? null, incomplete: wrong }); continue; }
       ruleLeaves(item.condition).forEach(leaf => leaf.keys.forEach(key => keys.add(key)));
-      const answer = filterRecords({ records: parts, fields: item.condition.fields, tree: item.condition.tree, ...(operators ? { operators } : {}) });
+      const binding = bindingOf(item.condition, operators);
+      const answer = binding ? filterLoadedRows(binding) : filterRecords({ records: parts, fields: item.condition.fields, tree: item.condition.tree, ...(operators ? { operators } : {}) });
       for (const part of answer.matches) matches.push({ workflow, label, part, item, from });
       // A part the condition kept nothing from, that lacks a field the condition reads, is named as unfinished, never dropped unseen.
       const kept = new Set(answer.matches);
