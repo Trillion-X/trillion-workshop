@@ -74460,6 +74460,20 @@
     "node_modules/@noble/hashes"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "read-data/sql-here.json"
+   ],
+   "at": "/opt/run-sql-in-my-database"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/sql-reader.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   }
  ],
  "tool:take-me-there": [
