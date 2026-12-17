@@ -23,7 +23,7 @@
       "tol": 0.25,
       "label": "running to the ball",
       "phase": "the run to the ball",
-      "measures": "how far the body travelled toward the ball in the second before contact (larger means it moved more)"
+      "measures": "how far the body travelled toward the ball in the second before contact (larger means the student rushed in farther than the reference and should ease the run so the body is set before the hit; smaller means the student arrived short and should run through the ball more)"
     },
     {
       "name": "stance_width",
