@@ -469,9 +469,6 @@ transition:opacity .15s,transform .15s;-webkit-mask:var(--page-tick) center/cont
   .w-3\/4 {
     width: calc(3 / 4 * 100%);
   }
-  .w-14 {
-    width: calc(var(--spacing) * 14);
-  }
   .w-\[14px\] {
     width: 14px;
   }
@@ -734,9 +731,6 @@ transition:opacity .15s,transform .15s;-webkit-mask:var(--page-tick) center/cont
   }
   .text-left {
     text-align: left;
-  }
-  .text-right {
-    text-align: right;
   }
   .font-mono {
     font-family: var(--font-mono);
