@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
-import { readFor, runTaskMove } from '../run-a-task-move.mjs';
+import { readFor, runningHere, runTaskMove, tasksIn, toolsHere } from '../run-a-task-move.mjs';
 import * as moves from '../task-moves.mjs';
 
 const ROWS = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8')).records.map(row => row.payload);
@@ -181,4 +181,41 @@ test('a kept request refuses another key, actor, tool or malformed original reco
     await assert.rejects(runTaskMove(async () => assert.fail('invalid recovery must not dispatch'), {
       tool: prepared.tool, key: prepared.key, input: { as: 'ai:north', id: 'record:calendar-task:a' }, prepared, ...changed }), /kept task-move request/);
   }
+});
+
+// A computer that holds this package's code runs its task tools in its own process (toolsHere, runningHere), the function
+// each tool row names, with no engine round trip: through the engine each claim of the Mac's taker waited on a container
+// run, so starts came 2.5 to 90 s apart (Dec 17 2026).
+test('the tools run here are read from the rows: each run-a-function row of this package maps to its export', async () => {
+  const here = toolsHere();
+  const named = ROWS.filter(row => String(row.invoke?.run?.[1] ?? '').endsWith('/do-work/run-a-function.mjs')).map(row => [row.id, row.invoke.run.at(-1)]);
+  assert.ok(named.length >= 3);
+  assert.deepEqual([...here.keys()].sort(), named.map(([id]) => id).sort());
+  for (const tool of ['tool:take-a-task', 'tool:change-a-task', 'tool:finish-a-task']) assert.ok(here.has(tool), tool);
+  const read = [...PEOPLE, task('record:calendar-task:a', 'To do')];
+  const direct = await moves.takeATask({ input: { as: 'ai:north', records: read }, task: { request_key: 'k' } }, { now });
+  const throughRow = await here.get('tool:take-a-task')({ input: { as: 'ai:north', records: read }, task: { request_key: 'k' } }, { now });
+  assert.deepEqual(throughRow, direct, 'the row runs the very function the engine would');
+});
+
+test('a take run here never reaches the engine: the row function answers, its write is kept, and a refusal is the same tool_refused', async () => {
+  const account = fakeAccount([...PEOPLE, task('record:calendar-task:a', 'To do'), task('record:calendar-task:z', 'Done')]);
+  const resource = tasksIn(account.resource, null, { toolsHere: toolsHere(), now });
+  const outcome = await runTaskMove(resource, { tool: 'tool:take-a-task', input: { as: 'ai:north' }, key: 'take-here', read: { tasks: { statuses: ['To do'] }, types: ['ai'] } });
+  assert.equal(outcome.kept, true);
+  assert.equal(outcome.result.taken.id, 'record:calendar-task:a');
+  assert.equal(account.kept.get('record:calendar-task:a').value.status, 'In progress');
+  assert.equal(account.kept.get('record:calendar-task:a').value.take_request.key, 'take-here:take:record:calendar-task:a', 'the request key is the one the engine would hand the run');
+  assert.deepEqual(account.seen.runs, [], 'no tools:run reached the engine');
+  assert.deepEqual(account.seen.writes, [['record:calendar-task:a']]);
+  await assert.rejects(runTaskMove(resource, { tool: 'tool:change-a-task', input: { as: 'ai:north', id: 'record:calendar-task:z', action: 'release', because: 'no' }, key: 'r', read: { ids: [{ type: 'calendar-task', id: 'record:calendar-task:z' }] } }),
+    error => error.code === 'tool_refused' && error.message.length > 0);
+  assert.deepEqual(account.seen.runs, []);
+});
+
+test('a tool not run here goes on to the engine unchanged', async () => {
+  const calls = [];
+  const resource = runningHere(async (...args) => { calls.push(args); return { state: 'completed', output: { result: 'engine' } }; }, new Map());
+  assert.deepEqual(await resource('@tools', 'tools:run', { tool: 'tool:take-a-task', input: {} }, 'k'), { state: 'completed', output: { result: 'engine' } });
+  assert.deepEqual(calls, [['@tools', 'tools:run', { tool: 'tool:take-a-task', input: {} }, 'k']]);
 });

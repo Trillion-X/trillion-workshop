@@ -9,7 +9,7 @@ import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
-import { measureHeadroom, memoryPressureHolds, plan, readMemoryPressure, runPass } from '../harness/take-open-work.mjs';
+import { measureHeadroom, memoryPressureHolds, plan, readMemoryPressure, runPass, startHeldBy } from '../harness/take-open-work.mjs';
 import settingsFile from '../harness/take-open-work.json' with { type: 'json' };
 
 const NOW = '2026-12-17T15:10:00.000Z';
@@ -18,7 +18,7 @@ const GB = 1024 ** 3, MB = 1024 ** 2;
 const LIMITS = { ...settingsFile.headroom, least_free_memory_bytes: 0 };
 const settings = { ...settingsFile, headroom: LIMITS, use_ai: 'claude', working_folder: '/work', triage: undefined, work_mcp: undefined };
 const RUN = { memory_bytes: 400 * MB, load_per_core: 0.2 / 18 };
-const at = level => ({ load_per_core: 0, free_memory_bytes: 128 * GB, memory_pressure: level });
+const at = (level, load_per_core = 0) => ({ load_per_core, free_memory_bytes: 128 * GB, memory_pressure: level });
 const base = { agents: [], settings, started: new Map(), footprint: RUN, chats: new Map(), agent_id: ME, computer: 'server', now: NOW };
 const step = (n, to = ME) => ({ handoff_id: `record:calendar-task:step-${n}`, task: true, state: 'open', status: 'To do', assignees: [to],
   priority: 2, sent_at: NOW, sent_by: 'ai:giver', input: {}, title: `step ${n}`, description: 'write one rule',
@@ -89,5 +89,39 @@ test('a pass re-reads the pressure before each start: once it reads warn, no fur
   assert.equal(held.length, 2);
   assert.ok(held.every(line => line.because === 'memory pressure warn' && line.handoff_id), 'each held start names the level and its task');
   assert.equal(takes.length, 1, 'a held start never claims its task');
+  await Promise.allSettled(pass.runs);
+});
+
+test('the same re-read holds a start when the 1-minute load reaches most_load_per_core, and says so', async t => {
+  assert.equal(startHeldBy(at(1, LIMITS.most_load_per_core - 0.01), LIMITS), null);
+  assert.equal(startHeldBy(at(1, LIMITS.most_load_per_core), LIMITS), 'the computer has no headroom now');
+  assert.equal(startHeldBy(at(2, LIMITS.most_load_per_core), LIMITS), 'memory pressure warn', 'the pressure is named first');
+  const folder = tempFolder(join(tmpdir(), 'load-knee-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const FIXTURE = 'ai:take-open-work-fixture';
+  let tasks = batch(3, FIXTURE);
+  const takes = [];
+  const call = Object.assign(async (path, body) => {
+    if (path === '/handoffs/open-page') return { work: tasks, agents: [], next_after: null };
+    if (path === '/handoffs/take') {
+      takes.push(body?.handoff_id);
+      tasks = tasks.map(task => task.handoff_id === body?.handoff_id ? { ...task, state: 'taken', status: 'In progress', taken_by: FIXTURE, taken_at: NOW } : task);
+    }
+    if (path === '/handoffs/consumer-progress' || path === '/handoffs/keep-progress') return { progress: null };
+    return { handoff: tasks.find(task => task.handoff_id === body?.handoff_id) ?? tasks[0] };
+  }, { tasks: true });
+  // The plan reads a load well below the limit; by the second start the runs going pushed the 1-minute load to it.
+  const loads = [1, 1, LIMITS.most_load_per_core, LIMITS.most_load_per_core];
+  const lines = [];
+  const command = [process.execPath, '-e', ''];
+  const pass = await runPass({ settings: { ...settings, state_folder: folder, tasks_store: 'fixture-store', use_ai: 'codex', ai_order: ['codex'],
+    ais: [{ id: 'codex', label: 'fixture', command }], chats: [], ai_auth: null, working_folder: folder, work_mcp: null, triage: null },
+  call, computer: 'Fixture', now: () => new Date(NOW), locate: () => process.execPath, measure: () => at(1, loads.length > 1 ? loads.shift() : loads[0]),
+  measureRun: () => RUN, log: line => lines.push(line) });
+  assert.equal(pass.started.length, 1);
+  const held = lines.filter(line => line.did === 'start held back');
+  assert.equal(held.length, 2);
+  assert.ok(held.every(line => line.because === 'the computer has no headroom now' && line.headroom.load_per_core === LIMITS.most_load_per_core));
+  assert.equal(takes.length, 1);
   await Promise.allSettled(pass.runs);
 });

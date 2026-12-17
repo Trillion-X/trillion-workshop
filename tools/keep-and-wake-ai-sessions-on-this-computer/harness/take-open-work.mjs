@@ -66,7 +66,7 @@ import { accountWithWord, operationCaller } from './account-call.mjs';
 
 // The account as this computer's settings name it: the command's brand placeholder filled from the marks word the settings keep.
 export const accountOfSettings = settings => ({ ...accountWithWord(settings.account, settings.trillion_marks_as), vault: settings.vault });
-import { runTaskMove, stateOfWord, tasksIn, wordsOfStates } from '../../plan-tasks-and-todo-lists/run-a-task-move.mjs';
+import { runTaskMove, stateOfWord, tasksIn, toolsHere, wordsOfStates } from '../../plan-tasks-and-todo-lists/run-a-task-move.mjs';
 import { consumerProgress, moveFor, requestedOutcome, seeWhoCanTakeWork, taskHasStop } from '../../plan-tasks-and-todo-lists/task-moves.mjs';
 import { answerIssue, uncheckable, UnsupportedSchema } from './answer-shape.mjs';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
@@ -301,6 +301,12 @@ export function oneMoreFits(left, footprint, limits) {
   return left.load_per_core + footprint.load_per_core < limits.most_load_per_core
     && left.free_memory_bytes - footprint.memory_bytes >= Math.max(limits.least_free_memory_bytes, 0);
 }
+
+/** Why the measured headroom (measureHeadroom) holds every start back now, or null when a run may start: the memory
+ * pressure (memoryPressureHolds), else 'the computer has no headroom now' when the load or free memory is past its limit
+ * (hasHeadroom). The one rule plan() applies at a pass and runPass before each start. Pure. */
+export const startHeldBy = (measured, limits) => memoryPressureHolds(measured.memory_pressure, limits)
+  ?? (hasHeadroom(measured, limits) ? null : 'the computer has no headroom now');
 
 /** Whether measured headroom (measureHeadroom) is within settings.headroom: below most_load_per_core, at least least_free_memory_bytes. Pure. */
 export function hasHeadroom(measured, limits) {
@@ -776,8 +782,7 @@ export function plan({ open, agents, settings, started, headroom, footprint = nu
   // What the person said themselves (a share from their phone, their own message: priority at or above
   // src/inbound-words.json from_person) goes first (takingOrder).
   const own = isOwnWork;
-  const hasRoom = hasHeadroom(headroom, settings.headroom);
-  const pressureHeld = memoryPressureHolds(headroom.memory_pressure, settings.headroom);
+  const held = startHeldBy(headroom, settings.headroom);
   const cap = settings.max_concurrent ?? Infinity;
   if (cap !== Infinity && (!Number.isInteger(cap) || cap < 0)) throw new Error('max_concurrent must be a nonnegative integer.');
   // Started receipts outlive the helper. Recovery has already marked dead workers ended, so a still-open receipt
@@ -922,8 +927,7 @@ export function plan({ open, agents, settings, started, headroom, footprint = nu
   const remaining = { ...headroom };
   let batchRunning = running;
   for (const job of ready) {
-    const why = pressureHeld ?? (!hasRoom ? 'the computer has no headroom now'
-      : !job.giver_waits && batchRunning >= cap ? 'this computer is already running its allowed tasks'
+    const why = held ?? (!job.giver_waits && batchRunning >= cap ? 'this computer is already running its allowed tasks'
       : footprint ? (oneMoreFits(remaining, footprint, settings.headroom) ? null : 'the computer has no headroom for one more run now')
       : start.length ? 'no run is measured on this computer yet, so one starts and the next pass measures it' : null);
     if (why) { leave(why); continue; }
@@ -1621,11 +1625,13 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
   };
   let connectionChecked = null;
   for (const job of planned.start) {
-    // The memory pressure is read again before each start, as runs started this pass may have raised it: at any level the
-    // settings do not start at (headroom.start_at_memory_pressure), this start waits, the runs going finish, and the log
-    // names the level, never a silent skip. A later pass starts it once the level is back.
-    const pressureNow = memoryPressureHolds(measure().memory_pressure, settings.headroom);
-    if (pressureNow) { log({ did: 'start held back', because: pressureNow, ai: job.ai_id, handoff_id: job.handoff_id }); continue; }
+    // The headroom is read again before each start, as runs started this pass may have raised it (startHeldBy): at a memory
+    // pressure the settings do not start at (headroom.start_at_memory_pressure), or a 1-minute load at most_load_per_core,
+    // or free memory under least_free_memory_bytes, this start waits, the runs going finish, and the log says which held
+    // it, never a silent skip. A later pass starts it once the computer has room again.
+    const measuredNow = measure();
+    const heldNow = startHeldBy(measuredNow, settings.headroom);
+    if (heldNow) { log({ did: 'start held back', because: heldNow, headroom: measuredNow, ai: job.ai_id, handoff_id: job.handoff_id }); continue; }
     job.attempt = attempts.get(job.handoff_id) ?? 1;
     job.executor_starts = executions.get(job.handoff_id) ?? 0;
     // A later attempt may need a larger context/model for the same exact chat.
@@ -2057,7 +2063,10 @@ export function sqlHere(store, ask) {
   };
 }
 
-export function taskCaller(call, settings, { now = () => new Date(), computer = computerName(), localSql = localSqlReader(settings.local_sql_reader) } = {}) {
+// The task tools this computer runs itself (run-a-task-move.mjs toolsHere), read once from their rows.
+const taskToolsHere = toolsHere();
+
+export function taskCaller(call, settings, { now = () => new Date(), computer = computerName(), localSql = localSqlReader(settings.local_sql_reader), here = taskToolsHere } = {}) {
   const rules = settings.tasks;
   if (!rules) return call;
   if (typeof call.resource !== 'function') throw new Error('The task worker needs the addressed resource transport.');
@@ -2066,8 +2075,11 @@ export function taskCaller(call, settings, { now = () => new Date(), computer = 
   // Where the tasks are kept: this computer's settings name the held connection of the database whose tables keep them
   // (`tasks_store`), else the account's records door keeps them. In tables, this worker's own record is a `user` row.
   const store = settings.tasks_store ? { credential_name: settings.tasks_store } : null;
+  // The task tools themselves (take, change, finish) run in this process from the rows' own functions (toolsHere), as
+  // move-a-stored-task runs them: through the engine each claim waited on a container run, so starts came 2.5 to 90 s apart
+  // and about 3 of the 108 runs a pass planned were going at once (Dec 17 2026, 9:08 AM CST).
   const operation = tasksIn((address, method, input, key = randomUUID()) => call.resource(address, method, input, key), store,
-    { runSql: store ? sqlHere(store, localSql) : null });
+    { runSql: store ? sqlHere(store, localSql) : null, toolsHere: here, now });
   // What a pass reads of the store (invariant 8): the ids are the one runPass plans by ('ai:') and the one the shared
   // moves are made as. An account's records door does not filter, so there the whole list is read and plan() decides.
   const matching = store ? tasksThisWorkerMayTake(settings, [`ai:${takerCard(settings, computer).agent_id}`, workerId]) : null;
