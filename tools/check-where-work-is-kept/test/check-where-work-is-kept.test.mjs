@@ -315,6 +315,9 @@ test('a checkout declared in the person\'s own declaration holds source with no 
   assert.equal((await placed(join(site, 'notes.md'))).valid, false, 'its new_files_refused rows still apply');
   assert.equal((await placed(join(later, 'src', 'page.mjs'))).valid, false, 'an undeclared checkout is the home folder');
   assert.equal((await placed(join(home, 'dev', 'pass-through', 'x.txt'))).valid, false, 'a declared folder that is not a checkout holds no source');
+  assert.equal((await placed(join(home, 'dev', 'missing'))).valid, true, 'a declared folder not made yet may be made as itself, its first clone');
+  assert.equal((await placed(join(home, 'dev', 'missing', 'x.mjs'))).valid, false, 'nothing inside a declared folder passes until it is a checkout');
+  assert.equal((await placed(join(home, 'dev', 'never-declared'))).valid, false, 'an undeclared folder not made yet is still the home folder');
   // The declaration gains the second checkout; nothing else is edited and the rules object is the same. A new
   // process reads the declaration again (each guard run is its own process).
   declare('/dev/site/', '/dev/later/');
