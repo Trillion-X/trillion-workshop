@@ -41,6 +41,14 @@ class Doubles:
         return np.ones(128) / np.sqrt(128)
 
 
+class PeopleDoubles:
+    def __init__(self, model):
+        pass
+
+    def find(self, rgb):
+        return np.array([[160.0, 20.0, 230.0, 150.0, 0.9]], dtype=np.float32)
+
+
 class LiveFrames(unittest.TestCase):
     def test_models_load_once_a_failed_frame_answers_alone_and_faces_are_blurred(self):
         module = load()
@@ -50,13 +58,14 @@ class LiveFrames(unittest.TestCase):
             picture = np.zeros((160, 240, 3), dtype=np.uint8)
             picture[:, :, 0] = np.arange(240, dtype=np.uint8)[None, :]  # a gradient, so a blur changes it
             picture[60:80, 60:80] = 255
+            picture[90:110, 180:200] = 255  # inside the person double, away from the face
             Image.fromarray(picture).save(frame)
             asks = [{'picture': str(frame), 'out': str(Path(folder) / f'out-{at}.png')} for at in range(3)]
             asks[1]['picture'] = str(Path(folder) / 'missing.png')
             lines = io.StringIO(''.join(json.dumps(ask) + '\n' for ask in asks))
             said = io.StringIO()
             prints = mock.Mock(wraps=lambda faces, paths: (np.zeros((0, 128)), []))
-            with mock.patch.object(module, 'Faces', Doubles), mock.patch.object(module, 'agreed_prints', prints), \
+            with mock.patch.object(module, "Faces", Doubles), mock.patch.object(module, "People", PeopleDoubles), mock.patch.object(module, 'agreed_prints', prints), \
                     mock.patch.object(sys, 'stdin', lines), mock.patch.object(sys, 'stdout', said):
                 module.main_frames()
             answers = [json.loads(line) for line in said.getvalue().splitlines()]
@@ -67,9 +76,11 @@ class LiveFrames(unittest.TestCase):
             for answer in (answers[0], answers[2]):
                 self.assertEqual((answer['result']['faces'], answer['result']['blurred'], answer['result']['kept']), (1, 1, 0))
                 self.assertGreaterEqual(answer['result']['ms'], 0)
+                self.assertEqual((answer['result']['people'], answer['result']['people_blurred']), (1, 1))
             written = np.asarray(Image.open(Path(folder) / 'out-2.png').convert('RGB'))
             self.assertFalse(np.array_equal(written[60:80, 60:80], picture[60:80, 60:80]))
-            self.assertTrue(np.array_equal(written[:, 140:], picture[:, 140:]))
+            self.assertFalse(np.array_equal(written[90:110, 180:200], picture[90:110, 180:200]))
+            self.assertTrue(np.array_equal(written[:, 126:140], picture[:, 126:140]))
 
 
 if __name__ == '__main__':

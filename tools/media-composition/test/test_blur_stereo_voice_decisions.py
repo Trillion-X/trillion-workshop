@@ -93,6 +93,7 @@ class FixtureCase(unittest.TestCase):
         response = io.StringIO()
         with contextlib.ExitStack() as stack:
             stack.enter_context(mock.patch.object(self.tool, 'Faces', clock.EmptyFaces))
+            stack.enter_context(mock.patch.object(self.tool, 'People', clock.EmptyPeople))
             stack.enter_context(mock.patch.object(self.tool, 'voices_module', return_value=self.voices))
             stack.enter_context(mock.patch.object(self.voices, 'audio_from', side_effect=decode))
             if regions is not None:

@@ -9,6 +9,13 @@
           "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-apple-darwin-install_only.tar.gz",
           "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-unknown-linux-gnu-install_only.tar.gz"
         ]
+      },
+      {
+        "repository": "ultralytics/assets",
+        "reason": "Ultralytics publishes the yolo11n weights (yolo11n.pt and its ONNX export yolo11n.onnx) in its v8.3.0 release; the person detector the framing step reads is this model, and the pinned BLAKE3 of the ONNX was taken from the downloaded file.",
+        "urls": [
+          "https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11n.onnx"
+        ]
       }
     ]
   },
