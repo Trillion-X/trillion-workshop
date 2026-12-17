@@ -38,6 +38,9 @@
 //   7. The pieces this reader hosts (drive keepers, the listener, the browser offer) start only if the
 //      programs the account installed allow them (installedGate, from ~/.trillion/installed-programs.json that the
 //      helper writes, computer/program-host.mjs); with no such file, or none installed, they all run as before.
+//   8. A reader that keeps reading in the app (the app named first in `readers_first`) hosts the camera relay
+//      (camera-relay.mjs), so every program of the person's reads a camera under the app's one Camera answer; the
+//      relay ends when the reader stops.
 //
 import { bearerControl, namespaceClient } from '../browse-and-upload-my-files/do-work/namespace-client.mjs';
 import { loadChunking } from '../browse-and-upload-my-files/do-work/content-chunks.mjs';
@@ -59,6 +62,7 @@ import { offerInBrowsers } from './offer-in-browsers.mjs';
 import { endWithTheApp } from './end-with-the-app.mjs';
 import { installedPrograms, readerGates } from './program-host.mjs';
 import { pacedEvery } from './pace.mjs';
+import { startCameraRelay } from './camera-relay.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 // The places and their rules are rows of the Workshop tool that reads them (trillion-workshop package).
@@ -220,7 +224,7 @@ export function installedGate({ settings = null, home = homedir(), read = readFi
 // running is not stopped here (only the helper stops programs).
 const gatedPiece = (on, make, idle) => { let made = on() ? make() : null; return { look: (...args) => (on() ? (made ??= make()).look(...args) : idle) }; };
 const hearingOnce = rows => { let row; return () => (row === undefined ? (row = hearingHere(rows.hearing ?? [])) : row); };
-export function startReading({ rows = rowsOf(), key = null, origin, account = accountCaller(origin, key), keep = fileKeeper(account, rows.files_folder, { origin, key }), hearing = hearingOnce(rows), hear = async recording => { const row = hearing(); return row ? hearWith(row, recording) : null; }, keepWords = origin && key ? (identity, { produced_by: producedBy, ...value }) => resultsOver(bearerControl({ origin, authorization: async () => `Bearer ${key}` })).put(identity, value, producedBy ?? hearing()?.produced_by ?? 'this computer') : null, see = (picture, type, { caption = true, caption_timeout_seconds: timeout } = {}) => observeVisual(picture, type, { captionRow: rows.visual_caption, captionAlways: true, caption: rows.visual_caption && caption ? (pixels, words) => captionWith(timeout ? { ...rows.visual_caption, timeout_seconds: timeout } : rows.visual_caption, pixels, words) : null }), keepSeen = origin && key ? (identity, value) => resultsOver(bearerControl({ origin, authorization: async () => `Bearer ${key}` }), 'visual-observation').put(identity, value, 'Vision OCR on this Mac') : null, shared = sharedFolder(), stateFolder = shared, adoptFrom = null, program = programOf(), timers = true, log = line => process.stderr.write(`${line}\n`), places = null, call = origin && key ? toolCaller(origin, key) : null, readers = call ? readersWith({ tool: serviceReader(toolRunOver(call)) }) : undefined, look, gate = installedGate(), keepers = timers ? gatedPiece(() => gate('keepers'), () => startKeepers({ rows, key, origin, log }), []) : { look: () => [] }, listener = timers ? gatedPiece(() => gate('listener'), () => startListening({ rows, key, origin, log }), false) : { look: () => false }, offer = timers ? () => (gate('offer') ? offerInBrowsers({ stateFile: join(shared, 'offered-in-browsers.json'), log }) : []) : () => [] } = {}) {
+export function startReading({ rows = rowsOf(), key = null, origin, account = accountCaller(origin, key), keep = fileKeeper(account, rows.files_folder, { origin, key }), hearing = hearingOnce(rows), hear = async recording => { const row = hearing(); return row ? hearWith(row, recording) : null; }, keepWords = origin && key ? (identity, { produced_by: producedBy, ...value }) => resultsOver(bearerControl({ origin, authorization: async () => `Bearer ${key}` })).put(identity, value, producedBy ?? hearing()?.produced_by ?? 'this computer') : null, see = (picture, type, { caption = true, caption_timeout_seconds: timeout } = {}) => observeVisual(picture, type, { captionRow: rows.visual_caption, captionAlways: true, caption: rows.visual_caption && caption ? (pixels, words) => captionWith(timeout ? { ...rows.visual_caption, timeout_seconds: timeout } : rows.visual_caption, pixels, words) : null }), keepSeen = origin && key ? (identity, value) => resultsOver(bearerControl({ origin, authorization: async () => `Bearer ${key}` }), 'visual-observation').put(identity, value, 'Vision OCR on this Mac') : null, shared = sharedFolder(), stateFolder = shared, adoptFrom = null, program = programOf(), timers = true, log = line => process.stderr.write(`${line}\n`), places = null, call = origin && key ? toolCaller(origin, key) : null, readers = call ? readersWith({ tool: serviceReader(toolRunOver(call)) }) : undefined, look, cameraRelay = startCameraRelay, gate = installedGate(), keepers = timers ? gatedPiece(() => gate('keepers'), () => startKeepers({ rows, key, origin, log }), []) : { look: () => [] }, listener = timers ? gatedPiece(() => gate('listener'), () => startListening({ rows, key, origin, log }), false) : { look: () => false }, offer = timers ? () => (gate('offer') ? offerInBrowsers({ stateFile: join(shared, 'offered-in-browsers.json'), log }) : []) : () => [] } = {}) {
   const lock = join(shared, 'reading.lock');
   // The places are the rows of the person's list `inputs` (inputs.mjs) as placesOf finds them; the file's rows are only
   // where the list starts.
@@ -250,6 +254,7 @@ export function startReading({ rows = rowsOf(), key = null, origin, account = ac
   // (offer-in-browsers.mjs), once per browser.
   const lookNow = async () => (mine() ? whileBusy(async () => { offer(); follow(); return finding.look(); }) : null);
   const handles = [], paced = [];
+  const cameras = timers ? cameraRelay({ program, rows, log }) : null;
   if (timers) {
     handles.push(setTimeout(tick, 5_000), setTimeout(lookNow, 15_000));
     for (const handle of handles) handle.unref?.();
@@ -260,9 +265,9 @@ export function startReading({ rows = rowsOf(), key = null, origin, account = ac
   return {
     tick, look: lookNow,
     async once() { await tick(); return lookNow(); },
-    status: () => ({ reading_here: !elsewhere, places: reading.status(), found: finding.status(), hearing: prepared() }),
+    status: () => ({ reading_here: !elsewhere, places: reading.status(), found: finding.status(), hearing: prepared(), camera_relay: cameras ? { path: cameras.path, asked_at: cameras.asked.at } : null }),
     search: (...args) => reading.search(...args),
-    stop() { for (const handle of handles) clearTimeout(handle); for (const pace of paced) pace.stop(); releaseReading(lock); },
+    stop() { for (const handle of handles) clearTimeout(handle); for (const pace of paced) pace.stop(); cameras?.close(); releaseReading(lock); },
   };
 }
 

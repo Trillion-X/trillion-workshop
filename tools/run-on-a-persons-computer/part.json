@@ -1,6 +1,9 @@
 {
   "exports": {
     "app-job": "app-job.mjs",
+    "camera-relay": "camera-relay.mjs",
+    "camera-relay.json": "camera-relay.json",
+    "camera-through-the-app": "camera-through-the-app.mjs",
     "ask-payload": "ask-payload.mjs",
     "ask-payload.json": "ask-payload.json",
     "carry-connections": "carry-connections.mjs",

@@ -23,9 +23,12 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { maskPictures, secretPatterns as readSecretPatterns } from './resident-masker.mjs';
 
 export const rules = JSON.parse(readFileSync(new URL('../read-data/rules.json', import.meta.url), 'utf8'));
+// This Workshop's tools folder, the {tools} of a device-senses row (a program another tool keeps, such as the camera relay's client).
+const TOOLS = fileURLToPath(new URL('../../', import.meta.url)).replace(/\/$/, '');
 export const secretPatterns = readSecretPatterns();
 
 // The system's screen-capture preflight and its display count, from one call into AppKit and CoreGraphics.
@@ -157,7 +160,7 @@ export async function lookAtDevice(input, commands, { tmp = tmpdir(), senses = d
   }
   return inAFolder(tmp, async folder => {
     const file = join(folder, `${sense}.png`);
-    const args = row.args.map(arg => arg.replace(/\{(\w+)\}/g, (_, name) => (name === 'file' ? file : String(device[name]))));
+    const args = row.args.map(arg => arg.replace(/\{(\w+)\}/g, (_, name) => (name === 'file' ? file : name === 'tools' ? TOOLS : String(device[name]))));
     try { commands.takeStill(row.program, args, row.wait_ms); } catch { return { device: device.kind, sense, cannot: row.cannot }; }
     if (!existsSync(file)) return { device: device.kind, sense, cannot: row.cannot };
     const [masked] = await commands.mask([file]);
