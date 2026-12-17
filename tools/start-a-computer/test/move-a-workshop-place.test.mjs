@@ -16,7 +16,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { liveTrees, moversRunning, processesUse, usersOf } from '../do-work/move-a-workshop-place.mjs';
+import { liveTrees, moversRunning, processesUse, standingSwitches, usersOf } from '../do-work/move-a-workshop-place.mjs';
 import { fileURLToPath } from 'node:url';
 
 // The mover's lock is the list of running processes of this computer, so a pin shared by two test runs (two agents, two
@@ -708,4 +708,15 @@ test('the guard names what made the process list unavailable, how long the read 
     &&/read took 60012 ms/.test(error.message)&&/load averages \d+\.\d\/\d+\.\d\/\d+\.\d/.test(error.message)&&/cannot be ruled out/.test(error.message));
   const p={pid:4242,name:null,executable:null,argv:null,command_complete:false,exited:false,exec_name:'node',existence:'present'};
   assert.throws(()=>moversRunning('pin',{list_complete:true,programs:[p],elapsed_ms:7}),error=>/pid 4242/.test(error.message)&&/"exec_name":"node"/.test(error.message)&&/read took 7 ms/.test(error.message));
+});
+
+test('the wake list is read once more before a move is put back, and two failed reads still refuse', () => {
+  const listed = JSON.stringify({ wakes: [{ tool: 'tool:fixture', id: 'w', switched_on: true, switch_stands: true, on: { fact: { kind: 'k' } } }] });
+  const answers = [{ status: 1, stdout: '', stderr: 'Trillion has not answered in 120 seconds' }, { status: 0, stdout: `Answered.\n${listed}`, stderr: '' }];
+  const calls = [];
+  const run = (command, args) => { calls.push([command, ...args]); return answers.shift(); };
+  assert.deepEqual(standingSwitches('trillion', 'pin', { run }), [{ tool: 'tool:fixture', id: 'w', needs_input: [], kind: 'k', wakes_on: JSON.stringify({ kind: 'k', match: null }) }]);
+  assert.deepEqual(calls, [['trillion', 'list-the-tool-wakes', '--pin', 'pin'], ['trillion', 'list-the-tool-wakes', '--pin', 'pin']]);
+  const failing = () => ({ status: null, stdout: '', stderr: '', error: new Error('spawnSync trillion ETIMEDOUT') });
+  assert.throws(() => standingSwitches('trillion', 'pin', { run: failing }), error => error.refused && /could not be read in 2 reads/.test(error.message) && /ETIMEDOUT/.test(error.message));
 });
