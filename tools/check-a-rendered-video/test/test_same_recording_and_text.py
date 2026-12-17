@@ -4,6 +4,9 @@ internal markers), on made-up cutter files and stand-in picture and frame reader
 graded in one span and not after the cut, and a 0.5x speed label burned into a comparison clip.
 Run: python3 -m unittest test_same_recording_and_text"""
 import json
+import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -205,6 +208,50 @@ class Text(unittest.TestCase):
     def test_overlay_words_are_not_read_twice(self):
         _, d = on_screen_text.measure({'forbid': FORBID}, 'cut', 6.0, SPEC, read=self.frames({}))
         self.assertEqual(d['burned'], [])
+
+    def test_a_sales_end_card_is_refused_and_a_piece_ending_on_its_beat_passes(self):
+        # an owner's row forbids a web address, a domain and an offer's call-to-action words on screen (Dec 16 2026: an end card
+        # reading a school's domain over "Book a call" at the end of an entertainment short)
+        sales = [r'(https?://|www\.)\S+', r'\b[a-z0-9][a-z0-9-]{2,}\.(com|net|org|io|ai|co|app)\b', r'book\s*a\s*call']
+        card = {(4.5, 6.0): 'example-school.com', (4.6, 6.0): 'Book a call'}
+        n, d = on_screen_text.measure({'forbid': sales}, 'cut', 6.0, SPEC, read=self.frames(card))
+        self.assertEqual(n, 2, d['problems'])
+        self.assertEqual({p['text'] for p in d['problems']}, {'example-school.com', 'Book a call'})
+        n, d = on_screen_text.measure({'forbid': sales}, 'cut', 6.0, SPEC, read=self.frames({}))
+        self.assertEqual(n, 0, d['problems'])
+
+    def test_the_last_sample_past_the_last_picture_reads_the_last_picture(self):
+        # the picture ends at 5.98 s in a file of 6.017 s (its sound is longer): the sample at 6.0 is read half a step earlier
+        def read(url, t, min_conf):
+            if t > 5.98:
+                raise RuntimeError(f'no picture of the cut at {t:.3f} s: ')
+            return ['Book a call'] if t >= 5.5 else []
+        n, d = on_screen_text.measure({'forbid': [r'book\s*a\s*call']}, 'cut', 6.017, [], read=read)
+        self.assertEqual(n, 1, d['problems'])
+
+    def test_a_reader_the_rows_do_not_name_is_refused(self):
+        with self.assertRaises(RuntimeError):
+            on_screen_text.measure({'forbid': [r'x'], 'reader': 'guess'}, 'cut', 6.0, [], read=self.frames({}))
+
+    @unittest.skipUnless(sys.platform == 'darwin' and shutil.which('swiftc'), 'the Vision reader needs macOS and swiftc')
+    def test_vision_reads_a_small_card_over_a_moving_picture(self):
+        # a 304 x 540 frame: busy picture, the card's two lines in white near the middle (as the Dec 16 2026 preview showed)
+        with tempfile.TemporaryDirectory() as folder:
+            frame = os.path.join(folder, 'card.mp4')
+            draw = ("drawtext=text='example-school.com':fontcolor=white:fontsize=17:x=(w-tw)/2:y=270:borderw=1,"
+                    "drawtext=text='Book a call':fontcolor=white:fontsize=17:x=(w-tw)/2:y=292:borderw=1")
+            subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=304x540:d=1:r=10', '-vf', draw, '-y', frame], check=True)
+            n, d = on_screen_text.measure({'forbid': [r'book\s*a\s*call', r'\.com\b'], 'read': ['frames'], 'reader': 'vision'},
+                                          frame, 1.0, [])
+            self.assertEqual(n, 2, d)
+
+    def test_a_missing_picture_before_the_end_is_still_a_refusal(self):
+        def read(url, t, min_conf):
+            if 2.0 <= t < 3.0:
+                raise RuntimeError(f'no picture of the cut at {t:.3f} s: ')
+            return []
+        with self.assertRaises(RuntimeError):
+            on_screen_text.measure({'forbid': [r'x']}, 'cut', 6.0, [], read=read)
 
 
 class ThroughMeasureACut(unittest.TestCase):
