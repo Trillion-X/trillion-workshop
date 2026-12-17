@@ -27,9 +27,9 @@ export interface TitleWithMetaProps {
 export function TitleWithMeta({ name, nameClassName, meta = [] }: TitleWithMetaProps) {
   const parts = meta.filter(part => part !== null && part !== undefined && part !== false);
   return (
-    <Text as="span" className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
+    <Text as="span" className="flex min-w-0 flex-1 flex-wrap items-start gap-x-3">
       <Text as="span" className={`min-w-0 shrink grow basis-80 break-words leading-6 ${nameClassName ?? ''}`}>{name}</Text>
-      {parts.length > 0 && <Text as="span" className="ml-auto flex flex-none items-center gap-3">{parts}</Text>}
+      {parts.length > 0 && <Text as="span" className="ml-auto flex flex-none items-center gap-3 leading-6">{parts}</Text>}
     </Text>
   );
 }
