@@ -47,6 +47,18 @@
   "name_most_words": 3,
   "wait_seconds": 300,
   "answer_most_bytes": 1048576,
+  "barge_in": {
+    "_what": "How do-work/barge-in.mjs stops a playing reply when the person starts to speak. The sound is raw 16-bit little-endian mono at `sample_rate`; one tick is one chunk of `chunk_ms`. The room's noise level is learned from the first `floor_chunks` chunks and then follows the quiet chunks by `floor_follow` of the gap; a chunk is loud when it is above `floor_min` (a share of full scale) and above `onset_ratio` times that noise; `onset_chunks` loud chunks in a row are an onset. `mic.argv` is the program that prints the microphone and `sink.argv` the program that plays the reply, each read from standard output or standard input; a request may name its own.",
+    "sample_rate": 16000,
+    "chunk_ms": 20,
+    "floor_chunks": 10,
+    "floor_follow": 0.05,
+    "floor_min": 0.01,
+    "onset_ratio": 4,
+    "onset_chunks": 3,
+    "mic": { "argv": ["ffmpeg", "-loglevel", "quiet", "-f", "avfoundation", "-i", ":default", "-f", "s16le", "-ar", "16000", "-ac", "1", "-"] },
+    "sink": { "argv": ["ffplay", "-loglevel", "quiet", "-nodisp", "-autoexit", "-f", "s16le", "-ar", "16000", "-ac", "1", "-i", "-"] }
+  },
   "words": {
     "no_audio": "Name the spoken piece: audio is the path of a sound file on this computer.",
     "audio_missing": "The spoken piece {audio} is not a file on this computer.",

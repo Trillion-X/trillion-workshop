@@ -33,6 +33,18 @@ sound file kept by its BLAKE3 identity in `output`, plus `next` to pass back as 
 Nothing here copies the hearing, the chat or the speech: each is the existing owner, reached by its own documented
 shape, and every address, program and word is DATA in `read-data/talk.json` or the request.
 
+## Talking over a reply (barge-in)
+
+`do-work/barge-in.mjs` plays one reply's raw sound and watches the microphone while it plays. When the person starts
+to speak (`barge_in.onset_chunks` loud chunks in a row, each above `barge_in.onset_ratio` times the room's own noise),
+it writes no further chunk, closes the speaker and tells the stream still making the reply to stop. One tick is one
+chunk (`barge_in.chunk_ms`), and the microphone's chunk is judged before the reply's next chunk is written, so the
+reply stops within the chunks the onset itself needs. Every number and the programs that read the microphone and play
+the sound are in `read-data/talk.json` under `barge_in`. The reply's own sound is not taken out of the microphone: use
+headphones or the device's echo cancelling. Run: `node do-work/barge-in.mjs REQUEST.json` with `{ reply_pcm }`, and
+`mic_argv` or `sink_argv` to use another microphone or speaker than the settings name; a recorded clip is a microphone
+by giving a program that prints it as raw sound. Test: `node --test test/barge-in.test.mjs`.
+
 ## Files
 
 | File | Purpose |
