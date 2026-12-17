@@ -178,6 +178,20 @@ class CutPlacement(unittest.TestCase):
         found, failed = self.run_on(moving_at_the_cut, [clip('a', 40, REC, 60.0), clip('b', 40, REC, 60.0 + 40 / FPS)])
         self.assertEqual(failed, [])
 
+    def test_two_upscaled_windows_of_one_recording_join_as_its_next_frame_when_the_spans_name_their_recording(self):
+        # Dec 17 2026: two made windows of one recording (23.023-25.323 s and 25.317-27.784 s), each a file of its own, met at 2.3 s of a
+        # short while his swing moved on; the frames either side showed one continuous swing. A span read from a made window names its
+        # recording and that recording's second (assemble-a-plan-into-a-cut framing.placed_upscaled), so the join is the next frame.
+        moving = with_mover(shot(8, 80), [10] * 32 + [10 + 7 * k for k in range(8)] + [66 + 7 * k for k in range(40)])
+        window = lambda cid, made, at: {'id': cid, 'kind': 'clip', 'source': made, 'in': 0.0, 'frames': 40,
+                                        'framing': {'recording': REC, 'source_in': at, 'upscaled': {'identity': made}}}
+        found, failed = self.run_on(moving, [window('hook', 'upscaled-a.mp4', 23.0), window('next', 'upscaled-b.mp4', 23.0 + 40 / FPS)])
+        self.assertEqual(failed, [])
+        # the same two files with no recording named are two recordings, and the join reads as a movement spliced into another
+        bare = [{**window('hook', 'upscaled-a.mp4', 23.0), 'framing': {}}, {**window('next', 'upscaled-b.mp4', 23.0 + 40 / FPS), 'framing': {}}]
+        found, failed = self.run_on(moving, bare)
+        self.assertEqual([(x.data['case'], x.data['same_recording']) for x in failed], [('a cut mid-movement', False)])
+
     def test_a_movement_spliced_into_another_recording_fails_unless_the_join_names_what_it_shows(self):
         # two swings of two takes joined while the first is still moving read as one swing (a correction, Dec 9 2026, about 2:27 PM CST:
         # "they did two different swings merged together"); the second take then stands still
