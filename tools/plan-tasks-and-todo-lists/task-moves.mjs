@@ -363,18 +363,32 @@ async function acceptancePathsResolve(store, acceptance) {
   throw new Error(`acceptance rule path ${silent.map(rule => `"${rule.path}"`).join(', ')} selects nothing on ${acceptance.target.type} ${acceptance.target.id}; its fields are ${fields.join(', ') || '(none)'}.`);
 }
 
-// The findings of an acceptance whose target names its content (task-moves.json content_addressed_targets): that value can
-// never change, so a rule that fails on it now fails at every finish. Null when the target's type is not content-addressed
-// or the target cannot be read, since then nothing can be told yet.
+// Why a target's value can no longer change (task-moves.json unchanging_targets), or null: its id names its content, or it is a
+// task whose status reads as a settled state.
+function unchangingBecause(type, observed, rules) {
+  const said = rules.unchanging_targets ?? {};
+  if ((said.types ?? []).includes(type)) return 'names its content';
+  if ((said.settled_types ?? []).includes(type) && object(observed)) {
+    const status = stateOf(observed.status, rules);
+    if (rules.states.get(status)?.settled === true) return `is settled (status ${status})`;
+  }
+  return null;
+}
+
+// The findings of an acceptance whose target can no longer change: a rule that fails on it now fails at every finish. Null when
+// the target can still change or cannot be read, since then nothing can be told yet; else {because, findings}.
 async function neverHolding(store, acceptance, rules) {
   if (!object(acceptance) || !object(acceptance.target) || !Array.isArray(acceptance.rules)) return null;
-  if (!(rules.content_addressed_targets?.types ?? []).includes(acceptance.target.type)) return null;
+  const said = rules.unchanging_targets ?? {};
+  if (![...(said.types ?? []), ...(said.settled_types ?? [])].includes(acceptance.target.type)) return null;
   const observed = await store.find(acceptance.target.type, acceptance.target.id);
   if (observed === null || observed === undefined) return null;
+  const because = unchangingBecause(acceptance.target.type, observed, rules);
+  if (!because) return null;
   const item = { value: observed };
   const unapplied = acceptance.rules.filter(rule => !ruleApplies(rule, item)).map(rule => ({ rule: rule.id, found: 'does not apply' }));
   const findings = [...unapplied, ...makeJudge(acceptance.rules)([item])];
-  return findings.length ? findings : null;
+  return findings.length ? { because, findings } : null;
 }
 
 async function checkedConsumer(store, task, input, now, rules) {
@@ -492,7 +506,7 @@ async function moveRead(store, id, before, action, as, input, now, run, rules) {
   if (refused) throw new Error(refused);
   if (rules.holder_actions.includes(action) && before.taken_by === as && input.taken_at !== before.taken_at) throw new Error('taken_at must name this exact current claim; an old run may not move a newer take.');
   if (action === 'wait' && stateOf(before.status, rules) === rules.start && before.released?.by === as && input.taken_at !== before.released_taken_at) throw new Error('taken_at must name the claim that released this task.');
-  // A saved acceptance that can never hold (its content-addressed target fails its rules) may be replaced by this edge.
+  // A saved acceptance that can never hold (its unchanging target fails its rules now) may be replaced by this edge.
   const replaceable = edge?.set?.acceptance?.preserve_existing && before.acceptance != null && input.acceptance != null
     && await neverHolding(store, before.acceptance, rules) ? ['acceptance'] : [];
   const after = edge ? movedTask(before, edge, as, input, now, rules, { replaceable }) : null;
@@ -500,7 +514,7 @@ async function moveRead(store, id, before, action, as, input, now, run, rules) {
   if (after && edge?.set?.acceptance && input.acceptance != null) {
     await acceptancePathsResolve(store, after.acceptance);
     const never = await neverHolding(store, after.acceptance, rules);
-    if (never) throw new Error(`acceptance can never hold: its target ${after.acceptance.target.type} ${after.acceptance.target.id} names its content, and its rules fail on it now: ${JSON.stringify(never).slice(0, 2000)}`);
+    if (never) throw new Error(`acceptance can never hold: its target ${after.acceptance.target.type} ${after.acceptance.target.id} ${never.because}, and its rules fail on it now: ${JSON.stringify(never.findings).slice(0, 2000)}`);
   }
   const checked = action === 'finish' && !stepSubmit(before) ? await checkedConsumer(store, before, input, now, rules) : null;
   if (checked) after.check = checked;
