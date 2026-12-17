@@ -28,6 +28,20 @@
     },
     "screen": { "width": 1728, "height": 1117 }
   },
+  "teach": {
+    "_what": "Teaching from a camera (do-work/teach.py): the straightened view and the target picture are cut into `grid` [rows, cols] cells and compared in CIE Lab; the furthest cell at or past `min_change` is the next step, said as `words.step` with its place (rows and cols, each split in three) and its change; under `min_change` everywhere `words.done` is said. A step is said again only when it changes or `repeat_seconds` pass.",
+    "grid": [6, 6],
+    "min_change": 12,
+    "repeat_seconds": 8,
+    "words": {
+      "rows": ["top", "middle", "bottom"],
+      "cols": ["left", "centre", "right"],
+      "lighter": "lighter", "darker": "darker", "redder": "redder", "greener": "greener", "yellower": "more yellow", "bluer": "more blue",
+      "step": "Next: the {place} needs to be {change}.",
+      "matches": "closer to the picture",
+      "done": "That matches the picture."
+    }
+  },
   "steer": {
     "_what": "Steering a live stream. `speech`: the local speech model (faster-whisper, int8 on the CPU) that hears each `heard_seconds` of the listening row. `commands`: the first row whose `words` are all in what was heard decides; a switch shows the picture device whose own row's `words` (the person's names for it) were heard too. A head turned past `turn_degrees` for `hold_frames` frames switches to the device the request's `turns` names for that side. `encoder`: the one ffmpeg that writes the stream from raw frames ({size}, {to}); an rtmp address from tool:plan-the-address-a-live-camera-streams-to works as `to` with -f flv.",
     "speech": { "model": "tiny.en" },

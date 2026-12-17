@@ -22,7 +22,7 @@ test('every model file is named with its address and BLAKE3, and no command row 
   for (const row of settings.steer.commands) assert.equal(row.device, undefined, 'a switch finds its device by the device row\'s own words');
   for (const row of rows) assert.ok(fs(row.invoke.run), row.id);
 });
-const fs = run => /do-work\/(classify|gestures|steer-a-stream)\.py \{request_file\}$/.test(run);
+const fs = run => /do-work\/(classify|gestures|steer-a-stream|teach)\.py \{request_file\}$/.test(run);
 
 test('gaze reads the two eyes across the picture the same way, so looking left is left for both', { skip: !has }, () => {
   const script = `import sys, json
@@ -47,9 +47,34 @@ print(json.dumps([gaze_of(face(s), SETTINGS["gestures"])["across"] for s in (0.1
 });
 
 test('a request with no device rows is refused before any device or model starts', { skip: !has }, () => {
-  for (const program of ['classify.py', 'gestures.py', 'steer-a-stream.py']) {
+  for (const program of ['classify.py', 'gestures.py', 'steer-a-stream.py', 'teach.py']) {
     const done = spawnSync(python, ['-I', join(doWork, program), '-'], { input: JSON.stringify({ labels: ['a', 'b'] }), encoding: 'utf8', timeout: 60000 });
     assert.notEqual(done.status, 0, program);
     assert.match(done.stderr, /give the devices as rows/, program);
   }
+});
+
+test('teaching says the furthest cell with its place and the change it needs, in the settings\' words', { skip: !has }, () => {
+  // A 6x6 target and a view equal to it except one dark cell at the bottom right: the step names that cell and "lighter".
+  const program = `
+import sys, json, numpy as np
+sys.path.insert(0, ${JSON.stringify(doWork)})
+from common import SETTINGS
+import importlib.util
+spec = importlib.util.spec_from_file_location('teach', ${JSON.stringify(join(doWork, 'teach.py'))})
+teach = importlib.util.module_from_spec(spec); spec.loader.exec_module(teach)
+s = SETTINGS['teach']
+target = np.full((240, 240, 3), 200, np.uint8)
+view = target.copy(); view[200:240, 200:240] = 20
+want, seen = teach.lab_cells(target, s['grid']), teach.lab_cells(view, s['grid'])
+gap = np.linalg.norm(want - seen, axis=2)
+r, c = np.unravel_index(int(gap.argmax()), gap.shape)
+print(json.dumps({'cell': [int(r), int(c)], 'step': teach.step_words(seen[r, c], want[r, c], r, c, s), 'same': teach.step_words(want[0, 0], want[0, 0], 0, 0, s)}))
+`;
+  const done = spawnSync(python, ['-I', '-c', program], { encoding: 'utf8', timeout: 60000 });
+  assert.equal(done.status, 0, done.stderr);
+  const said = JSON.parse(done.stdout);
+  assert.deepEqual(said.cell, [5, 5]);
+  assert.equal(said.step, settings.teach.words.step.replace('{place}', 'bottom right').replace('{change}', settings.teach.words.lighter));
+  assert.equal(said.same, settings.teach.words.step.replace('{place}', 'top left').replace('{change}', settings.teach.words.matches));
 });

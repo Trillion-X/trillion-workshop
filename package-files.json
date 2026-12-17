@@ -74870,6 +74870,7 @@
    "at": "/opt/match-picks"
   }
  ],
+ "tool:teach-the-next-step-from-a-camera": [],
  "tool:tell-if-a-tool-changes-anything": [
   {
    "package": "list-tools-for-an-ai",
