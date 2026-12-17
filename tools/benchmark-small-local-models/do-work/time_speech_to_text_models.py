@@ -11,12 +11,18 @@ Request (one JSON object, from the file named first or standard input; settings 
                { base64, total }; its items may hold {identity}, {offset} and {length}, filled per range.
   span_bytes   how many bytes one range asks for (default 524288)
   reference    the id of the candidate whose text the others are scored against (word error rate)
+  said         optional, on a recording: what the person really said in each of its windows, one text per window, as
+               they would want it written (for example the final text tool:dictate keeps after their edit). Every
+               candidate is scored against it (vs_said): word error rate, zero_edit_rate (the share of windows needing no
+               edit as written, Voice Arena Dictation Bench's measure) and chars_to_fix (character edits to it as written,
+               in all and per 100 characters said).
   warm         how many timed passes after the first (default 3)
   scratch      the folder this computer keeps scratch work in (or SCRATCH); the decoded windows pass to each
                candidate's process through one file there, removed at the end.
 
 Answer: { result: { machine, measured_at, windows, candidates: { id: { load_ms, cold_ms, warm_p50_ms, warm_p95_ms,
-  real_time_factor, peak_rss_mb, wer_vs_reference, stream: {...} } }, texts } }.
+  real_time_factor, peak_rss_mb, wer_vs_reference, vs_said: { wer, zero_edit_rate, chars_to_fix, chars_to_fix_per_100,
+  windows }, stream: {...} } }, texts } }.
 peak_rss_mb is the candidate process's own peak resident memory (getrusage), so models never share a number.
 """
 import base64
@@ -84,14 +90,36 @@ def words(text):
     return re.findall(r"[a-z0-9']+", text.lower())
 
 
-def wer(ref, hyp):
-    r, h = words(ref), words(hyp)
-    d = list(range(len(h) + 1))
-    for i in range(1, len(r) + 1):
+def edits(ref, hyp):
+    """The fewest insertions, deletions and substitutions that turn hyp into ref (any two sequences)."""
+    d = list(range(len(hyp) + 1))
+    for i in range(1, len(ref) + 1):
         prev, d[0] = d[0], i
-        for j in range(1, len(h) + 1):
-            prev, d[j] = d[j], min(d[j] + 1, d[j - 1] + 1, prev + (r[i - 1] != h[j - 1]))
-    return d[len(h)], len(r)
+        for j in range(1, len(hyp) + 1):
+            prev, d[j] = d[j], min(d[j] + 1, d[j - 1] + 1, prev + (ref[i - 1] != hyp[j - 1]))
+    return d[len(hyp)]
+
+
+def wer(ref, hyp):
+    r = words(ref)
+    return edits(r, words(hyp)), len(r)
+
+
+def written(text):
+    """A dictation as it would be pasted: its words, capitals and punctuation, with runs of space made one."""
+    return " ".join(str(text).split())
+
+
+def scored(truths, texts):
+    """Each candidate's texts against one truth per window: word error rate, and the dictation measures of Voice Arena's
+    Dictation Bench (voicearena.com/dictation-bench): the share of windows that need no edit at all as written, and the
+    characters a person would have to fix (character edits to the truth as written), in all and per 100 characters said."""
+    word_errors = [wer(a, b) for a, b in zip(truths, texts)]
+    fixes = [edits(written(a), written(b)) for a, b in zip(truths, texts)]
+    said = sum(len(written(a)) for a in truths)
+    return {"wer": round(sum(e for e, _ in word_errors) / max(1, sum(n for _, n in word_errors)), 3),
+            "zero_edit_rate": round(sum(f == 0 for f in fixes) / max(1, len(fixes)), 3),
+            "chars_to_fix": sum(fixes), "chars_to_fix_per_100": round(100 * sum(fixes) / max(1, said), 2), "windows": len(fixes)}
 
 
 def hearer(row):
@@ -178,14 +206,18 @@ def main():
     import numpy as np
     r = computer.request()
     candidates = computer.need(r, "candidates")
-    windows, names = [], []
+    windows, names, said = [], [], []
     for rec in computer.need(r, "recordings"):
         data = (Path(rec["path"]).read_bytes() if rec.get("path")
                 else read_bytes(rec["identity"], computer.need(r, "files_reader"), r.get("span_bytes", SPAN)))
         pcm = decode(data)
-        for start, seconds in rec.get("windows") or [[0, len(pcm) / RATE]]:
+        spans = rec.get("windows") or [[0, len(pcm) / RATE]]
+        if rec.get("said") is not None and len(rec["said"]) != len(spans):
+            computer.refuse(f"{rec.get('identity') or rec.get('path')} gives {len(rec['said'])} said texts for {len(spans)} windows; give one per window.")
+        for at, (start, seconds) in enumerate(spans):
             windows.append(pcm[int(start * RATE): int((start + seconds) * RATE)])
             names.append(f"{rec.get('identity') or rec.get('path')}@{start}+{seconds}")
+            said.append(rec["said"][at] if rec.get("said") is not None else None)
     scratch = computer.reported("SCRATCH")
     scratch.mkdir(parents=True, exist_ok=True)
     clips_path = scratch / "speech-windows.npz"
@@ -208,8 +240,12 @@ def main():
     ref = r.get("reference")
     if ref in texts:
         for cid, t in texts.items():
-            errors = [wer(a, b) for a, b in zip(texts[ref], t)]
-            results[cid]["wer_vs_reference"] = round(sum(e for e, _ in errors) / max(1, sum(n for _, n in errors)), 3)
+            results[cid]["wer_vs_reference"] = scored(texts[ref], t)["wer"]
+    # Against what the person really said, only on the windows that say it: the person's words, never a model's, are the truth.
+    known = [at for at, s in enumerate(said) if s is not None]
+    if known:
+        for cid, t in texts.items():
+            results[cid]["vs_said"] = scored([said[at] for at in known], [t[at] for at in known])
     computer.answer({"machine": f"{platform.machine()} {platform.mac_ver()[0] or platform.release()}",
                      "load_average": round(os.getloadavg()[0], 2), "measured_at": time.strftime("%Y-%m-%d %H:%M %Z"),
                      "reference": ref, "windows": [{"name": n, "seconds": round(len(w) / RATE, 2)} for n, w in zip(names, windows)],
