@@ -56,8 +56,16 @@
     "floor_min": 0.01,
     "onset_ratio": 4,
     "onset_chunks": 3,
+    "preroll_chunks": 10,
+    "assumes": "The person hears the reply on headphones or through the device's echo cancelling. The reply's own sound is not taken out of the microphone, so a loudspeaker the microphone hears would be an onset on every reply (Dec 17 2026, recorded at the coordinator's word: the energy watcher and this assumption are fine for now).",
     "mic": { "argv": ["ffmpeg", "-loglevel", "quiet", "-f", "avfoundation", "-i", ":default", "-f", "s16le", "-ar", "16000", "-ac", "1", "-"] },
     "sink": { "argv": ["ffplay", "-loglevel", "quiet", "-nodisp", "-autoexit", "-f", "s16le", "-ar", "16000", "-ac", "1", "-i", "-"] }
+  },
+  "live": {
+    "_what": "How do-work/live.mjs listens, plays and takes the person's next words: a piece ends after `end_quiet_chunks` quiet chunks (of barge_in.chunk_ms each) or at `max_utterance_chunks`; the reply's sound file is turned into raw samples at barge_in.sample_rate by `decode.argv` ({file} is the sound).",
+    "end_quiet_chunks": 35,
+    "max_utterance_chunks": 1500,
+    "decode": { "argv": ["ffmpeg", "-loglevel", "quiet", "-i", "{file}", "-f", "s16le", "-ar", "16000", "-ac", "1", "-"] }
   },
   "words": {
     "no_audio": "Name the spoken piece: audio is the path of a sound file on this computer.",

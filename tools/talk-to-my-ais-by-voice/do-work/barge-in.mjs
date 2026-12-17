@@ -127,13 +127,15 @@ export async function playUntilSpoken({ reply, mic, sink, settings = SETTINGS.ba
   const micChunks = mic[Symbol.asyncIterator] ? mic[Symbol.asyncIterator]() : mic[Symbol.iterator]();
   const replyChunks = reply[Symbol.asyncIterator] ? reply[Symbol.asyncIterator]() : reply[Symbol.iterator]();
   const times = { first_loud_at: null, onset_decided_at: null, last_write_at: null };
-  const result = { interrupted: false, chunks_played: 0, onset_chunk: null, first_loud_chunk: null, stopped_chunk: null, times };
+  const result = { interrupted: false, chunks_played: 0, onset_chunk: null, first_loud_chunk: null, stopped_chunk: null, heard: [], times };
+  const microphoneSeen = [];
   const began = now();
   let tick = 0;
   try {
     for (;;) {
       const startedAt = now();
       const heard = await micChunks.next();
+      if (!heard.done) microphoneSeen.push(heard.value);
       const ending = heard.done ? null : watcher.push(heard.value);
       if (ending?.loud && times.first_loud_at === null) times.first_loud_at = startedAt - began;
       if (ending && !ending.loud) times.first_loud_at = null;
@@ -142,6 +144,9 @@ export async function playUntilSpoken({ reply, mic, sink, settings = SETTINGS.ba
         result.onset_chunk = tick;
         result.first_loud_chunk = ending.first_loud;
         result.stopped_chunk = result.chunks_played;
+        // What the person said so far is theirs to be taken as the next piece: the chunks from the first loud one on,
+        // with `settings.preroll_chunks` before it so the start of a word is not lost.
+        result.heard = microphoneSeen.slice(Math.max(0, ending.first_loud - (settings.preroll_chunks ?? 0)));
         times.onset_decided_at = now() - began;
         break;
       }
@@ -155,7 +160,7 @@ export async function playUntilSpoken({ reply, mic, sink, settings = SETTINGS.ba
     }
   } finally {
     await replyChunks.return?.();
-    await micChunks.return?.();
+    // The microphone is the caller's: a live loop goes on listening to it after the reply, so it is not closed here.
     sink.end?.();
   }
   return result;
@@ -166,12 +171,14 @@ if (isMain) {
   const request = JSON.parse(readFileSync(process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : 0, 'utf8'));
   const settings = SETTINGS.barge_in;
   const bytes = Math.round(settings.sample_rate * settings.chunk_ms / 1000) * 2;
+  const mic = chunksFromProgram(request.mic_argv ?? settings.mic.argv, bytes);
   playUntilSpoken({
     reply: chunksOf(readFileSync(request.reply_pcm), bytes),
-    mic: chunksFromProgram(request.mic_argv ?? settings.mic.argv, bytes),
+    mic,
     sink: sinkFromProgram(request.sink_argv ?? settings.sink.argv),
     settings,
   })
-    .then(result => { process.stdout.write(`${JSON.stringify({ result })}\n`); })
-    .catch(error => { process.stdout.write(`${JSON.stringify({ error: error.message })}\n`); process.exitCode = 1; });
+    .then(({ heard, ...result }) => { process.stdout.write(`${JSON.stringify({ result: { ...result, heard_chunks: heard.length } })}\n`); })
+    .catch(error => { process.stdout.write(`${JSON.stringify({ error: error.message })}\n`); process.exitCode = 1; })
+    .finally(() => mic.return());
 }

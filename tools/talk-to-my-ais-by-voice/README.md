@@ -45,6 +45,19 @@ headphones or the device's echo cancelling. Run: `node do-work/barge-in.mjs REQU
 `mic_argv` or `sink_argv` to use another microphone or speaker than the settings name; a recorded clip is a microphone
 by giving a program that prints it as raw sound. Test: `node --test test/barge-in.test.mjs`.
 
+## The live loop (listen, answer, play, talk over it)
+
+`talk()` stays one turn that returns the answer as a sound file; it plays nothing. No program in the Workshop,
+trillion-apps or trillion-x plays that file (searched on origin/main, Dec 17 2026: the only references are the manifest
+entry and the model-route comment), so playback lives in `do-work/live.mjs`: it listens to the microphone, cuts out each
+piece the person says (`live.end_quiet_chunks` quiet chunks end it), gives it to `talk()`, plays the answer through
+`playUntilSpoken`, and when the person starts speaking over it, stops playback and takes what they are saying as the next
+piece (the chunks from `barge_in.preroll_chunks` before the first loud one are kept, so no word is lost). Run:
+`node do-work/live.mjs REQUEST.json [--turns N]` with talk()'s request minus `audio`. The assumption that the person hears
+the reply on headphones or through echo cancelling is recorded in `read-data/talk.json` `barge_in.assumes`. Test:
+`node --test test/live.test.mjs`. Measured on 20 recorded clips (a question, a gap, then an interruption while the reply
+plays; speaker `cat`): speech start to playback stopped p50 40.2 ms, p90 40.2 ms; the next piece taken was 3180 ms each time.
+
 ## Files
 
 | File | Purpose |
