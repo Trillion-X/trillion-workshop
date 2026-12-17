@@ -69,7 +69,9 @@ export function changeAtPath(step,change) {
   const path=change.path;
   if(!Array.isArray(path)||!path.length||path.some(key=>typeof key!=='string'||!key))throw new Error('change_path_required');
   // A key reaches into an object by its name and into a list by its position (a whole number written as text, such as the
-  // program text of an inline step at config.input.argv.2); a list's value is only ever replaced, never removed.
+  // program text of an inline step at config.input.argv.2); a list's value is only ever replaced, never removed. A list grows
+  // by one value at its end: the last key is the list's length, with no value_before (a check rule added after the ones a
+  // checked step holds, without copying the whole list into the record).
   const reaches=(holder,key)=>holder&&typeof holder==='object'&&Object.hasOwn(holder,key)&&(!Array.isArray(holder)||/^(0|[1-9]\d*)$/.test(key));
   let holder=step;
   for(const key of path.slice(0,-1)) {
@@ -78,6 +80,12 @@ export function changeAtPath(step,change) {
   }
   if(!holder||typeof holder!=='object')throw new Error('change_path_missing');
   const key=path.at(-1);
+  const appends=Array.isArray(holder)&&key===String(holder.length)&&!Object.hasOwn(change,'value_before')
+    &&!Object.hasOwn(change,'text_before')&&Object.hasOwn(change,'value_after');
+  if(appends) {
+    holder.push(structuredClone(change.value_after));
+    return;
+  }
   if(Array.isArray(holder)&&!reaches(holder,key))throw new Error('change_path_missing');
   if(Object.hasOwn(change,'text_before')) {
     const text=holder[key];
