@@ -31,5 +31,90 @@
       "strong": { "general": ["ollama-qwen2.5-14b", "ollama-gemma3-4b"], "cheap": ["ollama-gemma3-4b"], "structured": ["ollama-qwen2.5-14b", "ollama-gemma3-4b"] }
     }
   },
-  "waiting": { "_what": "Work that needed a model and found none answering (a story, a privacy rewrite, an outcome check) waits and runs again by itself (src/model-waits.mjs): first after first_seconds, each later try twice as far out up to longest_seconds, never dropped; batch is how many run at one alarm, one after another.", "first_seconds": 300, "longest_seconds": 21600, "batch": 4, "said": "No model of yours answered just now, so this waits and is done by itself when one does." }
+  "waiting": { "_what": "Work that needed a model and found none answering (a story, a privacy rewrite, an outcome check) waits and runs again by itself (src/model-waits.mjs): first after first_seconds, each later try twice as far out up to longest_seconds, never dropped; batch is how many run at one alarm, one after another.", "first_seconds": 300, "longest_seconds": 21600, "batch": 4, "said": "No model of yours answered just now, so this waits and is done by itself when one does." },
+  "answer-a-persons-message": {
+    "_what": "The model route a person's own message takes when it must be answered at once (spoken in Freefall, typed in T3, sent from the phone through tool:say-it-to-my-ai-and-hear-the-answer): the router decides in one step whether a small model answers now or the words are real work for a big agent, and the answerer writes the first spoken sentence, streamed. Every caller reads its model from this row and names none itself; changing the model is changing this row. Chosen by measurement on this Mac (facts), the fastest that meets the quality bar. Why: Jibran, Dec 16 2026 10:01 PM CST: \"2 seconds is TOO FUCKGIN SLWO ANYWAY IT SHOULD BE 1 MS or less\"; 10:03 PM: \"IS IT A LOCAL MODEL IS IT HAIKU IS IT INFINITELY CONFIGURABLE\".",
+    "router": {
+      "model": "Mapika/decider-2b",
+      "url": "http://127.0.0.1:8099/v1/systemone",
+      "served_by": "the judges' resident decider (ai-command-center .claude/hooks/judges/serve-a-local-classifier.mjs, port 8099); no second copy",
+      "question": "Can a voice assistant answer this in one short spoken sentence right now, or is it a request for real work on the computer that a big agent must do?",
+      "options": [
+        "answer now",
+        "real work"
+      ],
+      "answers_now_when": "answer now",
+      "wait_ms": 1500
+    },
+    "answerer": {
+      "model": "mlx-community/Qwen3.5-4B-MLX-8bit",
+      "url": "http://127.0.0.1:8180/v1/chat/completions",
+      "serve": [
+        "python3",
+        "-m",
+        "mlx_lm.server",
+        "--model",
+        "{model}",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8180"
+      ],
+      "system": "You are {name}, a voice assistant the person is talking to out loud. Answer in one or two short spoken sentences, plain words, no lists or markdown. If they ask for real work on the computer, say in one sentence that you are on it.",
+      "max_tokens": 60,
+      "extra_body": {
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        }
+      },
+      "wait_ms": 3000
+    },
+    "facts": {
+      "measured_at": "2026-12-16 10:06-10:12 PM CST on this Mac (Apple silicon, 18 cores)",
+      "lines": "Jibran's own last 20 lines Freefall heard on Dec 16 2026 (8:56-9:59 PM CST), each model loaded once and warmed with one line first",
+      "candidates": [
+        {
+          "model": "Mapika/decider-2b",
+          "role": "router",
+          "first_word_ms": [
+            120,
+            162
+          ],
+          "outliers_ms": [
+            311,
+            966
+          ],
+          "quality": "a classifier: chooses among options with probabilities, cannot write a reply; chose answer now for all 20 at 0.51-0.93"
+        },
+        {
+          "model": "mlx-community/Qwen3.5-4B-MLX-8bit",
+          "role": "answerer",
+          "first_word_ms": [
+            148,
+            163
+          ],
+          "whole_ms": [
+            212,
+            402
+          ],
+          "first_load_s": 334.9,
+          "quality": "one sensible spoken sentence for every line (\"Yes, I can hear you clearly.\", \"Happy birthday to you!\")"
+        },
+        {
+          "model": "claude-haiku-5-5 through 127.0.0.1:8317",
+          "role": "answerer",
+          "first_word_ms": [
+            542,
+            1296
+          ],
+          "quality": "fails: 16 of 20 replies empty and one said it was Claude Code, because the proxy adds Claude Code's own instructions"
+        },
+        {
+          "model": "Qwen/Qwen3-8B",
+          "role": "answerer",
+          "quality": "not measured: its kept_local_model row says 15.27 GB but 790 MB was on disk at 10:22 PM CST; downloading"
+        }
+      ]
+    }
+  }
 }
