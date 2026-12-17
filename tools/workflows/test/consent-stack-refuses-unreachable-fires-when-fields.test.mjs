@@ -10,7 +10,7 @@ import { changeAtPath, correction } from '../do-work/correct-checks-read-binding
 
 const file = readFileSync(new URL('../sql/consent-stack.sql', import.meta.url), 'utf8');
 // The consent-stack changes of the records this file proves, in the order they were applied to the row.
-const RECORDS = ['consent-stack-refuses-unreachable-fires-when-fields', 'consent-stack-tells-every-table'];
+const RECORDS = ['consent-stack-refuses-unreachable-fires-when-fields', 'consent-stack-tells-every-table', 'consent-stack-refuses-recipe-writes-not-from-what-was-read'];
 const changes = RECORDS.flatMap(name => correction(name).steps.filter(step => step.step === 'consent-stack').flatMap(step => step.changes));
 const DEFINITION = { id: 'workflow:test', kind: 'workflow', name: 'test', edges: [], steps: [{ id: 'a', kind: 'return', config: { value: 1 } }] };
 const condition = fields => [{ label: 'a script changed', state: 'On', made_by: 'test',

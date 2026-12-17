@@ -745,3 +745,13 @@ run at its start (caller-read-budget.mjs releaseForARun) and `make_matched_clips
 `stream_caller`; no shared label is released to bind to one run. Test: `test/make-matched-movement-clips-reads-under-its-runs-own-label.test.mjs`
 and `tools/track-and-compare-movement/test/test_job_reads_under_its_runs_own_label.py`. Applied by
 `do-work/correct-checks-read-bindings.mjs --correction make-matched-movement-clips-reads-under-its-runs-own-label --database D --by ACTOR`.
+
+A recipe is written only from what was read (Dec 17 2026). `consent-stack-refuses-recipe-writes-not-from-what-was-read.json`
+(workflow:make-a-database-for-each-pursuit, step `consent-stack`): `refuse_stale_recipe_writes` refused a stale read time and an
+unnamed step removal but only recorded a write that named no `recipes.read_kept_at`, and it recorded the database's own nested
+embedded-copy refresh as such a writer; it lived in one database with no source. The consent stack now carries it: an outside write
+(`pg_trigger_depth()` 1) that changes what a recipe does and names no read time is refused with words that say how to name it, a
+nested write the database makes itself is not asked, every change still moves `kept_at`, and `recipe_writes_without_read_time` is
+dropped. Test: `test/consent-stack-refuses-recipe-writes-not-from-what-was-read.test.mjs`. Applied by
+`do-work/correct-checks-read-bindings.mjs --correction consent-stack-refuses-recipe-writes-not-from-what-was-read --database D --by ACTOR`,
+and its section of `sql/consent-stack.sql` run in each database that keeps `workflow_recipes`.
