@@ -13330,6 +13330,14 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
+   "package": "read-what-is-on-screen",
+   "paths": [
+    "read-data/rules.json",
+    "read-data/secret-patterns.mjs"
+   ],
+   "at": "/opt/read-what-is-on-screen"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -17353,6 +17361,14 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
+   "package": "read-what-is-on-screen",
+   "paths": [
+    "read-data/rules.json",
+    "read-data/secret-patterns.mjs"
+   ],
+   "at": "/opt/read-what-is-on-screen"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -21152,6 +21168,14 @@
     "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
    ],
    "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "package": "read-what-is-on-screen",
+   "paths": [
+    "read-data/rules.json",
+    "read-data/secret-patterns.mjs"
+   ],
+   "at": "/opt/read-what-is-on-screen"
   },
   {
    "package": "records-door",
@@ -34903,6 +34927,14 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
+   "package": "read-what-is-on-screen",
+   "paths": [
+    "read-data/rules.json",
+    "read-data/secret-patterns.mjs"
+   ],
+   "at": "/opt/read-what-is-on-screen"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -34994,6 +35026,14 @@
     "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
    ],
    "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "package": "read-what-is-on-screen",
+   "paths": [
+    "read-data/rules.json",
+    "read-data/secret-patterns.mjs"
+   ],
+   "at": "/opt/read-what-is-on-screen"
   },
   {
    "package": "records-door",
@@ -44883,6 +44923,14 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "package": "read-what-is-on-screen",
+   "paths": [
+    "read-data/rules.json",
+    "read-data/secret-patterns.mjs"
+   ],
+   "at": "/opt/read-what-is-on-screen"
   }
  ],
  "tool:pin-files-by-content": [],
@@ -65160,6 +65208,14 @@
     "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
    ],
    "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "package": "read-what-is-on-screen",
+   "paths": [
+    "read-data/rules.json",
+    "read-data/secret-patterns.mjs"
+   ],
+   "at": "/opt/read-what-is-on-screen"
   },
   {
    "package": "records-door",
