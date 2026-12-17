@@ -689,3 +689,16 @@ covered the question (run 1797411594-97766170765000). The grant is now keyed by 
 otherwise by the person, the scope and the purpose, so one covered question is one grant however many times it is asked, and
 `recorded_by` names the run or `no-run-key` instead of NULL. A question that reaches the person writes no grant, as before. Proved by
 `test/question-grant-id-is-never-null.test.mjs` (on PGlite); apply with `checks/requests/question-grant-id-is-never-null-20261216.request.json`.
+
+`content-steps-answer-the-creator-vocabulary.json` (Dec 17 2026, apply-what-a-creator-teaches run 1797515103-17032363897000): the idea,
+hook and script steps of `workflow:make-one-piece-of-content-from-audience-to-publish` take the craft a creator vocabulary names as
+required answer fields, each with a rule that refuses an answer without it. The idea answers `evergreen_or_trending`, `validated_by`
+(each with its source and why) and `rides` (trending audio, a stitch or remix, or an own piece it repurposes; empty when none); each
+hook answers `opening_kind` (a `cold_open` starts inside the action); the package answers `thumbnail_test` (start, covers, why); the
+script answers `stakes` on one of its beats, `re_hooks` on its beats, and `link_to_next` (but or therefore) on every beat. Read against
+the accepted script of run 1797338226, every beat's devices were empty, and stakes, but/therefore and repurposing appeared nowhere in the
+definition. The new check rules are appended after the ones each checked step holds (S#checks, S#wrong, S#again#checks, S#again#wrong
+and idea#parse#checks), so `changeAtPath` now grows a list by one value when the last key is the list's length and no `value_before`
+is given. Runs started on the earlier revision keep the definition.json they started with. Test:
+`test/content-steps-answer-the-creator-vocabulary.test.mjs`. Applied by
+`do-work/correct-checks-read-bindings.mjs --correction content-steps-answer-the-creator-vocabulary --database D --by ACTOR`.
