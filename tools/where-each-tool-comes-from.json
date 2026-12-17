@@ -1125,6 +1125,32 @@
       },
       "executable_files": []
     },
+    "support-folder-of-record-the-screen": {
+      "at": "tools/record-the-screen/support-folder-of-record-the-screen",
+      "from": {
+        "repo": "https://github.com/Trillion-X/trillion-workshop.git",
+        "path": "tools/use-your-tools-from-a-shell",
+        "commit": "2ee1c6ab4735785b7195de4911b7b330f2749920",
+        "paths": [
+          "read-data/support-folder.json",
+          "read-data/support-folder.mjs"
+        ]
+      },
+      "synced": true,
+      "copied_at_commit": "2ee1c6ab4735785b7195de4911b7b330f2749920",
+      "copied_at_files_blake3": "0cc88457b84127b1cf30382441d0d484c918f264c8707e46fd3eae1d20e98d39",
+      "closure_blake3": "0c79495a35982573207da0ed1c08ed129ab4c4442b5a0b752d71c1dc47957066",
+      "needs_tools": [],
+      "files": {
+        "read-data/support-folder.json": "be21ee7720c3c310c9aaa4388e5aad4ba12deb3a22228e397a31e31743a7c278",
+        "read-data/support-folder.mjs": "a725028b1b3cc8e5a99a23a3948ab38e23a9245d76c1fe334c829e1f35e6eb04"
+      },
+      "source": {
+        "repo": "https://github.com/Trillion-X/trillion-workshop.git",
+        "path": "tools/use-your-tools-from-a-shell"
+      },
+      "executable_files": []
+    },
     "sync-files-between-my-computers": {
       "at": "tools/sync-files-between-my-computers",
       "from": {

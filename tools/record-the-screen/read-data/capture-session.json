@@ -1,8 +1,8 @@
 {
   "_what": "Recording the screen as a helper process (tools/record-the-screen/do-work/capture-session.mjs). A recording is one chosen display or one chosen window (`source_kinds`); the capturer that records it is the first row of `capturers`, in order, that this Mac has, that can take that kind of source and that can leave out what the person listed. A capturer is a program: its JSON config goes in as `{config}` on its command line, and the verbs pause, resume and stop reach it as the row says (`stdin` text, or a `signal`; a verb the row does not give is refused in words, never faked). `handshake` is the line it prints when it is really recording (null: it records as soon as it runs). The recording is written into a fresh private folder under `work_dir` and only `save` moves it to a place the person chose, which must be under `save.allowed_roots`, not under `save.refused_roots`, with an allowed extension. The person's own choices are the file `prefs_file` (hide_own_windows, pointer, fps, exclude: { apps, titles }, overrides: { <app name>: { capturer, fps } }); `defaults` is what holds until they choose. Pointer: only positions and button presses are noted, never keys, normalised to the captured source and written as the `pointer` sidecar. `capture_shield` names the two Darwin notifications posted around a recording so the app's own windows are left out of it (do-work/capture-shield.mjs).",
-  "work_dir": "~/.trillion/capture/work",
-  "prefs_file": "~/.trillion/capture/session-prefs.json",
-  "status_file": "~/.trillion/capture/session.json",
+  "work_dir": "{support}/capture/work",
+  "prefs_file": "{support}/capture/session-prefs.json",
+  "status_file": "{support}/capture/session.json",
   "capture_shield": { "begin": "ai.gettrillion.capture.begin", "end": "ai.gettrillion.capture.end" },
   "defaults": { "hide_own_windows": true, "pointer": true, "fps": 30, "exclude": { "apps": [], "titles": [] }, "overrides": {} },
   "source_kinds": {
