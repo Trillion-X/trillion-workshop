@@ -8,6 +8,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { confirmStatements, checkedInput, giveTheTasksAWorkflowMakes, taskKeyOf } from '../do-work/give-the-tasks-a-workflow-makes.mjs';
 import { recordsInTables, readFor, runTaskMove } from '../run-a-task-move.mjs';
 import { prepareProducedTask, takeATask } from '../task-moves.mjs';
+import { storeTables } from './store-tables.mjs';
 
 const rules = JSON.parse(readFileSync(new URL('../task-moves.json', import.meta.url)));
 const workflow = 'workflow:pull-in-a-creator';
@@ -22,6 +23,8 @@ async function fixture(t) {
     create table users (id text primary key, name text, kind text, can jsonb, live jsonb, details jsonb);
     create table task_changes (id bigint generated always as identity primary key, task_id text, at timestamptz,
     kind text, status text, title text, superseded_because text);`);
+  // Every other table the task rules keep records in (task-moves.json rows_in_tables), made from the rules themselves.
+  await db.exec(storeTables());
   const runSql = async (sql, params) => (await db.query(sql, params)).rows;
   let clock = Date.parse('2026-12-13T12:00:00Z');
   const commit = statements => db.transaction(async tx => {

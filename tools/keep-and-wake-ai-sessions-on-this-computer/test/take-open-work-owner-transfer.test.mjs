@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
+import { storeTables } from '../../plan-tasks-and-todo-lists/test/store-tables.mjs';
 import { recordsInTables, runTaskMove, tasksIn } from '../../plan-tasks-and-todo-lists/run-a-task-move.mjs';
 import { changeATask, finishATask, takeATask } from '../../plan-tasks-and-todo-lists/task-moves.mjs';
 import { continuationFor, listOpenWork, notTakeable, ownerLiveness, plan, recoverOwnedRuns, recoveryFor, runPass, startedRecords, taskCaller } from '../harness/take-open-work.mjs';
@@ -37,6 +38,8 @@ async function fixture(t, { immutableRuns = false } = {}) {
     details jsonb, plain_title text, made_at timestamptz, changed_at timestamptz, notes text);
     create table users (id text primary key, name text, kind text, can jsonb, live jsonb, details jsonb, moved_from jsonb);
     create table task_changes (id bigint generated always as identity primary key, task_id text, at timestamptz, kind text, status text, title text, superseded_because text);`);
+  // Every other table the task rules keep records in (task-moves.json rows_in_tables), made from the rules themselves.
+  await db.exec(storeTables());
   let time = new Date(NOW), beforeGuard = null, lostKeepReply = false, lostTakeReply = false;
   const toolReplies = new Map();
   const sqls = [], moves = [], launches = [];

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { PGlite } from '@electric-sql/pglite';
 import { recordsInTables, runTaskMove, tasksIn } from '../run-a-task-move.mjs';
 import { changeATask, giveATask, takeATask } from '../task-moves.mjs';
+import { storeTables } from './store-tables.mjs';
 
 const ROWS = { 'tool:give-a-task': giveATask, 'tool:take-a-task': takeATask, 'tool:change-a-task': changeATask };
 
@@ -15,6 +16,8 @@ async function database() {
     sent_by text, sent_at text, taken_by text, taken_at text, finished_by text, finished_at text, outcome text, result text, summary text,
     details jsonb, plain_title text, made_at timestamptz, changed_at timestamptz);
     create table users (id text primary key, name text, kind text, can jsonb, live jsonb, details jsonb, moved_from jsonb);`);
+  // Every other table the task rules keep records in (task-moves.json rows_in_tables), made from the rules themselves.
+  await db.exec(storeTables());
   await db.query(`insert into users (id, name, kind, can) values ('person:someone', 'Someone', 'person', '["any"]'), ('ai:north', 'North', 'cli', '["any"]')`);
   const runSql = async (sql, params) => (await db.query(sql, params)).rows;
   // tools:run runs the row itself, as the engine would.

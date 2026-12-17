@@ -6,6 +6,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { moveStoredTask } from '../do-work/move-a-stored-task.mjs';
 import { recordsInTables, readFor, runTaskMove } from '../run-a-task-move.mjs';
 import { takeATask, changeATask } from '../task-moves.mjs';
+import { storeTables } from './store-tables.mjs';
 
 const actor = 'ai:stored-handoff-maker';
 const recipient = 'ai:stored-handoff-reviewer';
@@ -23,6 +24,8 @@ async function fixture(t) {
     create table users (id text primary key, name text, kind text, can jsonb, live jsonb, details jsonb);
     create table task_changes (id bigint generated always as identity primary key, task_id text, at timestamptz,
     kind text, status text, title text, superseded_because text);`);
+  // Every other table the task rules keep records in (task-moves.json rows_in_tables), made from the rules themselves.
+  await db.exec(storeTables());
   let beforeWrite, afterWrite;
   const calls = [];
   const runSql = async (sql, params) => {

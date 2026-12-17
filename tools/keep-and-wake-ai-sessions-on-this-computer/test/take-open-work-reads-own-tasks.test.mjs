@@ -10,6 +10,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { listOpenWork, takesUnassigned, takerCard, taskCaller, tasksThisWorkerMayTake } from '../harness/take-open-work.mjs';
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import base from '../harness/take-open-work.json' with { type: 'json' };
+import { storeTables } from '../../plan-tasks-and-todo-lists/test/store-tables.mjs';
 
 const NOW = new Date('2026-11-24T08:00:00.000Z');
 const ENGINE_STEPS = [{ 'told_as.source': ['workflow-step-answered'], for: ['anyone', 'ai'], 'asks.submit': true, 'asks.checks': false }];
@@ -22,6 +23,8 @@ async function store() {
   await db.exec(`create table calendar_tasks (id text primary key, title text, description text, status text, priority text, assignees jsonb,
     sent_by text, sent_at text, taken_by text, taken_at text, finished_by text, finished_at text, outcome text, result text, summary text,
     details jsonb, plain_title text, made_at timestamptz, changed_at timestamptz);`);
+  // Every other table the task rules keep records in (task-moves.json rows_in_tables), made from the rules themselves.
+  await db.exec(storeTables());
   const statements = [];
   const resource = async (address, method, input) => {
     assert.equal(method, 'tools:run', `${method} at ${address} is not an operation this fixture serves`);
