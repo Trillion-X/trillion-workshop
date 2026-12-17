@@ -1104,20 +1104,20 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-workshop.git",
         "path": "tools/use-your-tools-from-a-shell",
-        "commit": "514e7d82f53116db3226827da9df1cfe6697fe85",
+        "commit": "088e785a481add93960dd0dc0633062b65328c90",
         "paths": [
           "read-data/support-folder.json",
           "read-data/support-folder.mjs"
         ]
       },
       "synced": true,
-      "copied_at_commit": "514e7d82f53116db3226827da9df1cfe6697fe85",
-      "copied_at_files_blake3": "45ac14740dd0a6e309947e5587dd4877ad6062ed1adb23fcb3eb51316490665a",
-      "closure_blake3": "bf9c6b9466ea2090216dd6c4b3c3d5dbdd7b0b6cd2b9552cd2efa7832c5a2d8c",
+      "copied_at_commit": "088e785a481add93960dd0dc0633062b65328c90",
+      "copied_at_files_blake3": "0cc88457b84127b1cf30382441d0d484c918f264c8707e46fd3eae1d20e98d39",
+      "closure_blake3": "91865ffbe93100caa05b22bc843eae983050439505c28b413ebe0648a734ebaf",
       "needs_tools": [],
       "files": {
         "read-data/support-folder.json": "be21ee7720c3c310c9aaa4388e5aad4ba12deb3a22228e397a31e31743a7c278",
-        "read-data/support-folder.mjs": "99ed1115e9858a4856950ee7e98f7362ddbd84de9b14e6232fda9751063e7abc"
+        "read-data/support-folder.mjs": "a725028b1b3cc8e5a99a23a3948ab38e23a9245d76c1fe334c829e1f35e6eb04"
       },
       "source": {
         "repo": "https://github.com/Trillion-X/trillion-workshop.git",
