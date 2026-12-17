@@ -523,6 +523,34 @@ test('a plan is checked against the task as this edge saves it, and a rule path 
   } finally { await fake.close(); }
 });
 
+test('a content-addressed target is judged at plan: a rule that fails on it is refused, and a saved one that can never hold may be replaced', async () => {
+  const FILE = { id: '1f:fixture-readback', type: 'file', value: { observations: [{ retired: 2, writers: 0 }] } };
+  const { fake, store } = await account([...AIS, FILE]);
+  try {
+    const outcome = 'The scratch versions are retired';
+    const target = { type: 'file', id: FILE.id };
+    const element = { outcome, target, rules: [{ id: 'outcome', path: 'observations', equals: [{ retired: 2, writers: 0 }] }] };
+    const whole = { outcome, target, rules: [{ id: 'outcome', path: 'observations', equals: [[{ writers: 0, retired: 2 }]] }] };
+    await give({ input: { as: 'ai:east', key: 'never-holds', description: outcome } }, { store: store(), now: at(0) });
+    const taken = await take({ input: { as: 'ai:north', id: `${TASK}never-holds` } }, { store: store(), now: at(1) });
+    const plan = { as: 'ai:north', id: taken.taken.id, taken_at: taken.taken.taken_at, action: 'plan' };
+    // The file can never change, so a rule that lists the element where its path selects the list is refused now.
+    await assert.rejects(change({ input: { ...plan, acceptance: element } }, { store: store(), now: at(2) }), /acceptance can never hold: its target file 1f:fixture-readback names its content/);
+    assert.equal(task(fake, taken.taken.id).acceptance, undefined);
+
+    // A task saved before this check with such a rule (written straight to the store here) can be corrected by its holder.
+    const row = fake.kept.get(taken.taken.id);
+    row.value = { ...row.value, acceptance: element };
+    await change({ input: { ...plan, acceptance: whole } }, { store: store(), now: at(3) });
+    assert.deepEqual(task(fake, taken.taken.id).acceptance, whole);
+
+    // Once the saved acceptance can hold, it is kept: a different one is refused as before.
+    const other = { outcome, target, rules: [{ id: 'outcome', path: 'observations', count_at_least: 1 }] };
+    await assert.rejects(change({ input: { ...plan, acceptance: other } }, { store: store(), now: at(4) }), /cannot replace the saved acceptance/);
+    assert.deepEqual(task(fake, taken.taken.id).acceptance, whole);
+  } finally { await fake.close(); }
+});
+
 test('the sender edits waiting work in the shared action owner; unrelated callers cannot change its acceptance', async () => {
   const { fake, store } = await account();
   const id = `${TASK}edit`;

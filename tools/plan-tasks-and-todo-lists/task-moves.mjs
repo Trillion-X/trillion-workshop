@@ -263,7 +263,7 @@ export function moveFor(task, action, as, now, rules = RULED, actingFor = null, 
 }
 
 // The whole task after a move: the declared fields cleared, then set, and the status the move goes to.
-export function movedTask(task, edge, as, input, now, rules = RULED) {
+export function movedTask(task, edge, as, input, now, rules = RULED, { replaceable = [] } = {}) {
   if (edge.needs_any && !edge.needs_any.some(field => Object.hasOwn(input, field))) throw new Error(`"${edge.action}" needs one of ${edge.needs_any.join(', ')}.`);
   const next = { ...task };
   const submit = edge.action === 'finish' ? stepSubmit(task) : null;
@@ -287,7 +287,7 @@ export function movedTask(task, edge, as, input, now, rules = RULED) {
       else if (source.format === 'priority') priorityOf(given, rules);
       else if (source.format === 'acceptance') { /* judged below against the task as this edge saves it */ }
       else words(given, source.field, source.most_chars ?? rules.limits.words_chars);
-      if (source.preserve_existing && task[field] != null && makeHashCodeHexFromJson(task[field]) !== makeHashCodeHexFromJson(given)) {
+      if (source.preserve_existing && !replaceable.includes(field) && task[field] != null && makeHashCodeHexFromJson(task[field]) !== makeHashCodeHexFromJson(given)) {
         throw new Error(`"${edge.action}" cannot replace the saved ${field}.`);
       }
     }
@@ -361,6 +361,20 @@ async function acceptancePathsResolve(store, acceptance) {
   if (!silent.length) return;
   const fields = object(observed) ? Object.keys(observed) : [];
   throw new Error(`acceptance rule path ${silent.map(rule => `"${rule.path}"`).join(', ')} selects nothing on ${acceptance.target.type} ${acceptance.target.id}; its fields are ${fields.join(', ') || '(none)'}.`);
+}
+
+// The findings of an acceptance whose target names its content (task-moves.json content_addressed_targets): that value can
+// never change, so a rule that fails on it now fails at every finish. Null when the target's type is not content-addressed
+// or the target cannot be read, since then nothing can be told yet.
+async function neverHolding(store, acceptance, rules) {
+  if (!object(acceptance) || !object(acceptance.target) || !Array.isArray(acceptance.rules)) return null;
+  if (!(rules.content_addressed_targets?.types ?? []).includes(acceptance.target.type)) return null;
+  const observed = await store.find(acceptance.target.type, acceptance.target.id);
+  if (observed === null || observed === undefined) return null;
+  const item = { value: observed };
+  const unapplied = acceptance.rules.filter(rule => !ruleApplies(rule, item)).map(rule => ({ rule: rule.id, found: 'does not apply' }));
+  const findings = [...unapplied, ...makeJudge(acceptance.rules)([item])];
+  return findings.length ? findings : null;
 }
 
 async function checkedConsumer(store, task, input, now, rules) {
@@ -478,9 +492,16 @@ async function moveRead(store, id, before, action, as, input, now, run, rules) {
   if (refused) throw new Error(refused);
   if (rules.holder_actions.includes(action) && before.taken_by === as && input.taken_at !== before.taken_at) throw new Error('taken_at must name this exact current claim; an old run may not move a newer take.');
   if (action === 'wait' && stateOf(before.status, rules) === rules.start && before.released?.by === as && input.taken_at !== before.released_taken_at) throw new Error('taken_at must name the claim that released this task.');
-  const after = edge ? movedTask(before, edge, as, input, now, rules) : null;
+  // A saved acceptance that can never hold (its content-addressed target fails its rules) may be replaced by this edge.
+  const replaceable = edge?.set?.acceptance?.preserve_existing && before.acceptance != null && input.acceptance != null
+    && await neverHolding(store, before.acceptance, rules) ? ['acceptance'] : [];
+  const after = edge ? movedTask(before, edge, as, input, now, rules, { replaceable }) : null;
   if (action === 'edit' && after.acceptance) acceptanceOf(after.acceptance, after, rules);
-  if (after && edge?.set?.acceptance && input.acceptance != null) await acceptancePathsResolve(store, after.acceptance);
+  if (after && edge?.set?.acceptance && input.acceptance != null) {
+    await acceptancePathsResolve(store, after.acceptance);
+    const never = await neverHolding(store, after.acceptance, rules);
+    if (never) throw new Error(`acceptance can never hold: its target ${after.acceptance.target.type} ${after.acceptance.target.id} names its content, and its rules fail on it now: ${JSON.stringify(never).slice(0, 2000)}`);
+  }
   const checked = action === 'finish' && !stepSubmit(before) ? await checkedConsumer(store, before, input, now, rules) : null;
   if (checked) after.check = checked;
   if (input.continuation) named(store, [input.continuation.owner], 'continuation.owner');
