@@ -31,7 +31,7 @@ Each tool is one folder: its code, the rows that tell Trillion what it does and 
 ## The tools
 
 <!-- tool-catalogue:start -->
-Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1244 tools in 428 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
+Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1246 tools in 429 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
 
 | Folder | Tools |
 |---|---|
@@ -320,6 +320,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `read-other-ais-setups` | `tool:read-ai-setups` |
 | `read-published-clips` | `tool:read-published-clips` |
 | `read-rows-from-a-rest-service` | `tool:read-rows-from-a-rest-service` |
+| `read-silently-mouthed-words-from-headphone-motion` | `tool:read-silently-mouthed-words-from-headphone-motion`, `tool:record-headphone-motion-on-this-mac` |
 | `read-the-menu-bar-settings` | `tool:read-the-menu-bar-settings` |
 | `read-this-computers-load` | `tool:read-this-computers-load` |
 | `read-what-is-on-screen` | `tool:parse-snapshot`, `tool:read-what-is-on-screen` |
