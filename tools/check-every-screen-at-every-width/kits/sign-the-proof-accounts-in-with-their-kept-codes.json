@@ -30,7 +30,7 @@
     }
    },
    "answer": "Each origin signed in, with its cookie names and ends.",
-   "hands_back": "{\"origins\":[{\"origin\":\"https://app.gettrillion.ai\",\"signed_in\":true,\"expires_at\":\"2026-11-28T21:01:20.000Z\",\"cookies\":[{\"name\":\"__Host-trillion_session\",\"expires_at\":\"2026-11-28T21:01:20.000Z\"}]}]}",
+   "hands_back": "{\"origins\":[{\"origin\":\"https://app.trillionxpursuits.com\",\"signed_in\":true,\"expires_at\":\"2026-11-28T21:01:20.000Z\",\"cookies\":[{\"name\":\"__Host-trillion_session\",\"expires_at\":\"2026-11-28T21:01:20.000Z\"}]}]}",
    "workflow": "workflow:keep-the-proof-sessions-signed-in",
    "step": "sign"
   }

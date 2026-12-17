@@ -108,7 +108,7 @@ test('the running worker registers, recovers and acts on a browser-scoped notice
   assert.equal(actions[0].request_key, actions[1].request_key, 'the same action retry uses the same idempotency key');
   const read = toolCalls.find(call => call.tool_id === 'workflow:mark-my-notices-read');
   assert.deepEqual(read.input, { ids: ['told:41'], read: true, on: { channel: 'browser', device_id: 'device-a' } });
-  assert.ok(opened.some(tab => tab.url === 'https://app.gettrillion.ai/files/result'));
+  assert.ok(opened.some(tab => tab.url === 'https://app.trillionxpursuits.com/files/result'));
 });
 
 test('a Web Push action message submits the exact notice and action IDs', async () => {

@@ -30,7 +30,7 @@
     }
    },
    "answer": "asked_at and each origin's sent and status.",
-   "hands_back": "{\"asked_at\":1795294872493,\"origins\":[{\"origin\":\"https://app.gettrillion.ai\",\"sent\":true,\"status\":200},{\"origin\":\"https://app.ethosschooloftennis.com\",\"sent\":true,\"status\":200}]}",
+   "hands_back": "{\"asked_at\":1795294872493,\"origins\":[{\"origin\":\"https://app.trillionxpursuits.com\",\"sent\":true,\"status\":200},{\"origin\":\"https://app.ethosschooloftennis.com\",\"sent\":true,\"status\":200}]}",
    "workflow": "workflow:keep-the-proof-sessions-signed-in",
    "step": "ask"
   }

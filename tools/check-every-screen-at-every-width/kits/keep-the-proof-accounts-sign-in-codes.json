@@ -33,7 +33,7 @@
     }
    },
    "answer": "The origins whose code was kept and those whose code did not come.",
-   "hands_back": "{\"kept\":[\"https://app.gettrillion.ai\",\"https://app.ethosschooloftennis.com\"],\"missing\":[]}",
+   "hands_back": "{\"kept\":[\"https://app.trillionxpursuits.com\",\"https://app.ethosschooloftennis.com\"],\"missing\":[]}",
    "workflow": "workflow:keep-the-proof-sessions-signed-in",
    "step": "keep"
   }

@@ -30,7 +30,7 @@
     }
    },
    "answer": "renew and each origin with its end and days left.",
-   "hands_back": "{\"renew\":false,\"origins\":[{\"origin\":\"https://app.gettrillion.ai\",\"expires_at\":\"2026-11-28T21:01:20.000Z\",\"days_left\":6.9},{\"origin\":\"https://app.ethosschooloftennis.com\",\"expires_at\":\"2026-11-28T21:01:21.000Z\",\"days_left\":6.9}]}",
+   "hands_back": "{\"renew\":false,\"origins\":[{\"origin\":\"https://app.trillionxpursuits.com\",\"expires_at\":\"2026-11-28T21:01:20.000Z\",\"days_left\":6.9},{\"origin\":\"https://app.ethosschooloftennis.com\",\"expires_at\":\"2026-11-28T21:01:21.000Z\",\"days_left\":6.9}]}",
    "workflow": "workflow:keep-the-proof-sessions-signed-in",
    "step": "when"
   }

@@ -36,7 +36,7 @@
     "nativeMessaging"
   ],
   "host_permissions": [
-    "https://app.gettrillion.ai/*"
+    "https://app.trillionxpursuits.com/*"
   ],
   "web_accessible_resources": [
     {
@@ -44,7 +44,7 @@
         "signed-in.html"
       ],
       "matches": [
-        "https://app.gettrillion.ai/*"
+        "https://app.trillionxpursuits.com/*"
       ]
     }
   ],

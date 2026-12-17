@@ -114,7 +114,7 @@
       "id_is_account": true,
       "reach": { "private": true, "spaces": [] },
       "gates": [
-        { "resource": "@namespace", "operations": ["namespaceHttp"], "inputs": { "namespaceHttp": [{ "url": "https://app.gettrillion.ai/mcp/api/namespace/summary", "method": "GET", "headers": {}, "body_identity": "1f:af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262", "body_bytes": 0 }] }, "plan_free": true, "says": "Only the Namespace summary read (src/account-plan-usage.mjs NAMESPACE_SUMMARY_URL), whatever the plan: a plan that charges by use is counted on every account it covers." },
+        { "resource": "@namespace", "operations": ["namespaceHttp"], "inputs": { "namespaceHttp": [{ "url": "https://app.trillionxpursuits.com/mcp/api/namespace/summary", "method": "GET", "headers": {}, "body_identity": "1f:af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262", "body_bytes": 0 }] }, "plan_free": true, "says": "Only the Namespace summary read (src/account-plan-usage.mjs NAMESPACE_SUMMARY_URL), whatever the plan: a plan that charges by use is counted on every account it covers." },
         { "resource": "@sign-in-use", "says": "Its use is noted like any sign-in's." }
       ]
     },

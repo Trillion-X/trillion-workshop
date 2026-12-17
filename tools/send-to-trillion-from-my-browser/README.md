@@ -86,7 +86,7 @@ EXTENSION_OUT=<folder> node tools/send-to-trillion-from-my-browser/scripts/build
 | `addToTray` | `(item) => Promise<Item[]>` | Adds one self-describing item unless the tray already has it. |
 | `PlanNeeded` | `Error & { feature: { id, label } \| null }` | The account's plan does not include what was asked; its message is `needsPlanTitle` (`src/plan-comparison.mjs`). |
 | `readPlans` | `() => Promise<PlanCard[]>` | The compared plans from `/billing/offers`, free first (`src/plan-cards.mjs`). |
-| `buyAddress` | `(offerId, page) => string` | `https://app.gettrillion.ai/buy/<offer id>?from=extension&return=<page, encodeURIComponent>`: the offer's Buy, which pays for the account signed in on Trillion in this browser and then welcomes them back (`/welcome`). |
+| `buyAddress` | `(offerId, page) => string` | `https://app.trillionxpursuits.com/buy/<offer id>?from=extension&return=<page, encodeURIComponent>`: the offer's Buy, which pays for the account signed in on Trillion in this browser and then welcomes them back (`/welcome`). |
 | `signedInOnTrillion` | `() => Promise<boolean>` | Whether this browser is signed in on Trillion itself (`/work/api/viewer` with its cookie). |
 | `reloadIfUpdated` | `() => Promise<boolean>` | True when the loaded manifest grants what the folder's does; otherwise reloads. |
 | `keepAwake` | `() => () => void` | Keeps the worker awake until the returned function is called. |

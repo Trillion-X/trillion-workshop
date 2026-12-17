@@ -60,7 +60,7 @@ test('an indexed-file save received while Rename is busy is applied after Rename
         close() { this.readyState = window.WebSocket.CLOSED; this.onclose?.(); }
       };
     });
-    await page.route('https://app.gettrillion.ai/**', async route => {
+    await page.route('https://app.trillionxpursuits.com/**', async route => {
       const request = route.request();
       const address = new URL(request.url());
       const path = address.pathname;
@@ -116,7 +116,7 @@ test('an indexed-file save received while Rename is busy is applied after Rename
       return respond({ error: `Unhandled ${method} ${path}` }, 404);
     });
 
-    await page.goto('https://app.gettrillion.ai/sites');
+    await page.goto('https://app.trillionxpursuits.com/sites');
     if (styles) await page.addStyleTag({ content: styles });
     await page.addScriptTag({ content: script });
     await page.getByLabel('Visual app editor', { exact: true }).waitFor({ timeout: 45_000 });
@@ -147,7 +147,7 @@ test('an indexed-file save received while Rename is busy is applied after Rename
     await page.waitForFunction(() => document.querySelector('iframe.gjs-frame')?.contentDocument?.querySelector('h1')?.textContent === 'After peer save', null, { timeout: 45_000 });
     assert.equal(await page.evaluate(() => performance.timeOrigin), initialTimeOrigin, 'the browser page was not reloaded');
     assert.match(await page.locator('iframe.gjs-frame').first().evaluate(frame => frame.contentDocument.body.innerText), /Arrived while Rename was busy/);
-    assert.equal(await page.evaluate(() => window.__presenceSocket.url), 'wss://app.gettrillion.ai/work/live/board/public-app%3A' + installationId, 'the app subscribed to its installation room on the real page origin');
+    assert.equal(await page.evaluate(() => window.__presenceSocket.url), 'wss://app.trillionxpursuits.com/work/live/board/public-app%3A' + installationId, 'the app subscribed to its installation room on the real page origin');
     assert.deepEqual(unhandledRequests, [], `every requested HTTP resource needs a deliberate fixture: ${JSON.stringify(unhandledRequests)}`);
     assert.deepEqual(failedResponses, [], `HTTP errors: ${JSON.stringify(failedResponses)}`);
     assert.deepEqual(errors, [], `console errors: ${JSON.stringify(errors)}; failed responses: ${JSON.stringify(failedResponses)}; unhandled requests: ${JSON.stringify(unhandledRequests)}`);

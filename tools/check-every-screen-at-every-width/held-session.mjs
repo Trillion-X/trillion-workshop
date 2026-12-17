@@ -2,7 +2,7 @@
 //
 // PURPOSE
 //   The signed-in live check's session: a proof account's cookies, held in the vault as one value (proof-sessions) and mounted by
-//   the signed-in row on a descriptor. The value is JSON keyed by origin, { "https://app.gettrillion.ai": [cookie, ...], ... };
+//   the signed-in row on a descriptor. The value is JSON keyed by origin, { "https://app.trillionxpursuits.com": [cookie, ...], ... };
 //   a page signs in with the cookies of its own origin. The value is minted and refreshed by its owner's workflow, never here.
 //
 // NON-NEGOTIABLE INVARIANTS

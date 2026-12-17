@@ -24,7 +24,7 @@ async function homeScreen(page, { free = false, queueAnswer = { status: 200, bod
   const { outputFiles } = await build({ plugins: [
     workshopShellImportsPlugin(root, { fs: hostTestSource.fs }),
     barrelImportsPlugin(join(root, 'parts'), { fs: hostTestSource.fs }).plugin,
-    walkthroughsPlugin({ publicNamed: 'https://app.gettrillion.ai/workspace/named/', toursName: 'walkthroughs-test.json', walkthroughFiles, root }),
+    walkthroughsPlugin({ publicNamed: 'https://app.trillionxpursuits.com/workspace/named/', toursName: 'walkthroughs-test.json', walkthroughFiles, root }),
     hostTestSource.plugin(),
   ],
     absWorkingDir: root,

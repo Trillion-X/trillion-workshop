@@ -113,7 +113,7 @@
     "skill_intro": "Trillion keeps what all of this person's AIs know and can do. Setup is how it learns what this person already has, so the first thing it shows them is real.",
     "extension_what": "Save a web page, selected text, a picture or a recording in your Trillion account.",
     "extension_how": "Click the Send to Trillion button (or press Alt+Shift+S) on a page, or right-click a selection, a picture or a link and choose Add to Trillion. Choose one of your lists, or send to your own Trillion. Add a note if you like, and send.",
-    "extension_privacy": "The extension reads a page only when you click its button or use its right-click menu item, and sends only what you choose to your own Trillion account at app.gettrillion.ai.",
+    "extension_privacy": "The extension reads a page only when you click its button or use its right-click menu item, and sends only what you choose to your own Trillion account at app.trillionxpursuits.com.",
     "extension_test": "Choose {ui.extension_sign_in.words} from the toolbar and sign in to your account. Open a page, choose one of your lists or your own Trillion, add a note and press Send. Confirm the item appears in that account. Right-click text or a picture and choose Add to Trillion to try the menu. Tab or voice recording requests access only when Record is pressed. No test credentials are bundled.",
     "extension_single_purpose": "Send what the person is looking at on a web page (the page, a selection, a picture, a link, a recording of the tab or their voice) to their own Trillion account, so their AIs can act on it."
   },
@@ -128,7 +128,7 @@
     "notifications": "Tells the person when Trillion needs a reply, or a send has finished or needs another try.",
     "alarms": "Retries a send that could not reach Trillion, and checks for notices to show.",
     "content_script:<all_urls>": "Notes which post, comment or card was right-clicked, as the page itself marks it, so Add to Trillion adds that and not only the page address. It reads only on a right-click and answers only this extension.",
-    "host:https://app.gettrillion.ai/*": "The extension talks only to the person's own Trillion account here: signing in, sending, and reading notices."
+    "host:https://app.trillionxpursuits.com/*": "The extension talks only to the person's own Trillion account here: signing in, sending, and reading notices."
   },
   "places": [
     {

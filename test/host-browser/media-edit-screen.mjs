@@ -52,7 +52,7 @@ test('media-edit is registered and paints the supplied playable clips and timeli
           }
           if (path === '/work/api/media/render') return Response.json({ task_id: 'render-1', state: 'queued' });
           if (path.startsWith('/work/api/media/library?')) {
-            const query = new URL(path, 'https://app.gettrillion.ai/').searchParams;
+            const query = new URL(path, 'https://app.trillionxpursuits.com/').searchParams;
             const rows = query.get('origin') === 'made' ? ${JSON.stringify(library.rows.filter(row => row.origin === 'made'))} : ${JSON.stringify(library.rows)};
             return Response.json({ revision: 'r1', rows, next_after: null });
           }

@@ -273,7 +273,7 @@ test('a signed-in page takes its own origin\'s cookies from the held session; a 
 });
 
 test('an origin the held session does not hold refuses the run before a browser starts', async () => {
-  const readHeld = async () => new Map([['https://app.gettrillion.ai', [{ name: 'session', value: 'held-value' }]]]);
+  const readHeld = async () => new Map([['https://app.trillionxpursuits.com', [{ name: 'session', value: 'held-value' }]]]);
   await assert.rejects(checkLiveScreens({ pages: [{ id: 'in', url: `${origin}/private`, sign_in: { kind: 'held-session' } }], views: ['desktop'] }, undefined, { keep: recorder().keep, readHeld }),
     error => error.code === 'no_held_session' && !error.message.includes('held-value'));
 });

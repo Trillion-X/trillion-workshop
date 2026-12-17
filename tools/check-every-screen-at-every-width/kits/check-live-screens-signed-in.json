@@ -32,7 +32,7 @@
        "pages": [
         {
          "id": "trillion-record",
-         "url": "https://app.gettrillion.ai/record",
+         "url": "https://app.trillionxpursuits.com/record",
          "sign_in": {
           "kind": "held-session"
          }
@@ -46,7 +46,7 @@
     }
    },
    "answer": "Its times, the documents it went through and its picture.",
-   "hands_back": "{\"status\":200,\"first_contentful_paint_ms\":2818,\"usable_ms\":2855,\"documents\":[\"https://app.gettrillion.ai/record\",\"https://app.gettrillion.ai/workspace/callback\",\"https://app.gettrillion.ai/record\"]}"
+   "hands_back": "{\"status\":200,\"first_contentful_paint_ms\":2818,\"usable_ms\":2855,\"documents\":[\"https://app.trillionxpursuits.com/record\",\"https://app.trillionxpursuits.com/workspace/callback\",\"https://app.trillionxpursuits.com/record\"]}"
   }
  ]
 }
