@@ -6,8 +6,7 @@
   "max_answer_bytes": 240000,
   "format": "jpg",
   "mask": {
-    "_what": "Every picture is masked before it is made smaller or returned. secret_patterns_from: the one list of secret patterns, read from that file's secret_patterns (relative to this tool's folder), the same list tool:read-what-is-on-screen removes from text. level: Vision's text reader, fast (p50 45 ms, p95 50 ms at 1280x720 on an M5 Max, Dec 17 2026 6:20 AM CST) or accurate (p50 250 ms, p95 279 ms). pad: pixels painted round each line.",
-    "secret_patterns_from": "../read-what-is-on-screen/read-data/rules.json",
+    "_what": "Every picture is masked before it is made smaller or returned, by the one list of secret patterns (imported from tools/read-what-is-on-screen/read-data/secret-patterns.mjs), the same list tool:read-what-is-on-screen removes from text. level: Vision's text reader, fast (p50 45 ms, p95 50 ms at 1280x720 on an M5 Max, Dec 17 2026 6:20 AM CST) or accurate (p50 250 ms, p95 279 ms). pad: pixels painted round each line.",
     "level": "fast",
     "pad": 2,
     "resident": {
