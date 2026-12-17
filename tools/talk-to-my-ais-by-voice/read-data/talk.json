@@ -1,0 +1,56 @@
+{
+  "_what": "How tool:say-it-to-my-ai-and-hear-the-answer (do-work/talk.mjs) carries one spoken piece from any device to one of the person's AIs and the AI's answer back as sound. Every address, program, route, word and number is here or in the request, never in the code. `hear` is any speech-to-text service that answers the OpenAI transcription shape (POST multipart `file` and `model` to `url`, answer {text}); `speak` is any text-to-speech service that answers the OpenAI speech shape (POST JSON {input, voice?, response_format} to `url`, answer the sound). On the person's Mac both are their own local servers (Freefall's whisper-local on 8178 with mlx-community/whisper-large-v3-turbo, and voice-local on 8179, which says the line with tool:generate-speech's speak.mjs in the voice of a public.voice row); a request's `hear_url`/`speak_url` names another (a hosted one, another computer's) without a change here. `routes` are the ways words reach an AI and its answer comes back, each a program the AI's own host documents, filled from the AI row's `values`: `account-chat` gives the words as a turn of a chat through the person's account (the trillion command's say-words-to-an-ai-chat, the any-computer road: the runner named in `to` starts the chat on its own computer), `account-turn` goes on in the chat a turn already went to (`after`, the id the last answer came from, which this tool hands back in `next`), `claude-code-session` and `codex-session` answer in an existing session on this computer by the host's own print command. Each route says where its answer is (`answer.from` stdout, or json with `path` to the answer, `parse` when that holds JSON, `field` inside it, and `next` paths the following turn goes on from). `call_words` are leading words a person says before a name (\"hey Clive\"), dropped before the name is matched; `name_ends` are the marks that may follow a spoken name. `name_most_words` bounds how many leading words can be a name. `wait_seconds` is how long one answer is waited for unless the request says.",
+  "hear": {
+    "url": "http://127.0.0.1:8178/v1/audio/transcriptions",
+    "model": "mlx-community/whisper-large-v3-turbo",
+    "timeout_ms": 120000
+  },
+  "speak": {
+    "url": "http://127.0.0.1:8179/v1/audio/speech",
+    "format": "wav",
+    "extension": "wav",
+    "timeout_ms": 180000
+  },
+  "routes": {
+    "account-chat": {
+      "argv": ["trillion", "say-words-to-an-ai-chat", "{words}", "--in", "{chat}", "--to", "{to}", "--priority", "urgent", "--wait", "{wait}", "--json"],
+      "needs": ["chat", "to"],
+      "answer": { "from": "json", "path": ["tasks", 0, "result"], "parse": true, "field": "reply", "next": { "after": ["tasks", 0, "id"] } }
+    },
+    "account-turn": {
+      "argv": ["trillion", "say-words-to-an-ai-chat", "{words}", "--after", "{after}", "--priority", "urgent", "--wait", "{wait}", "--json"],
+      "needs": ["after"],
+      "answer": { "from": "json", "path": ["tasks", 0, "result"], "parse": true, "field": "reply", "next": { "after": ["tasks", 0, "id"] } }
+    },
+    "claude-code-session": {
+      "argv": ["claude", "-p", "--resume", "{session}", "{words}"],
+      "needs": ["session"],
+      "answer": { "from": "stdout" }
+    },
+    "codex-session": {
+      "argv": ["codex", "exec", "resume", "{session}", "{words}"],
+      "needs": ["session"],
+      "answer": { "from": "stdout" }
+    }
+  },
+  "call_words": ["hey", "hi", "ok", "okay", "yo", "so"],
+  "name_ends": [",", ".", ":", "!", "?", ";"],
+  "name_most_words": 3,
+  "wait_seconds": 300,
+  "answer_most_bytes": 1048576,
+  "words": {
+    "no_audio": "Name the spoken piece: audio is the path of a sound file on this computer.",
+    "audio_missing": "The spoken piece {audio} is not a file on this computer.",
+    "no_output": "Name the folder the answer's sound is kept in: output.",
+    "no_ais": "Name the AIs that may be talked to: ais is a list of {name, route, values} rows.",
+    "heard_nothing": "Nothing was heard in {audio}: no words came back from {url}.",
+    "hear_failed": "The words could not be heard: {url} answered {why}.",
+    "nobody_named": "\"{heard}\" names none of {names}, and no AI was talked to last and none is the default: say a name first.",
+    "unknown_route": "The AI {name} goes by route {route}, which is none of {routes}.",
+    "route_needs": "The AI {name} goes by route {route}, which needs {missing} in its values.",
+    "route_failed": "{name} did not answer: {program} ended with {code}: {why}",
+    "route_not_found": "{name} could not be reached: the program {program} is not on this computer.",
+    "no_answer": "{name} gave no answer within {wait} seconds; the words stay given and the answer can be read later.",
+    "speak_failed": "The answer could not be said: {url} answered {why}. The answer's words are in reply."
+  }
+}

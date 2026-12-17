@@ -1,0 +1,86 @@
+# talk-to-my-ais-by-voice
+
+Talk to any of your AIs by voice from any device. You say something into your phone, watch, Mac or a web page; the
+words go to the AI you named (or the one you talked to last) on any of your computers, and its answer comes back as
+sound, spoken in that AI's own voice, for the device to play.
+
+One run is one turn: `tool:say-it-to-my-ai-and-hear-the-answer`.
+
+## How one turn goes
+
+```
+device: spoken piece, ended on a pause (its own listener)
+   |  sound file
+   v
+hear     speech-to-text of the OpenAI transcription shape      (your Whisper server, 127.0.0.1:8178)
+   |  "Hey Clive, what is the capital of France?"
+   v
+address  a name said first -> that AI; else the AI talked to last; else the default row; else refused
+   |  Clive, "what is the capital of France?"
+   v
+route    the AI host's own command, from read-data/talk.json routes, filled from the AI's row
+         account-chat / account-turn: trillion say-words-to-an-ai-chat (any computer, through your account)
+         claude-code-session / codex-session: the host's print-and-resume command (a session on this computer)
+   |  "The capital of France is Paris."
+   v
+speak    speech of the OpenAI speech shape, in the AI row's voice (your voice server, 127.0.0.1:8179,
+         which says it with tool:generate-speech in a public.voice row's voice)
+   |
+   v
+sound file kept by its BLAKE3 identity in `output`, plus `next` to pass back as `last`
+```
+
+Nothing here copies the hearing, the chat or the speech: each is the existing owner, reached by its own documented
+shape, and every address, program and word is DATA in `read-data/talk.json` or the request.
+
+## Files
+
+| File | Purpose |
+|------|---------|
+| `what-this-tool-does-and-how-to-run-it.json` | The tool row: `tool:say-it-to-my-ai-and-hear-the-answer`, `on-your-computer`. |
+| `do-work/talk.mjs` | One turn: hear, address, route, speak, each stage timed. Prints `{"result": ...}` or `{"error": ...}`. |
+| `read-data/talk.json` | The hearing and speech addresses, the routes (each a host's own command and where its answer is), the call words, the waits and every word said. |
+| `kits/say-it-to-my-ai-and-hear-the-answer.json` | How to use it, with the real run of Dec 16 2026 as the worked example. |
+| `test/talk.test.mjs` | Who is addressed, the routes, the answer reading, and a whole turn against stand-in hearing and speech services and a stand-in AI program. |
+| `ports/talk-to-my-ais-by-voice.json` | The `NO_PRIOR_OWNER` contract for `do-work/talk.mjs`: the searches that found no owner of this job, and why each near folder is a different job. |
+| `part.json` | Nothing here is imported by other code. |
+
+## How to run it
+
+```
+node tools/talk-to-my-ais-by-voice/do-work/talk.mjs request.json
+```
+
+with a request such as
+
+```json
+{
+  "audio": "piece.wav",
+  "output": "answers",
+  "ais": [
+    { "name": "Clive", "voice": "record:voice:clive", "route": "claude-code-session", "values": { "session": "<session id>" } },
+    { "name": "Lewis", "voice": "record:voice:lewis", "route": "account-chat", "route_on": "account-turn",
+      "values": { "chat": "claude-code:new", "to": "ai:take-open-work-<computer>" }, "default": true }
+  ],
+  "last": null
+}
+```
+
+Play `result.sound`; pass `result.next` as `last` with the next piece.
+
+## Devices
+
+Every device is a thin caller of this one tool, given to its project by `tool:add-a-tool-to-a-project`: it ends a
+piece on a pause, gets the file to a computer that runs the tool, and plays the sound it gets back. The iPhone app's
+listener (`PhoneListening.swift`, its `tool:hear-for-a-device` caller) and the Watch's `WatchVoice.swift` already end
+pieces; the iPhone app has no sound playback yet, and playing while locked needs its `UIBackgroundModes` `audio`
+(already in its Info.plist) with an active `AVAudioSession` of category `playback`.
+
+## Later: the AI sees and taps the phone
+
+Covered today on a Mac only: `tool:look-at-screen` and `tool:picture-an-app-window` (a picture of the screen),
+`tool:look-at-the-screen`, `tool:find-on-the-screen`, `tool:drive-the-screen` and `tool:click-on-this-macs-screen`
+(read and operate the screen through the accessibility tree). Missing for a phone: a way to send the phone's screen
+(iOS allows only a ReplayKit broadcast extension the person starts) and a way to tap it (iOS lets no app tap another
+app; only the person's own Shortcuts, Switch Control, or a computer driving the phone over a cable with
+XCUITest/WebDriverAgent can), so tapping the phone is a computer-attached capability, not an app one.
