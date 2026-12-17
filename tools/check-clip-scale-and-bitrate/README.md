@@ -10,4 +10,6 @@ result (`geometry`): per clip, the source's width, height and bit rate, the crop
 The rule comes from the person's required-checks row (`no-upscaled-low-quality-sources`: `threshold.max_value` and
 `threshold.bar.min_source_mbps_1080p`). A clip fails when it is enlarged over `max_scale` (zoom included), or when its source's bit rate is
 under the floor; the floor is the 1080p number for a 1920 x 1080 source and grows with the source's pixels. A source with no known bit rate
-fails, so a person looks. The answer names each failed clip and its numbers.
+fails, so a person looks. The answer names each failed clip and its numbers, and the part of the cut it fills as `start_s` and `end_s`
+(the geometry's `at` and `at + secs`, in the cut's own seconds) when the geometry says it; the checks' verdict writers keep those as the
+verdict's `evidence.spans`, which the review player draws on its scrub bar.

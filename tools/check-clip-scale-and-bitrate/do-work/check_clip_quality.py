@@ -6,7 +6,8 @@ usage: python3 -I check_clip_quality.py < request.json     (one JSON value on st
     "rule": { "max_scale": 1.25, "min_source_mbps_1080p": 4 } }     read by the caller from the person's required-checks row
           (piece_required_checks no-upscaled-low-quality-sources: threshold.max_value and threshold.bar.min_source_mbps_1080p)
 Answer: { "verdict": "pass" | "fail", "clips": n, "failed": [ { "clip", "source", "reasons": [...], "effective_scale", "source_mbps",
-          "floor_mbps", "source_width", "source_height" } ], "worst_scale": { clip, effective_scale } }
+          "floor_mbps", "source_width", "source_height", "start_s"?, "end_s"? } ], "worst_scale": { clip, effective_scale } }
+        start_s and end_s are the part of the cut the failed clip fills (geometry's at and at + secs), when the geometry says it.
 
 A clip fails when its effective_scale (the picture's enlargement in the frame, its ken_burns zoom included) is over max_scale, or when its
 source's bit rate is under the floor. The floor is min_source_mbps_1080p for a source of 1920 x 1080 pixels and grows with the source's
@@ -17,6 +18,14 @@ import json
 import sys
 
 PIXELS_1080P = 1920 * 1080
+
+
+def seconds_of(clip):
+    """The part of the cut a clip fills, in the cut's own seconds (geometry's at and secs, as clip_geometry.py writes them), so a failed
+    clip names where it is: {start_s, end_s}, or nothing when the geometry does not say."""
+    at, secs = clip.get('at'), clip.get('secs')
+    numbers = all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (at, secs))
+    return {'start_s': round(at, 3), 'end_s': round(at + secs, 3)} if numbers and at >= 0 and secs > 0 else {}
 
 
 def check(geometry, rule):
@@ -40,7 +49,8 @@ def check(geometry, rule):
             reasons.append(f"clip {clip['id']}: its source is {mbps:g} Mbps (at least {floor:g} Mbps for {clip['source_width']}x{clip['source_height']})")
         if reasons:
             failed.append({'clip': clip['id'], 'source': clip['source'], 'reasons': reasons, 'effective_scale': scale, 'source_mbps': mbps,
-                           'floor_mbps': floor, 'source_width': clip['source_width'], 'source_height': clip['source_height']})
+                           'floor_mbps': floor, 'source_width': clip['source_width'], 'source_height': clip['source_height'],
+                           **seconds_of(clip)})
     return {'verdict': 'fail' if failed else 'pass', 'clips': len(geometry['clips']), 'failed': failed, 'worst_scale': worst}
 
 

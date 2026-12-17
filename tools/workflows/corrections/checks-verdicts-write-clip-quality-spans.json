@@ -1,0 +1,435 @@
+{
+  "recipe": "workflow:make-one-piece-checks",
+  "source_key": "checks_verdicts_write_clip_quality_spans",
+  "why": "Content run 1797338226-78975553431000 wrote no-upscaled-low-quality-sources failed at 12:09:57 UTC Dec 17 2026 (9 of 9 clips enlarged) with no evidence.spans, because only tool:measure-a-cut-against-its-limits handed seconds; tool:check-clip-scale-and-bitrate named each failed clip but not where it is. check_clip_quality.py now writes start_s/end_s (the clip's at and at + secs in the version's own seconds, from the geometry the player makes of the version), and checks#verdicts reads checks#clip-quality (param $9) and writes those as evidence.spans [{start_s, end_s, passed: false}] of a failed clip-quality verdict, beside the measured spans it already writes. Task record:calendar-task:plan-one-piece-one-history:check-verdicts-write-evidence-spans.",
+  "steps": [
+    {
+      "step": "checks#verdicts",
+      "original_step_sha256": "59a6966f743bb524ec3c8e00ff3f4c40cbd81a4c58f7f2a805f0f2592667daa7",
+      "corrected_step_sha256": "7a8da2f57657fb3da307c3757bfe90ef10f9dcc7ce0d31638838e4c93f844eea",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "sql"
+          ],
+          "text_before": "ins AS (INSERT INTO public.piece_check_verdicts",
+          "text_after": "clip_spans AS (\n  SELECT pick.fid, pick.check_id,\n    jsonb_build_object('spans', placed.spans, 'spans_source', jsonb_build_object(\n      'step', 'checks#clip-quality', 'tool', 'tool:check-clip-scale-and-bitrate', 'check', pick.x->>'check', 'passed', false,\n      'locations', 'failed[].start_s/end_s')) AS evidence\n  FROM pick CROSS JOIN (SELECT $9::jsonb AS clips) given\n  CROSS JOIN LATERAL (\n    SELECT jsonb_agg(jsonb_build_object('start_s', failure->'start_s', 'end_s', failure->'end_s', 'passed', false) ORDER BY (failure->>'start_s')::numeric, ordinal) AS spans\n    FROM jsonb_array_elements(CASE WHEN jsonb_typeof(given.clips->'failed')='array' THEN given.clips->'failed' ELSE '[]'::jsonb END) WITH ORDINALITY failures(failure, ordinal)\n    WHERE jsonb_typeof(failure->'start_s')='number' AND jsonb_typeof(failure->'end_s')='number'\n      AND (failure->>'start_s')::numeric>=0 AND (failure->>'end_s')::numeric>(failure->>'start_s')::numeric\n  ) placed\n  WHERE placed.spans IS NOT NULL AND given.clips->>'verdict'='fail'\n    AND pick.x->>'by'='tool:check-clip-scale-and-bitrate' AND pick.x->>'status'='failed'\n),\nins AS (INSERT INTO public.piece_check_verdicts"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "sql"
+          ],
+          "text_before": "|| coalesce((SELECT measured_spans.evidence FROM measured_spans WHERE measured_spans.fid=pick.fid AND measured_spans.check_id=pick.check_id),'{}'::jsonb)",
+          "text_after": "|| coalesce((SELECT measured_spans.evidence FROM measured_spans WHERE measured_spans.fid=pick.fid AND measured_spans.check_id=pick.check_id),(SELECT clip_spans.evidence FROM clip_spans WHERE clip_spans.fid=pick.fid AND clip_spans.check_id=pick.check_id),'{}'::jsonb)"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "params"
+          ],
+          "value_before": [
+            {
+              "$kind": "binding",
+              "select": {
+                "key": "checks#answer",
+                "from": "steps",
+                "path": "output"
+              },
+              "transform": [
+                {
+                  "op": "op:core.stringify",
+                  "args": {
+                    "format": "json"
+                  }
+                }
+              ]
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "literal",
+                "value": null
+              },
+              "transform": [
+                {
+                  "op": "op:core.coalesce",
+                  "args": {
+                    "values": [
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "edit#answer",
+                          "from": "steps",
+                          "path": "output.made"
+                        },
+                        "omit_if_missing": true
+                      }
+                    ]
+                  }
+                },
+                {
+                  "op": "op:core.stringify",
+                  "args": {
+                    "format": "json"
+                  }
+                }
+              ],
+              "resolve_nested_bindings": true
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "start",
+                "path": "start_id"
+              }
+            },
+            "checks",
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "literal",
+                "value": null
+              },
+              "transform": [
+                {
+                  "op": "op:core.coalesce",
+                  "args": {
+                    "values": [
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "edit#answer",
+                          "from": "steps",
+                          "path": "output.cuts.0.version"
+                        },
+                        "omit_if_missing": true
+                      },
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "input",
+                          "path": "cut"
+                        },
+                        "omit_if_missing": true
+                      }
+                    ]
+                  }
+                }
+              ],
+              "resolve_nested_bindings": true
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "literal",
+                "value": null
+              },
+              "transform": [
+                {
+                  "op": "op:core.coalesce",
+                  "args": {
+                    "values": [
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "checks#piece",
+                          "from": "steps",
+                          "path": "output.rows.0.timeline"
+                        },
+                        "omit_if_missing": true
+                      }
+                    ]
+                  }
+                }
+              ],
+              "resolve_nested_bindings": true
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "literal",
+                "value": null
+              },
+              "transform": [
+                {
+                  "op": "op:core.coalesce",
+                  "args": {
+                    "values": [
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "checks#measure",
+                          "from": "steps",
+                          "path": "output"
+                        },
+                        "omit_if_missing": true
+                      }
+                    ]
+                  }
+                },
+                {
+                  "op": "op:core.stringify",
+                  "args": {
+                    "format": "json"
+                  }
+                }
+              ],
+              "resolve_nested_bindings": true
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "literal",
+                "value": null
+              },
+              "transform": [
+                {
+                  "op": "op:core.coalesce",
+                  "args": {
+                    "values": [
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "checks#gather",
+                          "from": "steps",
+                          "path": "output"
+                        },
+                        "omit_if_missing": true
+                      }
+                    ]
+                  }
+                },
+                {
+                  "op": "op:core.stringify",
+                  "args": {
+                    "format": "json"
+                  }
+                }
+              ],
+              "resolve_nested_bindings": true
+            }
+          ],
+          "value_after": [
+            {
+              "$kind": "binding",
+              "select": {
+                "key": "checks#answer",
+                "from": "steps",
+                "path": "output"
+              },
+              "transform": [
+                {
+                  "op": "op:core.stringify",
+                  "args": {
+                    "format": "json"
+                  }
+                }
+              ]
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "literal",
+                "value": null
+              },
+              "transform": [
+                {
+                  "op": "op:core.coalesce",
+                  "args": {
+                    "values": [
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "edit#answer",
+                          "from": "steps",
+                          "path": "output.made"
+                        },
+                        "omit_if_missing": true
+                      }
+                    ]
+                  }
+                },
+                {
+                  "op": "op:core.stringify",
+                  "args": {
+                    "format": "json"
+                  }
+                }
+              ],
+              "resolve_nested_bindings": true
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "start",
+                "path": "start_id"
+              }
+            },
+            "checks",
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "literal",
+                "value": null
+              },
+              "transform": [
+                {
+                  "op": "op:core.coalesce",
+                  "args": {
+                    "values": [
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "edit#answer",
+                          "from": "steps",
+                          "path": "output.cuts.0.version"
+                        },
+                        "omit_if_missing": true
+                      },
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "input",
+                          "path": "cut"
+                        },
+                        "omit_if_missing": true
+                      }
+                    ]
+                  }
+                }
+              ],
+              "resolve_nested_bindings": true
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "literal",
+                "value": null
+              },
+              "transform": [
+                {
+                  "op": "op:core.coalesce",
+                  "args": {
+                    "values": [
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "checks#piece",
+                          "from": "steps",
+                          "path": "output.rows.0.timeline"
+                        },
+                        "omit_if_missing": true
+                      }
+                    ]
+                  }
+                }
+              ],
+              "resolve_nested_bindings": true
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "literal",
+                "value": null
+              },
+              "transform": [
+                {
+                  "op": "op:core.coalesce",
+                  "args": {
+                    "values": [
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "checks#measure",
+                          "from": "steps",
+                          "path": "output"
+                        },
+                        "omit_if_missing": true
+                      }
+                    ]
+                  }
+                },
+                {
+                  "op": "op:core.stringify",
+                  "args": {
+                    "format": "json"
+                  }
+                }
+              ],
+              "resolve_nested_bindings": true
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "literal",
+                "value": null
+              },
+              "transform": [
+                {
+                  "op": "op:core.coalesce",
+                  "args": {
+                    "values": [
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "checks#gather",
+                          "from": "steps",
+                          "path": "output"
+                        },
+                        "omit_if_missing": true
+                      }
+                    ]
+                  }
+                },
+                {
+                  "op": "op:core.stringify",
+                  "args": {
+                    "format": "json"
+                  }
+                }
+              ],
+              "resolve_nested_bindings": true
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "literal",
+                "value": null
+              },
+              "transform": [
+                {
+                  "op": "op:core.coalesce",
+                  "args": {
+                    "values": [
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "checks#clip-quality",
+                          "from": "steps",
+                          "path": "output"
+                        },
+                        "omit_if_missing": true
+                      }
+                    ]
+                  }
+                },
+                {
+                  "op": "op:core.stringify",
+                  "args": {
+                    "format": "json"
+                  }
+                }
+              ],
+              "resolve_nested_bindings": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
