@@ -16,7 +16,10 @@
     },
     "resident": {
       "_what": "The masker stays loaded between pictures (do-work/resident-masker.mjs): socket_name, in this user's own temporary folder; idle_minutes, how long it waits for another picture before it ends and gives its memory back; start_wait_ms, the longest a first picture waits for it to start.",
-      "socket_name": "look-at-screen-masker.sock",
+      "_socket": "socket_name is followed by the first identity_hex hex of the BLAKE3 identity of the masker's code and rules (resident-masker.mjs, mask-secrets-in-a-picture.js, this file), so each version and each copy has its own socket. answer_wait: a request for n pictures not answered within per_picture_p99_ms x safety_factor x n ends its masker and is answered by a new one; per_picture_p99_ms is the slowest whole 1280x720 read of 152 real frames at load average 34 to 39 on an M5 Max (229.3 ms, Dec 17 2026 7:54 AM CST, tools/look-at-screen README).",
+    "socket_name": "look-at-screen-masker",
+    "identity_hex": 16,
+    "answer_wait": { "per_picture_p99_ms": 230, "safety_factor": 8 },
       "idle_minutes": 10,
       "start_wait_ms": 8000
     }

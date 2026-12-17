@@ -6,13 +6,66 @@ import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createConnection, createServer } from 'node:net';
 import { join, resolve } from 'node:path';
-import { maskPictures, serve } from '../do-work/resident-masker.mjs';
+import { pathToFileURL } from 'node:url';
+import { answerWaitMs, maskerIdentity, maskPictures, serve, socketPath } from '../do-work/resident-masker.mjs';
+
+const rulesOf = () => JSON.parse(readFileSync(new URL('../read-data/rules.json', import.meta.url), 'utf8'));
 
 // A 1x1 PNG with no text on it, made 64x64 by sips before use (Vision reads nothing smaller than a few pixels).
 const BLANK = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const until = async (done, ms = 5000) => { const end = Date.now() + ms; while (!done() && Date.now() < end) await new Promise(resolve => setTimeout(resolve, 20)); };
+
+const blank = (folder, name) => { const file = join(folder, name); writeFileSync(file, BLANK); execFileSync('/usr/bin/sips', ['-z', '64', '64', file], { stdio: 'ignore' }); return file; };
+
+test('a copy of the masker with other code or rules has its own socket, and both answer only their own callers at once', { skip: process.platform !== 'darwin' }, async () => {
+  const folder = tempFolder('rm-c-');
+  try {
+    const tools = new URL('../../', import.meta.url).pathname;
+    const copy = join(folder, 'tools');
+    mkdirSync(join(copy, 'look-at-screen'), { recursive: true });
+    for (const part of ['do-work', 'read-data']) cpSync(join(tools, 'look-at-screen', part), join(copy, 'look-at-screen', part), { recursive: true });
+    for (const owner of ['content-identity', 'read-what-is-on-screen']) symlinkSync(join(tools, owner), join(copy, owner));
+    const rulesFile = join(copy, 'look-at-screen', 'read-data', 'rules.json');
+    writeFileSync(rulesFile, readFileSync(rulesFile, 'utf8').replace('"pad": 2', '"pad": 3'));
+    const other = await import(pathToFileURL(join(copy, 'look-at-screen', 'do-work', 'resident-masker.mjs')).href);
+    assert.notEqual(socketPath('/t'), other.socketPath('/t'));
+    assert.notEqual(maskerIdentity, other.maskerIdentity);
+    // A socket's path may hold at most 104 bytes, so these two live under short names in the test's own folder.
+    const sockets = { ours: join(folder, 'o.sock'), theirs: join(folder, 't.sock') };
+    serve({ socket: sockets.ours, idleMs: 1500 });
+    other.serve({ socket: sockets.theirs, idleMs: 1500 });
+    await until(() => existsSync(sockets.ours) && existsSync(sockets.theirs));
+    const [mine, theirs] = await Promise.all([maskPictures([blank(folder, 'a.png')], { socket: sockets.ours }), other.maskPictures([blank(folder, 'b.png')], { socket: sockets.theirs })]);
+    assert.deepEqual([mine[0].boxes, theirs[0].boxes], [[], []]);
+    await until(() => !existsSync(sockets.ours) && !existsSync(sockets.theirs));
+  } finally { rmSync(folder, { recursive: true, force: true }); }
+});
+
+test('a masker that holds its socket and never answers is replaced within the measured wait, and a stuck request ends its own masker', { skip: process.platform !== 'darwin' }, async () => {
+  const folder = tempFolder('rm-h-');
+  const socket = join(folder, 'h.sock');
+  const silent = createServer(() => {});  // accepts every caller and never answers: a hung masker
+  try {
+    await new Promise(done => silent.listen(socket, done));
+    const started = Date.now();
+    const [masked] = await maskPictures([blank(folder, 'c.png')], { socket });
+    assert.deepEqual(masked.boxes, []);
+    assert.ok(Date.now() - started < answerWaitMs(1) + rulesOf().mask.resident.start_wait_ms, `answered after ${Date.now() - started} ms`);
+    // The masker that answered was started by the caller on the same path; a request it cannot finish in time ends it.
+    execFileSync('/usr/bin/pkill', ['-f', socket]);
+    await until(() => !existsSync(socket));
+    const stuck = join(folder, 's.sock');
+    serve({ socket: stuck, idleMs: 60_000, waitMs: () => 1 });
+    await until(() => existsSync(stuck));
+    const said = await new Promise(done => { const connection = createConnection(stuck); let text = ''; connection.on('connect', () => connection.write(JSON.stringify({ pictures: [blank(folder, 'd.png')], patterns: ['x'], level: 'fast', pad: 2 }) + '\n')); connection.on('data', chunk => { text += chunk; }); connection.on('close', () => done(text)); });
+    assert.equal(said, '');  // cut off, never answered late
+    await until(() => !existsSync(stuck));
+    assert.equal(existsSync(stuck), false);
+  } finally { silent.close(); try { execFileSync('/usr/bin/pkill', ['-f', folder]); } catch {} rmSync(folder, { recursive: true, force: true }); }
+});
 
 const DRAW = new URL('./draw-lines.js', import.meta.url).pathname;
 const drawn = (file, lines) => { execFileSync('/usr/bin/osascript', ['-l', 'JavaScript', DRAW, file, '1280', '720', JSON.stringify(lines)]); return file; };
