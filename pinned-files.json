@@ -4509,6 +4509,18 @@
     }
    }
   },
+  "yolo11n-person-model": {
+   "version": "8.3.0",
+   "archive": "file",
+   "file_name": "yolo11n.onnx",
+   "fetch": {
+    "any": {
+     "url": "https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11n.onnx",
+     "blake3": "aa13e9cc2aee879bf82427fa884a8fa5a860817657338b80ee919451fe0d86a9",
+     "checked_against": "https://github.com/ultralytics/assets/releases/tag/v8.3.0 (the release that holds yolo11n.pt, BLAKE3 0789ffff899ba32d41a55b34acb9aa65f8c798b239450905ac38d7d261b0f155, the detector the framing step's movement_reader reads; both files fetched and hashed Dec 17 2026)"
+    }
+   }
+  },
   "yunet-face-model": {
    "version": "2023mar",
    "archive": "file",

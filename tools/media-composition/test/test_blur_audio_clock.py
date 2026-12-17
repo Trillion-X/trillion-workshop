@@ -51,6 +51,14 @@ class EmptyFaces:
         return np.empty((0, 15))
 
 
+class EmptyPeople:
+    def __init__(self, *args):
+        pass
+
+    def find(self, frame):
+        return np.empty((0, 5))
+
+
 def run(command, **kwargs):
     return subprocess.run(command, capture_output=True, check=True, timeout=30, **kwargs)
 
@@ -104,6 +112,7 @@ class AudioClockTests(unittest.TestCase):
             return actual_popen(command, *args, **kwargs)
         response = io.StringIO()
         with mock.patch.object(self.tool, 'Faces', EmptyFaces), \
+                mock.patch.object(self.tool, "People", EmptyPeople), \
                 mock.patch.object(self.tool, 'voices_module', return_value=self.voices), \
                 mock.patch.object(self.tool, 'speech_regions', return_value=list(regions)), \
                 mock.patch.object(sys, 'stdin', io.StringIO(json.dumps({'video': str(self.source), 'out': str(self.output), **(extra_input or {})}))), \
