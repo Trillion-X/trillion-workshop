@@ -79,16 +79,14 @@ test('microphone turns persist one device clock across calls and clock skew', as
   const state = tempFolder(path.join(os.tmpdir(), 'hybrid-clock-test-'));
   try {
     const waiting = path.join(state, 'waiting.json');
-    const posted = [];
-    const account = async (_route, { body }) => {
-      posted.push(...body.items);
-      return { status: 200, body: { items: body.items.map((_, index) => ({ message_id: `message:${posted.length + index}` })) } };
-    };
     const status = { sent: 0, left_out: 0, waiting: 0 };
     const moment = { id: 'moment-a', computer: 'mac-a' };
     const turnAt = ms => turnsOf([{ start_ms: ms, end_ms: ms + 3000, text: 'I will send the invoice tomorrow.', voice: 'me', who: { id: 'me', name: 'Me', me: true }, score: 1 }])[0];
-    await send([{ turn: turnAt(1790000000000), index: 0, moment }], { listen, account, log: () => {}, status, waiting, now: () => 1790000000000 });
-    await send([{ turn: turnAt(1789999999000), index: 0, moment: { ...moment, id: 'moment-b' } }], { listen, account, log: () => {}, status, waiting, now: () => 1789999999000 });
+    await send([{ turn: turnAt(1790000000000), index: 0, moment }], { listen, log: () => {}, status, waiting, now: () => 1790000000000 });
+    await send([{ turn: turnAt(1789999999000), index: 0, moment: { ...moment, id: 'moment-b' } }], { listen, log: () => {}, status, waiting, now: () => 1789999999000 });
+    // Each kept turn is a row of its day file (listen.mjs keepAsHeard), carrying the clock it was given.
+    const day = new Date(1790000000000).toISOString().slice(0, 10);
+    const posted = readFileSync(path.join(state, listen.heard.folder, `${day}.jsonl`), 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line));
     assert.equal(posted.length, 2);
     assert.deepEqual(posted.map(item => item.clock.device_id), ['mac-a', 'mac-a']);
     assert.ok(compareHybridTimestamps(posted[0].clock, posted[1].clock) < 0);

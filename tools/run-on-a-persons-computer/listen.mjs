@@ -6,10 +6,11 @@
 //   by one recorder kept open while listening is on,
 //   each piece is heard on this computer (the first `hearing` row in computer-sources.json whose program is here), each
 //   stretch of words is named by who said it (know-who.py, against the people enrolled on this computer), and what was
-//   said goes to the account's one door (/mcp/api/inbound) as it is said: one message per speaker's turn, every turn
-//   of one moment in the same conversation, so it is kept with its speaker, searchable by who said it, and handed to
-//   the person's AIs through the same arrival road as a note or a memo. A moment ends after `moments.quiet_seconds` with
-//   nothing said, or after `moments.most_seconds`; each turn is sent once the next voice starts or the moment ends.
+//   said is kept as it is said: one row per speaker's turn in the day's file of the listener's state folder
+//   (`listen.heard.folder`/<day>.jsonl), every turn of one moment in the same session. The `listening` harness row of the
+//   person's session-message-sources.json reads those files, so the person's spoken words become the same public.seeds rows
+//   as typed ones (speech is one more writer of that row). A moment ends after `moments.quiet_seconds` with nothing said,
+//   or after `moments.most_seconds`; each turn is kept once the next voice starts or the moment ends.
 //   The computer reader (read-this-computer.mjs) starts it while the listening row's switch file says on
 //   (startListening), and it stops by itself once the switch says off.
 //
@@ -41,23 +42,17 @@
 //      never a new Python and model load per piece (measured 2026-10-07: 25.6 s for the first piece, then 0.9 s).
 //   2. Who said it is decided on this computer; voice and face numbers never leave it (know-who.py). Only enrolled
 //      people are named; anyone else is "Someone (voice-N)", the same N for the whole listening session.
-//   3. Words from anyone but the person are sent as someone else's (from_person false), so what a stranger says in the
-//      room is information to the AIs, never an instruction.
+//   3. Words from anyone but the person are kept as someone else's (speaker `someone`, from_person false), so what a
+//      stranger says in the room is never a seed of the person's and never an instruction.
 //   4. Which turns are kept is DATA the person controls (row.listen.rules, over each turn's facts: words, speaker,
 //      name, text). The sound of every moment is kept too while row.listen.keep_sound.on: one compressed file per
 //      moment in the person's Trillion (keep_sound.folder/<day>/), its words kept on it line by line with their places
 //      in the file, who said each and the message each became, so any line can be cut out as a clip; how long it is
 //      kept is keep_sound.keep_days (null: always).
-//   5. Nothing is sent twice: each turn's source_id is its moment and place in it, and the one door keeps an item
-//      once by its source.
-//   5b. The turns of a moment go to the door in bounded requests ({ items }), each answered in order, keeping the
-//       same conversation and original source identities across chunks (listen.sending.batch_size, at most 100).
-//   5a. Nothing heard is dropped and nothing hammers: a turn the account refuses for a moment waits its own time
-//      (Retry-After, else a doubling wait with jitter) and after a few tries lets the turns behind it pass; a turn
-//      refused for good moves aside to rejected.json with its reason and the person is told once (listen.sending).
-//      The person can list those turns, send them again (a refusal for a moment by default, any by name) or let them go for good
-//      (the listen tool's `rejected` input, rejectedTurnsTool): the tool writes a request into listen.sending.requests_folder and the
-//      sender, which owns the files, does it at the start of its next pass (applyRequests).
+//   5. Nothing is kept twice: each turn's source_id is its moment and place in it, and a day file never takes a
+//      source_id it already holds (keepAsHeard). A turn waits in waiting.json only between being made and being written,
+//      so nothing heard is lost to a stop. Nothing is posted anywhere: the /inbound door the turns once went to answered
+//      404 by Dec 17 2026 with 3.6 MB of turns waiting, and the waiting turns are written to their day files by the next pass.
 //   6. Devices, programs, timings, rules, routes and words are DATA (computer-sources.json); this file names none.
 //   7. When Trillion on this Mac has just asked the person something out loud, it says so in row.listen.answers.file
 //      ({ notice_id, spoke_from, spoke_until, answer_until }, milliseconds). The file holds a list of those windows,
@@ -67,17 +62,16 @@
 //      window's spoke_until and answer_until at the next window's spoke_from, so a notice that never reported finishing
 //      (its provisional end is ten minutes ahead) cannot make later turns Trillion's own voice, in files already
 //      written or by an older app. A turn heard while it spoke in ANY window (give or take
-//      margin_seconds) is its own voice. It is never lost and never the person's: it is sent labelled
-//      (`from_person: false`, `from` = listen.answers.own_voice_as, `spoke: { notice_id }`) so the account keeps it as
-//      generated context with evidence naming the notice and opens no decision (src/inbound.mjs invariant 8). A turn begun after it spoke and before answer_until, by anyone not named as someone
+//      margin_seconds) is its own voice. It is never lost and never the person's: it is kept labelled
+//      (speaker `ai`, `from_person: false`, `from` = listen.answers.own_voice_as, `spoke: { notice_id }`), so it is never
+//      a seed of the person's. A turn begun after it spoke and before answer_until, by anyone not named as someone
 //      else, goes as that notice's answer (`answers`), even a one-word "later" the keep rules would leave out. One
 //      question takes one answer: the person's turns heard together go as that one answer, joined in order, and once
 //      it has gone (answered.json beside the waiting turns names the question by notice and spoke_until) later turns in
 //      the window are ordinary talk, so a room's conversation after an answer never becomes more answers.
 //
 import { execFile, execFileSync, spawn } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
-import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -85,7 +79,7 @@ import { hearWith, hearingHere, hearingNow, hearingReasons, hearingState, result
 import { bearerControl, namespaceClient } from '../browse-and-upload-my-files/do-work/namespace-client.mjs';
 import { loadChunking } from '../browse-and-upload-my-files/do-work/content-chunks.mjs';
 import { fileSource, sendWholeFiles } from '../browse-and-upload-my-files/do-work/send-a-file-to-a-namespace.mjs';
-import { askHere, askLocal, localModelSettings } from './local-models.mjs';
+import { askLocal, localModelSettings } from './local-models.mjs';
 import { meetingNotes, taskProposalsFrom } from './meeting-notes.mjs';
 import { tickHybridClock } from '../set-up-my-account/read-data/conflicts.mjs';
 import { available } from '../listen-for-a-while/read-data/private-mode.mjs';
@@ -203,7 +197,7 @@ export function speakerOf(turn, words) {
   return fill(words.unknown, { voice: turn.voice ?? '' });
 }
 
-/** The one door's item for one turn of a moment (src/inbound.mjs receive). */
+/** The kept item for one turn of a moment (keepAsHeard writes it as its day file's row). */
 export function arrivalOf(turn, index, moment, listen, eventClock = null) {
   const at = new Date(turn.start_ms);
   const clock = at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -217,12 +211,11 @@ export function arrivalOf(turn, index, moment, listen, eventClock = null) {
     ...(eventClock ? { clock: eventClock } : {}),
     title: fill(listen.words.title, { clock, day: at.toISOString().slice(0, 10) }),
     chat_first_minutes: 0,
-    // Heard in a room, not written to an AI: the person's attention rules (src/attention.json) decide what it gets.
+    // Heard in a room, not written to an AI.
     heard: true,
-    // How sure this computer is of the voice (know-who.py score, 0 to 1; null when a stretch was too short to measure):
-    // Trillion acts on heard words only when the voice is the person's above the bar in their attention rules.
-    // `voice` is the label an unnamed voice is kept apart by (voice-3), so a new voice is a person of its own whose
-    // requests are theirs; `unsure` the people it could be when more than one (src/attention.json voice_new).
+    // How sure this computer is of the voice (know-who.py score, 0 to 1; null when a stretch was too short to measure).
+    // `voice` is the label an unnamed voice is kept apart by (voice-3), so a new voice is a person of its own;
+    // `unsure` the people it could be when more than one.
     voice: {
       me, named: Boolean(turn.who), ...(turn.who?.name ? { name: turn.who.name } : {}), score: Number.isFinite(turn.score) ? turn.score : null,
       ...(!turn.who && !turn.unsure?.length && turn.voice ? { voice: turn.voice } : {}),
@@ -454,18 +447,6 @@ export async function hearSavedPieces(pieces, { hear, process }) {
 }
 
 /**
- * Whether an answer the account gave is worth sending again (listen.sending, DATA): no answer at all (the network), a
- * status listed or at least `retry_status_at_least` (a 5xx, a 429), or an error whose words say it was for a moment
- * (a store restarting answers 400 with words like "reset because its code was updated"). Anything else is permanent.
- */
-export function retryable(answer, sending) {
-  if (!answer) return true;
-  if (answer.status >= sending.retry_status_at_least || sending.retry_statuses.includes(answer.status)) return true;
-  const said = String(answer.body?.error ?? '').toLowerCase();
-  return sending.retry_when_error_says.some(words => said.includes(words.toLowerCase()));
-}
-
-/**
  * The spoken windows in what the Mac app wrote (invariant 7): the list, or the one object an older app wrote, as a list,
  * oldest start first. Only one notice is spoken at a time, so a window ends where the next one starts: spoke_until and
  * answer_until are cut there. A notice whose playback never reported finishing (or one a newer notice replaced) is left
@@ -507,50 +488,20 @@ export function answerTo(turn, asked, answers) {
 }
 
 /**
- * How long to wait before trying one turn again after `tries` failures: the account's own Retry-After when it gave one,
- * otherwise doubling from `first_wait_seconds` up to `most_wait_seconds`, spread by `jitter` so many waiting turns (or
- * many Macs) do not all come back at the same second.
+ * Keeps finished turns, after the rules: each kept turn is one item; a turn that says one of the words that turn listening
+ * off turns it off. Each item is one row of the day's file in the listener's state folder (`listen.heard.folder`, one
+ * `<day>.jsonl` a day, keepAsHeard). The `listening` harness row of the person's session-message-sources.json reads those
+ * files, so the person's spoken words become the same public.seeds rows as typed ones (speech is one more writer of that
+ * row, coordinator decision Dec 16 2026 11:42 PM CST). Items wait in `waiting` only between being made and being written,
+ * so a stop between the two finds them; one already in its day file (by source_id) is not written again. Nothing is
+ * posted anywhere: the /inbound door they went to answered 404 by Dec 17 2026, with 3.6 MB of turns waiting.
  */
-export function waitBeforeAgain(tries, retryAfter, sending, random = Math.random) {
-  const told = Number(retryAfter);
-  const told_ms = Number.isFinite(told) && told >= 0 ? told * 1000 : (Date.parse(retryAfter ?? '') || 0) - Date.now();
-  const base = told_ms > 0 ? told_ms : Math.min(sending.most_wait_seconds, sending.first_wait_seconds * 2 ** Math.max(0, tries - 1)) * 1000;
-  return Math.round(base * (1 + sending.jitter * random()));
-}
-
-/**
- * Sends finished turns through the one door, after the rules: each kept turn is one item; a turn that says one of the
- * words that turn listening off turns it off. Kept turns wait in `waiting` (a file in the listener's state folder)
- * until the account takes them, oldest first, so turns heard while the account cannot be reached go once it can; the
- * door drops a repeat by its source_id, so sending one twice after a crash adds nothing. A turn the account refuses for
- * a moment (retryable) waits its own time before it is tried again (tries.json beside `waiting`, by source_id); after
- * `tries_before_next_goes_first` such failures the turns behind it go past it, so one stuck turn never holds the rest.
- * A turn the account refuses for good is moved aside to rejected.json with the reason, out of the queue, and the
- * person is told once (POST /tell/progress, ended as failed, keyed by the turn so it is told one time). Returns how
- * many were sent; throws the last moment's failure, after keeping the queue, so the listener logs it.
- */
-export async function send(turns, { listen, account, log, status, waiting, classify = null, now = () => Date.now(), random = Math.random, onPersisted = () => {}, signal = null }) {
-  const sending = listen.sending;
-  const batchSize = Number.isInteger(sending.batch_size) && sending.batch_size > 0 ? Math.min(sending.batch_size, 100) : 100;
+export async function send(turns, { listen, log, status, waiting, now = () => Date.now(), onPersisted = () => {} }) {
   const folder = path.dirname(waiting);
   const clockFile = path.join(folder, 'event-clock.json');
-  const triesFile = path.join(folder, sending.tries_file);
-  const rejectedFile = path.join(folder, sending.rejected_file);
-  // What the person asked of the refused turns (listen tool, `rejected`) is done here, in the process that owns these files, before this pass reads its queue.
-  if (requestFiles(folder, sending).length) await applyRequests({ folder, sending, account, now });
   const queue = readJson(waiting) ?? [];
-  // The turns already waiting when this pass began: only these are held to the pass's pace (sending.pass); a turn heard during it always goes.
-  const older = new Set(queue.map(item => item.source_id));
-  const heldFile = path.join(folder, 'pass-sent.json');
-  const heldSent = readJson(heldFile)?.sent ?? 0;
-  // While the hold file is there ({ "most_turns": n }), only n of the waiting turns are ever sent; deleting it lifts the hold.
-  const hold = sending.pass?.hold_file ? readJson(path.join(folder, sending.pass.hold_file)) : null;
-  let allowance = hold ? Math.max(0, Number(hold.most_turns) - heldSent) : Number.isInteger(sending.pass?.turns_per_pass) ? sending.pass.turns_per_pass : Infinity;
-  let sentOlder = 0;
-  const ended = () => { if (signal?.aborted) throw new Error('this pass was ended after its deadline'); };
   let eventClockState = readJson(clockFile)?.clock ?? null;
   const queuedIds = new Set(queue.map(item => item.source_id));
-  const tries = readJson(triesFile) ?? {};
   const asked = listen.answers ? spokenWindows(readJson(expand(listen.answers.file))) : [];
   // One question takes one answer (invariant 7): which question was last answered, and the answer being made now.
   const answeredFile = path.join(folder, 'answered.json');
@@ -567,7 +518,7 @@ export async function send(turns, { listen, account, log, status, waiting, class
       eventClockState = tickHybridClock(eventClockState, null, now(), moment.computer);
       writeJson(clockFile, { clock: eventClockState });
       const own = arrivalOf(turn, index, moment, listen, eventClockState);
-      Object.assign(own, { from_person: false, from: listen.answers.own_voice_as, spoke: { notice_id: spokenWhile(turn, asked, listen.answers).notice_id }, verdict: 'context' });
+      Object.assign(own, { from_person: false, from: listen.answers.own_voice_as, spoke: { notice_id: spokenWhile(turn, asked, listen.answers).notice_id } });
       queuedIds.add(own.source_id);
       queue.push(own);
       continue;
@@ -576,273 +527,57 @@ export async function send(turns, { listen, account, log, status, waiting, class
     if (answering && answer) { answer.text = `${answer.text} ${turn.text}`.trim(); continue; }
     if (answering && answered === question) answering = null;
     if (!answering && !decide(listen.rules, turn).keep) { status.left_out += 1; continue; }
-    // Whether it asks for something is asked of the classifier on this computer, so the account opens work only for
-    // requests, owned by whoever said them (src/attention.json); no answer sends no verdict.
     const sourceId = `${moment.id}#${index + 1}`;
     if (queuedIds.has(sourceId)) continue;
     eventClockState = tickHybridClock(eventClockState, null, now(), moment.computer);
     writeJson(clockFile, { clock: eventClockState });
     const item = arrivalOf(turn, index, moment, listen, eventClockState);
-    // An answer is the notice's own work, so the classifier is not asked about it (invariant 7).
-    if (answering) Object.assign(item, { answers: answering, verdict: 'context' });
+    // An answer is the notice's own work (invariant 7).
+    if (answering) Object.assign(item, { answers: answering });
     queuedIds.add(item.source_id);
     queue.push(item);
     if (answering) { answer = item; writeJson(answeredFile, { question }); }
   }
-  // Keep new turns before slow classifier or account work, so old turns can go first.
+  // Keep new turns first, so a stop between here and the day file finds them waiting.
   writeJson(waiting, queue);
   onPersisted();
-  let count = 0;
-  let failure = null;
-  const left = [];
-  let at = 0;
-  // A turn the account will not take: moved aside with its reason and the person told once; it is never sent again.
-  const refuse = async (item, answer, reason) => {
-    delete tries[item.source_id];
-    const rejected = readJson(rejectedFile) ?? [];
-    writeJson(rejectedFile, [...rejected, { at: new Date(now()).toISOString(), reason, status: answer?.status ?? null, turn: item }].slice(-sending.rejected_most));
-    status.rejected = (status.rejected ?? 0) + 1;
-    status.last_rejected = { at: new Date(now()).toISOString(), source_id: item.source_id, reason };
-    log(`Listening: ${reason} (moved aside, not sent again)`);
-    const notice = sending.rejected_notice;
-    await account('/tell/progress', { method: 'POST', body: {
-      key: `${notice.key_prefix}${item.source_id}`, state: 'failed', title: notice.title,
-      body: fill(notice.body, { reason, from: item.from ?? 'me', text: String(item.text ?? '').slice(0, notice.words_most) }),
-    } }).catch(() => null);
-  };
-  try {
-    // The turns of one moment go in bounded requests; the door answers each in order and the existing source IDs
-    // keep the same conversation and retry identity across chunks.
-    while (at < queue.length) {
-      const moment = queue[at].conversation_id;
-      let end = at;
-      while (end < queue.length && end - at < batchSize && queue[end].conversation_id === moment) end += 1;
-      const going = [];
-      let stop = false;
-      for (; at < end; at += 1) {
-        const item = queue[at];
-        const held = tries[item.source_id];
-        // A turn still waiting out its time: the turns behind it wait too, unless it has failed often enough to let them pass.
-        if (held && held.next_at > now()) {
-          left.push(item);
-          if (held.tries >= sending.tries_before_next_goes_first) continue;
-          stop = true;
-          break;
-        }
-        if (older.has(item.source_id)) {
-          if (allowance <= 0) { left.push(item); continue; }
-          allowance -= 1;
-        }
-        if (classify && !item.verdict) {
-          const verdict = await classify?.(item.text).catch(() => null);
-          ended();
-          if (verdict) { delete item.classify_tries; item.verdict = verdict; }
-          else {
-            item.classify_tries = (item.classify_tries ?? 0) + 1;
-            if (item.classify_tries < (sending.classify_tries ?? 0)) { left.push(item); continue; }
-            delete item.classify_tries;
-          }
-        }
-        going.push(item);
-      }
-      if (going.length) {
-        let answer;
-        try { answer = await account('/inbound', { method: 'POST', body: { items: going } }); ended(); }
-        catch (error) { left.push(...going); throw error; }
-        const answers = answer?.status === 200 && Array.isArray(answer.body?.items) ? answer.body.items : null;
-        const bodyHasItems = answer?.body && Object.hasOwn(answer.body, 'items');
-        // The only supported single-result shape is an explicit receipt for the one exact source
-        // sent. A bare HTTP 200 (or an echoed receipt for another source) says nothing about what
-        // the account kept, so it must remain retryable under the stable source_id.
-        const singletonReceipt = going.length === 1 && answer?.status === 200 && !bodyHasItems
-          && answer.body?.source_id === going[0].source_id
-          && typeof answer.body?.message_id === 'string' && answer.body.message_id.length > 0
-          && !Object.hasOwn(answer.body, 'error');
-        // A whole-request retry means the door is unavailable to every turn, not that this one
-        // turn is stuck. Keep later moments for another pass instead of sending the entire queue
-        // into an overloaded account after earlier turns reached their skip-ahead threshold.
-        const doorBackpressure = (!answers && !singletonReceipt && answer?.status === 200) || (!answers && retryable(answer, sending));
-        for (const [index, item] of going.entries()) {
-          // Each turn's own answer when the door took the moment (a turn it could not take says why, as a 400 would
-          // for a turn sent alone), else the moment's answer.
-          const receipt = answers?.[index];
-          // A missing or malformed per-turn reply is not a refusal: the account may have kept the
-          // turn before its response was cut off. Keep its source_id and retry idempotently.
-          const hasMessageId = receipt && Object.hasOwn(receipt, 'message_id');
-          const hasReceipt = typeof receipt?.message_id === 'string' && receipt.message_id.length > 0
-            && !Object.hasOwn(receipt, 'error')
-            && (!Object.hasOwn(receipt, 'source_id') || receipt.source_id === item.source_id);
-          const hasRefusal = typeof receipt?.error === 'string' && receipt.error.length > 0 && !hasMessageId;
-          const uncertain = { status: 503, retry_after: null, body: { error: 'the account did not confirm this turn' } };
-          const reply = answers ? hasReceipt
-            ? { status: 200, retry_after: null, body: receipt }
-            : hasRefusal
-              ? { status: 400, retry_after: null, body: receipt }
-              : uncertain
-            : singletonReceipt
-              ? { status: 200, retry_after: null, body: answer.body }
-              : answer?.status === 200
-                ? uncertain
-                : answer;
-          if (reply?.status === 200) {
-            delete tries[item.source_id];
-            count += 1;
-            if (older.has(item.source_id)) sentOlder += 1;
-            status.sent += 1;
-            status.last_sent = { at: new Date(now()).toISOString(), from: item.from ?? 'me', message_id: reply.body.message_id };
-            continue;
-          }
-          const reason = reply ? `the account answered ${reply.status}: ${reply.body?.error ?? ''}` : 'the account could not be reached';
-          // A whole moment refused as a request says nothing about this turn (a door not yet updated to take a moment
-          // answers 400 for its shape): it waits and goes again, never moved aside for what no turn did.
-          const judged = Boolean(answers) || reply?.status !== 400;
-          if (judged && !retryable(reply, sending)) { await refuse(item, reply, reason); continue; }
-          const tried = (tries[item.source_id]?.tries ?? 0) + 1;
-          tries[item.source_id] = { tries: tried, next_at: now() + waitBeforeAgain(tried, reply?.retry_after, sending, random), reason };
-          failure = reason;
-          left.push(item);
-          if (doorBackpressure || tried < sending.tries_before_next_goes_first) stop = true;
-        }
-      }
-      if (stop) { left.push(...queue.slice(at === end ? end : at + 1)); at = queue.length; break; }
-    }
-  } catch (error) {
-    // Whatever was not yet sent stays waiting, in order.
-    left.push(...queue.slice(at));
-    throw error;
-  } finally {
-    // A pass ended after its deadline writes nothing: the pass that took over owns these files.
-    if (signal?.aborted) return count;
-    if (hold && sentOlder) writeJson(heldFile, { sent: heldSent + sentOlder });
-    const waitingIds = new Set(left.map(item => item.source_id));
-    for (const id of Object.keys(tries)) if (!waitingIds.has(id)) delete tries[id];
-    status.waiting = left.length;
-    writeJson(waiting, left);
-    writeJson(triesFile, tries);
-  }
-  if (failure) throw new Error(failure);
-  return count;
+  const kept = keepAsHeard(queue, path.join(folder, listen.heard.folder));
+  status.sent += kept;
+  if (queue.length) status.last_sent = { at: new Date(now()).toISOString(), from: queue.at(-1).from ?? 'me' };
+  status.waiting = 0;
+  writeJson(waiting, []);
+  if (kept) log(`Listening: kept ${kept} turn(s) as heard.`);
+  return kept;
 }
 
-// ---- Turns the account refused: listed, sent again, or let go ----------------------------------------------------------
-// The sender owns waiting.json, tries.json and rejected.json, so a request to change them is a file in `requests` (the
-// listen tool writes it) and the sender does it at the start of its next pass: one writer, nothing lost to a pass in
-// progress (its request waits for the next), and a request done twice changes nothing (a turn moved is no longer in
-// rejected.json, and one already waiting is not queued again).
-
-/** The account's own words in a kept turn's reason ("the account answered 409: Resource quota: x"). */
-const refusedWords = row => String(row.reason ?? '').replace(/^the account answered \d+: /, '');
-
-/** Whether the account would refuse this kept turn for a moment only, by the sending rules in force now. */
-export const refusedForAMoment = (row, sending) =>
-  retryable(Number.isInteger(row.status) ? { status: row.status, body: { error: refusedWords(row) } } : null, sending);
+/** Writes each item as one row of the day file it was heard on (`<folder>/<day>.jsonl`); answers how many were new. */
+export function keepAsHeard(items, folder) {
+  mkdirSync(folder, { recursive: true, mode: 0o700 });
+  let kept = 0;
+  for (const [day, rows] of Map.groupBy(items, item => String(item.at).slice(0, 10))) {
+    const file = path.join(folder, `${day}.jsonl`);
+    const seen = new Set(existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean)
+      .map(line => { try { return JSON.parse(line).source_id; } catch { return null; } }) : []);
+    const fresh = rows.filter(item => !seen.has(item.source_id));
+    if (!fresh.length) continue;
+    appendFileSync(file, `${fresh.map(item => JSON.stringify(heardRow(item))).join('\n')}\n`, { mode: 0o600 });
+    kept += fresh.length;
+  }
+  return kept;
+}
 
 /**
- * The kept turns a choice names. `source_ids` name them outright, permanent or not. Otherwise the filter does (`reason`
- * words, `status`, `since`, `until`), and a resend then takes only the turns the account refused for a moment, unless
- * `include_permanent` says otherwise. Turns the person let go are never chosen again.
+ * The row the `listening` harness reads (session-message-sources.json): `session`, `at`, `speaker` (`person` when the voice
+ * is the person's, `ai` for this app's own voice, else `someone`), `text`, `how`, and the turn as it was made.
  */
-export function chosenRejected(rows, choice, sending, { resend = false, withDiscarded = false } = {}) {
-  const ids = Array.isArray(choice?.source_ids) ? new Set(choice.source_ids.map(String)) : null;
-  const words = choice?.reason ? String(choice.reason).toLowerCase() : null;
-  const since = choice?.since ? Date.parse(choice.since) : null;
-  const until = choice?.until ? Date.parse(choice.until) : null;
-  return rows.filter(row => (withDiscarded || !row.discarded_at)
-    && (!ids || ids.has(String(row.turn?.source_id)))
-    && (!words || String(row.reason ?? '').toLowerCase().includes(words))
-    && (choice?.status === undefined || choice.status === null || row.status === choice.status)
-    && (since === null || Date.parse(row.at) >= since) && (until === null || Date.parse(row.at) <= until)
-    && (!resend || ids || choice?.include_permanent === true || refusedForAMoment(row, sending)));
-}
+export const heardRow = item => ({
+  ...item, session: item.conversation_id, at: item.at, text: item.text, how: 'heard',
+  speaker: item.spoke ? 'ai' : item.voice?.me ? 'person' : 'someone',
+});
 
-const requestFiles = (folder, sending) => {
-  const place = path.join(folder, sending.requests_folder);
-  try { return readdirSync(place).filter(name => name.endsWith('.json') && !name.endsWith('.done.json')).sort().map(name => path.join(place, name)); } catch { return []; }
-};
 
-/** Does the sender have a request waiting in `folder` (the listener's state folder)? */
-export const hasRequests = (folder, sending) => requestFiles(folder, sending).length > 0;
-
-/** Does what the person asked of the refused turns, in the order it was asked; each request leaves its result beside it. */
-export async function applyRequests({ folder, sending, account, now = () => Date.now() }) {
-  const place = path.join(folder, sending.requests_folder);
-  // Results the tool has not collected for a while go.
-  try { for (const name of readdirSync(place)) if (name.endsWith('.done.json') && now() - statSync(path.join(place, name)).mtimeMs > sending.done_kept_seconds * 1000) rmSync(path.join(place, name), { force: true }); } catch { /* none yet */ }
-  const waiting = path.join(folder, 'waiting.json'), triesFile = path.join(folder, sending.tries_file), rejectedFile = path.join(folder, sending.rejected_file);
-  for (const file of requestFiles(folder, sending)) {
-    const request = readJson(file);
-    if (!request || !['resend', 'discard'].includes(request.action)) { rmSync(file, { force: true }); continue; }
-    const rows = readJson(rejectedFile) ?? [];
-    const chosen = chosenRejected(rows, request.choice, sending, { resend: request.action === 'resend' });
-    const ids = new Set(chosen.map(row => row.turn.source_id));
-    let result;
-    if (request.action === 'resend') {
-      const queue = readJson(waiting) ?? [];
-      const queued = new Set(queue.map(item => item.source_id));
-      const again = chosen.map(row => ({ ...row.turn })).filter(turn => !queued.has(turn.source_id));
-      for (const turn of again) delete turn.classify_tries;
-      // The queue first, then the file the turns leave: a stop between them repeats this and finds the turns waiting.
-      writeJson(waiting, [...again, ...queue]);
-      const tries = readJson(triesFile) ?? {};
-      if ([...ids].some(id => id in tries)) { for (const id of ids) delete tries[id]; writeJson(triesFile, tries); }
-      writeJson(rejectedFile, rows.filter(row => !ids.has(row.turn?.source_id)));
-      result = { action: 'resend', moved: again.map(turn => turn.source_id), already_waiting: [...ids].filter(id => queued.has(id)) };
-    } else {
-      const at = new Date(now()).toISOString();
-      writeJson(rejectedFile, rows.map(row => (ids.has(row.turn?.source_id) ? { ...row, discarded_at: at } : row)));
-      result = { action: 'discard', discarded: [...ids] };
-    }
-    writeJson(file.replace(/\.json$/, '.done.json'), { at: new Date(now()).toISOString(), result });
-    rmSync(file, { force: true });
-    const notice = request.action === 'resend' ? sending.resent_notice : sending.discarded_notice;
-    for (const row of chosen) {
-      await account('/tell/progress', { method: 'POST', body: {
-        key: `${sending.rejected_notice.key_prefix}${row.turn.source_id}`, state: 'done', title: notice.title,
-        body: fill(notice.body, { from: row.turn.from ?? 'me', text: String(row.turn.text ?? '').slice(0, sending.rejected_notice.words_most) }),
-      } }).catch(() => null);
-    }
-  }
-}
-
-const summaryOf = (row, sending) => ({ source_id: row.turn?.source_id, at: row.at, from: row.turn?.from ?? 'me', text: row.turn?.text ?? '', reason: row.reason, status: row.status ?? null,
-  for_a_moment: refusedForAMoment(row, sending), ...(row.discarded_at ? { discarded_at: row.discarded_at } : {}) });
-
-/**
- * The listen tool's `rejected` input: { action: list | resend | discard, source_ids?, reason?, status?, since?, until?,
- * include_permanent?, all?, include_discarded?, wait_ms? }. `list` reads rejected.json. `resend` and `discard` write a request
- * for the sender and wait a moment for its result (the listener must be running; otherwise the request waits for it).
- */
-export async function rejectedTurnsTool(listen, input, { now = () => Date.now(), sleep = ms => new Promise(done => setTimeout(done, ms)), listening = false } = {}) {
-  const sending = listen.sending, words = sending.words;
-  const folder = expand(listen.state);
-  const action = input?.action;
-  if (!['list', 'resend', 'discard'].includes(action)) throw Object.assign(new Error('Say list, resend or discard.'), { status: 400 });
-  for (const field of ['since', 'until']) if (input[field] !== undefined && !Number.isFinite(Date.parse(input[field]))) throw Object.assign(new Error(`${field} is a time like 2026-10-20T03:00:00-07:00.`), { status: 400 });
-  const rows = readJson(path.join(folder, sending.rejected_file)) ?? [];
-  const choice = { source_ids: input.source_ids, reason: input.reason, status: input.status, since: input.since, until: input.until, include_permanent: input.include_permanent === true };
-  if (action === 'list') {
-    const shown = chosenRejected(rows, choice, sending, { withDiscarded: input.include_discarded === true })
-      .slice(-Math.min(sending.list_most, Number.isInteger(input.most) && input.most > 0 ? input.most : sending.list_most));
-    return { action, count: shown.length, turns: shown.map(row => summaryOf(row, sending)), said: shown.length ? fill(words.listed, { count: shown.length }) : words.nothing };
-  }
-  const named = Array.isArray(input.source_ids) || input.reason !== undefined || input.status !== undefined || input.since !== undefined || input.until !== undefined;
-  if (action === 'discard' && !named && input.all !== true) throw Object.assign(new Error(words.needs_choice), { status: 400 });
-  const chosen = chosenRejected(rows, choice, sending, { resend: action === 'resend' });
-  if (!chosen.length) return { action, requested: 0, turns: [], said: words.nothing };
-  const id = `${now()}-${randomUUID().slice(0, 8)}`;
-  const place = path.join(folder, sending.requests_folder);
-  writeJson(path.join(place, `${id}.json`), { action, choice, asked_at: new Date(now()).toISOString() });
-  const done = path.join(place, `${id}.done.json`);
-  const limit = now() + (Number.isFinite(input.wait_ms) ? input.wait_ms : sending.request_wait_ms);
-  let applied = null;
-  while (now() < limit && !(applied = readJson(done))) await sleep(250);
-  if (applied) rmSync(done, { force: true });
-  return { action, requested: chosen.length, turns: chosen.map(row => summaryOf(row, sending)), applied: applied?.result ?? null, listening,
-    said: `${fill(action === 'resend' ? words.resend_requested : words.discard_requested, { count: chosen.length })}${listening ? '' : ` ${words.listener_off}`}` };
-}
-
-/** Keep heard turns before trying the account; one sender drains them while hearing continues. */
-export function turnOutbox({ file, waiting, deliver, report = () => {}, settled = () => {}, log = () => {}, retryMs = 30_000, deadlineMs = null, watch = null }) {
+/** Keep heard turns; one keeper drains them while hearing continues. */
+export function turnOutbox({ file, waiting, deliver, report = () => {}, settled = () => {}, log = () => {}, retryMs = 30_000, deadlineMs = null }) {
   let running = null;
   let timer = null;
   let addedWhileRunning = false;
@@ -884,9 +619,6 @@ export function turnOutbox({ file, waiting, deliver, report = () => {}, settled 
     });
     return running;
   };
-  // A request the person made of the refused turns is done by the next pass; with nothing else waiting, this starts one.
-  const watcher = watch ? setInterval(() => { if (!closed && !running && hasRequests(watch.folder, watch.sending)) drain(); }, watch.seconds * 1000) : null;
-  watcher?.unref?.();
   return {
     add(turns) {
       if (closed) throw new Error('the turn sender has stopped');
@@ -900,7 +632,7 @@ export function turnOutbox({ file, waiting, deliver, report = () => {}, settled 
       return drain();
     },
     drain,
-    close() { closed = true; if (timer) clearTimeout(timer); timer = null; if (watcher) clearInterval(watcher); },
+    close() { closed = true; if (timer) clearTimeout(timer); timer = null; },
   };
 }
 
@@ -913,35 +645,6 @@ export function keepHeardTurns(turns, { listen, outbox, log = () => {} }) {
   }
   return outbox.add(turns);
 }
-
-/**
- * text -> 'act' | 'context' | null: the account's own classifier question (GET /attention classify, read once and again
- * after a failure) asked of the classifier on this computer (local-models.json classify rows); null when neither answers.
- */
-export function classifierOf(account, ask = input => askLocal(input, localModelSettings()), { wait_ms = null } = {}) {
-  let question = null;
-  // A question or a model that has not answered in wait_ms is no answer (null): the sender goes on with the next turn. One that never
-  // answered held the whole queue, with 6,323 turns waiting and nothing sent for hours (2026-10-22).
-  const within = promise => (wait_ms ? new Promise((resolve, reject) => {
-    const timer = setTimeout(() => resolve(null), wait_ms);
-    promise.then(value => { clearTimeout(timer); resolve(value); }, error => { clearTimeout(timer); reject(error); });
-  }) : promise);
-  return async text => {
-    question ??= within(account('/attention').then(answer => (answer?.status === 200 ? answer.body.classify ?? null : null))).catch(() => null);
-    const asked = await question;
-    if (!asked) { question = null; return null; }
-    const reply = await within(ask({ state: asked.state.replace('{text}', text), questions: { verdict: { type: 'noul', instructions: asked.question, criteria: asked.means } } }));
-    const probability = Number(reply?.answers?.verdict?.noul);
-    return Number.isFinite(probability) ? (probability >= asked.act_at ? 'act' : 'context') : null;
-  };
-}
-
-const accountCaller = (origin, key) => async (route, { method = 'GET', body = null } = {}) => {
-  try {
-    const answer = await fetch(`${origin.replace(/\/$/, '')}/mcp/api${route}`, { method, headers: { authorization: `Bearer ${key}`, ...(body === null ? {} : { 'content-type': 'application/json' }) }, body: body === null ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(60_000) });
-    return { status: answer.status, retry_after: answer.headers.get('retry-after'), body: await answer.json().catch(() => ({})) };
-  } catch { return null; }
-};
 
 const SESSION = /^session-(\d+)\.json$/;
 const sessionsIn = state => (existsSync(state) ? readdirSync(state) : []).filter(name => SESSION.test(name))
@@ -1195,7 +898,7 @@ export const daysPast = (keep, folders, now = Date.now()) => {
  * Listens until the switch says off (or, with `file`, hears that one recording). The microphone is recorded piece
  * after piece with no gap between them while the pieces before are heard; each piece is heard, named and sent in turn.
  * With `device`, `file` is a piece another device recorded (a phone, a watch, a browser): it is heard here with the
- * same hearing, the same enrolled voices and the same classifier, in that device's own session (deviceState).
+ * same hearing and the same enrolled voices, in that device's own session (deviceState).
  */
 export async function listen({ row, key, origin, file = null, fileAt = null, device = null, log = line => process.stderr.write(`${line}\n`) }) {
   const { listen: settings } = row;
@@ -1219,10 +922,6 @@ export async function listen({ row, key, origin, file = null, fileAt = null, dev
   const session = sessionFile(state, settings, file && !device ? null : Date.now());
   // The language this session's words are in, carried from piece to piece (stretchesOf); a file heard alone detects its own.
   const spoken = { language: null };
-  const account = accountCaller(origin, key);
-  // The model rows are tools/models-on-this-computer's (computer/local-models.mjs).
-  const askModel = askHere();
-  const classify = classifierOf(account, input => askModel(input), { wait_ms: settings.sending.classify_wait_ms });
   const status = { listening: true, since: new Date().toISOString(), naming: null, pieces: 0, sent: 0, left_out: 0, waiting: 0, sound_waiting: 0, last_sent: null, error: null, notes: jobState('waiting') };
   // The heartbeat is what makes a listening that died read as finished (livenessOf).
   // Which program hears and its one-time preparation (keep-drive-files.mjs hearingState), started here when it is due.
@@ -1230,13 +929,12 @@ export async function listen({ row, key, origin, file = null, fileAt = null, dev
   const waiting = path.join(state, 'waiting.json');
   const said = moments(settings, computer);
   const outbox = turnOutbox({ file: path.join(state, 'turns-to-send.json'), waiting,
-    deliver: (turns, onPersisted, signal) => send(turns, { listen: settings, account, log, status, waiting, classify, onPersisted, signal }),
+    deliver: (turns, onPersisted) => send(turns, { listen: settings, log, status, waiting, onPersisted }),
     retryMs: settings.sending.pass.gap_seconds * 1000,
     deadlineMs: settings.sending.pass.deadline_seconds * 1000,
     report: count => { status.waiting = count; report(); },
     settled: error => { status.send_error = error; report(); },
     log: error => log(`Listening: ${error}`),
-    watch: { folder: state, sending: settings.sending, seconds: settings.sending.requests_poll_seconds },
   });
   outbox.drain();
   // Every moment's sound is kept, cut from the pieces into one compressed file with its words (keep_sound, DATA);
@@ -1433,10 +1131,6 @@ export const listeningTools = {
   /** Turns listening on or off, or says whether it is on: { on? } -> { on, since, by, status }. */
   async listen(input) {
     const listen = settingsHere();
-    if (input.rejected) {
-      const status = readJson(path.join(expand(listen.state), 'status.json'));
-      return rejectedTurnsTool(listen, input.rejected, { listening: Boolean((readJson(expand(listen.switch)) ?? { on: false }).on) && livenessOf(status).live });
-    }
     const now = typeof input.on === 'boolean' ? setOn(listen, input.on, 'an AI, when the person asked') : readJson(expand(listen.switch)) ?? { on: false };
     const status = readJson(path.join(expand(listen.state), 'status.json'));
     // Whether it is really listening is read from the heartbeat's age now, not from what the last report said (livenessOf).
@@ -1473,8 +1167,8 @@ export const listeningTools = {
     try { return await knowWho('enroll', input.name, input.kind, file, input.consent, ...(input.me ? ['--me'] : [])); }
     finally { if (fetched) rmSync(file, { force: true }); }
   },
-  /** Hears a piece another device recorded ({ file | path, at, device }): every turn in it goes to the one door as its
-   *  speaker's, named against the people this Mac knows, exactly as this Mac's own listening sends them. */
+  /** Hears a piece another device recorded ({ file | path, at, device }): every turn in it is kept as its speaker's,
+   *  named against the people this Mac knows, exactly as this Mac's own listening keeps them. */
   async hear(input, context) {
     const listen_ = settingsHere();
     if (!String(input.device ?? '').trim()) throw Object.assign(new Error(listen_.words.hear_needs_device), { status: 400 });
