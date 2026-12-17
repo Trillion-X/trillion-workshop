@@ -147,8 +147,9 @@ const doneByAnother = error => ['ENOENT', 'EEXIST', 'ENOTEMPTY'].includes(error?
 /** A tool's place in the support folder (`path`, in the settings' shape), with what an older install kept at `older` (the home
  *  folder's own notation, `~/.<cli>/<name>`) moved into it once, by rename, before it is answered: so the first run of a tool's new
  *  code finds the state its old code kept (cursors, held tasks, keys) and none is lost or begun again. A place that already holds
- *  something keeps it, and the older one is left where it was and named in `left`; an older one that is not there moves nothing.
- *  Answers { place, moved, left }. `older` left out (null) is the one rule for every tool: the older place of `{support}/<name>`
+ *  something keeps it and takes, by rename, each thing of the older folder it does not hold (named in `things`); a thing both hold
+ *  stays in the older folder, which is then named in `left`; an older one that is not there moves nothing.
+ *  Answers { place, moved, things?, left }. `older` left out (null) is the one rule for every tool: the older place of `{support}/<name>`
  *  is `~/.<cli>/<name>`, the home dot-folder the installed site's command kept everything in before the support folder. */
 export function supportPlaceMovedFrom(path, older = null, { home = homedir(), env = process.env, platform = process.platform, rules = places } = {}) {
   const place = supportPlace(path, { home, env, platform, rules });
@@ -160,9 +161,26 @@ export function supportPlaceMovedFrom(path, older = null, { home = homedir(), en
   mkdirSync(dirname(place), { recursive: true, mode: 0o700 });
   // A folder the new code already made and left empty is no state of its own: the older one is moved over it.
   const empty = at => { try { return lstatSync(at).isDirectory() && readdirSync(at).length === 0; } catch { return false; } };
-  if (there(place) && !empty(place)) return { place, moved: false, left: from };
-  try { move(from, place); } catch (error) { if (!doneByAnother(error)) throw error; return { place, moved: false, left: there(from) ? from : null }; }
-  return { place, moved: true, left: null };
+  if (!there(place) || empty(place)) {
+    try { move(from, place); return { place, moved: true, left: null }; } catch (error) { if (!doneByAnother(error)) throw error; }
+    if (!there(from)) return { place, moved: false, left: null };
+  }
+  // A place that already holds state (a folder the new code wrote first, or one an earlier run filled) takes, one by one, each
+  // thing of the older folder it does not hold, as moveOlderState does for the command's own folder; a thing both hold stays
+  // where it was. Dec 17 2026 12:56 PM CST: record-every-message's place already held 7,559 cursors, the whole move was
+  // refused, and 20 cursors kept only in ~/.trillion/record-every-message would have been read again from the start.
+  let folder = false;
+  try { folder = lstatSync(from).isDirectory() && lstatSync(place).isDirectory(); } catch { /* answered below */ }
+  if (!folder) return { place, moved: false, left: there(from) ? from : null };
+  let names = [];
+  try { names = readdirSync(from); } catch (error) { if (!doneByAnother(error)) throw error; }
+  const moved = [];
+  for (const name of names) {
+    if (there(join(place, name))) continue;
+    try { move(join(from, name), join(place, name)); moved.push(name); } catch (error) { if (!doneByAnother(error)) throw error; }
+  }
+  const left = (() => { try { return readdirSync(from).length > 0; } catch { return false; } })();
+  return { place, moved: moved.length > 0, ...(moved.length ? { things: moved } : {}), left: left ? from : null };
 }
 
 /** Moves each folder an older install kept its state in (`support.moved_from`) into `state_folder`, once, by rename, so no key,
