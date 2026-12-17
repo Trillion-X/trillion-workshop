@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { applyEditOperations, carriedOver, reframeOfPiece, continueByOperations, deriveRevision, identityOfEntry, identityOfFile, makeVersionFromHead, planCompanions, prepareRevision, refuseWhatThePersonDidNotAsk, renderFinalOfRevision, renderFinalOfVersion, revisionCompanions, timelineOfEdit } from '../do-work/prepare-revision.mjs';
+import { applyEditOperations, baseThroughFiles, carriedOver, reframeOfPiece, continueByOperations, deriveRevision, identityOfEntry, identityOfFile, makeVersionFromHead, planCompanions, prepareRevision, refuseWhatThePersonDidNotAsk, renderFinalOfRevision, renderFinalOfVersion, revisionCompanions, timelineOfEdit } from '../do-work/prepare-revision.mjs';
 import { jsonDigest, prepare } from '../do-work/continue-cut.mjs';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { readMadeFrom, recordMadeFrom } from '../../content-identity/read-data/made-from.mjs';
@@ -1560,7 +1560,7 @@ test('make-a-version branches, applies, keeps and records each correction at onc
   const keeper = { keepBytes: async bytes => { const identity = makeHashCodeHexFromBytes(bytes); kept.push(identity); return identity; } };
   const answer = await makeVersionFromHead({ out: join(at, 'version'), request: { database: 'owner_db', piece: 'thing:owner:piece:ep1', head: '1f:head', run: 'run-1', by: 'tester',
     rules_from: ['rules_db'], corrections: [{ name: 'framing', operations: one.file }, { name: 'bed', operations: second }] } },
-  { keeper, merge, toolCall: ['account', 'run-a-tool'], heldInFiles: heldByFiles });
+  { keeper, merge, toolCall: ['account', 'run-a-tool'], heldInFiles: heldByFiles, openBase: async () => null });
   assert.deepEqual(calls.filter(c => c.op === 'branch').map(c => [c.from, c.names[0], c.thing]).sort(), [['1f:head', 'try/bed', 'project_folder:ep1'], ['1f:head', 'try/framing', 'project_folder:ep1']]);
   const records = calls.filter(c => c.op === 'record');
   assert.equal(records.length, 2);
@@ -1585,6 +1585,47 @@ test('make-a-version branches, applies, keeps and records each correction at onc
     { keeper, merge, toolCall: ['account'] }), /rules_from/);
 });
 
+test('make-a-version reads a source the prior edit names but this computer does not hold through the version\'s Files road, so a drawn layer is placed by its real picture', async t => {
+  const at = opsFolder(t);
+  // the recording is served the way the Files stream serves it (an address answering its bytes); nothing of it is on this disk where the edit names it
+  const recording = join(at, 'served', 'clip.mp4');
+  mkdirSync(dirname(recording), { recursive: true });
+  execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=green:s=64x48:r=30:d=1', '-an', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', recording]);
+  // served by its own process: the apply reads the geometry with a blocking child, so a server inside this process could not answer
+  const server = spawn('python3', ['-I', '-u', '-m', 'http.server', '0', '--bind', '127.0.0.1', '--directory', dirname(recording)], { stdio: ['ignore', 'pipe', 'ignore'] });
+  t.after(() => server.kill());
+  const port = await new Promise((done, fail) => {
+    let said = '';
+    server.stdout.on('data', chunk => { said += chunk; const found = /port (\d+)/.exec(said); if (found) done(Number(found[1])); });
+    server.on('exit', code => fail(new Error(`the file server stopped (${code})`)));
+  });
+  const address = `http://127.0.0.1:${port}/clip.mp4`;
+  const layer = media(at, 'layer.mov', 'old end card');
+  const base = { encode: { width: 1080, height: 1920, fps: '30/1', crf: 14 }, spine: { segments: [span('only', 'sources/clip.mp4', 30)] },
+    audio_graph: { narration: [] }, video_overlays: [{ source_path: layer.path, start: 0.5 }], safe_zone: { x0: 120, x1: 780, y0: 288, y1: 1130 } };
+  const workshop = overlayWorkshop(at, 'end card');
+  const one = batch(at, [{ op: 'replace-overlay', overlay: 0, captions: { workshop, ...captionRequest(at, endCard().map(event => ({ ...event, ...(event.out ? { out: 0.5 } : { until: 0.5 }) })), { duration_s: 0.5 }) }, why: 'The end card in his look.' }], base);
+  const opened = [], stopped = [];
+  const openBase = async (request, operationsFile, cache) => { opened.push({ head: request.head, run: request.run, cache, file: operationsFile }); return { remote: new Map([['sources/clip.mp4', { identity: '1f:clip', url: address }]]), stop: () => stopped.push(request.head) }; };
+  const merge = async request => ({ status: 'done', version: `1f:${request.op}-${request.ref ?? request.names?.[0]}` });
+  const keeper = { keepBytes: async bytes => makeHashCodeHexFromBytes(bytes) };
+  await makeVersionFromHead({ out: join(at, 'version'), request: { database: 'owner_db', piece: 'thing:owner:piece:ep1', head: '1f:head', run: 'run-1', by: 'tester',
+    rules_from: ['rules_db'], merge: false, corrections: [{ name: 'end-card', operations: one.file }] } }, { keeper, merge, toolCall: ['account'], heldInFiles: heldByFiles, openBase });
+  assert.deepEqual(opened.map(item => [item.head, item.run, item.cache]), [['1f:head', 'run-1', join(at, 'version', 'end-card', 'base-version')]]);
+  assert.deepEqual(stopped, ['1f:head'], 'the road is closed once the correction is applied');
+  const geometry = JSON.parse(readFileSync(join(at, 'version', 'end-card', 'applied', 'overlay-0', 'geometry.json'), 'utf8'));
+  assert.deepEqual([geometry.clips[0].source_width, geometry.clips[0].source_height], [64, 48], 'the picture was read through the address, not the disk');
+  assert.equal(JSON.parse(readFileSync(join(at, 'version', 'end-card', 'applied', 'overlay-0', 'overlay-request.json'), 'utf8')).spec.geometry_at_s, 0.5);
+  await assert.rejects(makeVersionFromHead({ out: join(at, 'no-road'), request: { database: 'owner_db', piece: 'thing:owner:piece:ep1', head: '1f:head', run: 'run-1', by: 'tester',
+    rules_from: ['rules_db'], merge: false, corrections: [{ name: 'end-card', operations: one.file }] } }, { keeper, merge, toolCall: ['account'], heldInFiles: heldByFiles, openBase: async () => null }),
+  /ffprobe could not read the picture of sources\/clip.mp4/, 'without the road the disk is all there is');
+  // a prior edit whose every source is on this disk opens nothing
+  const local = media(at, 'local.mp4', 'local picture');
+  const held = batch(at, [], { ...base, spine: { segments: [span('only', local.path, 30)] }, video_overlays: [{ source_path: layer.path, start: 0.5 }] });
+  assert.equal(await baseThroughFiles({ database: 'owner_db', thing: 'project_folder:ep1', head: '1f:head', run: 'run-1' }, held.file, join(at, 'unused')), null);
+  assert.equal(existsSync(join(at, 'unused')), false);
+});
+
 test('make-a-version with merge false leaves main where it is: the correction is its own version on its try ref (Dec 12 2026)', async t => {
   const at = opsFolder(t);
   for (const name of ['one.wav', 'two.wav', 'overlay.mov']) media(at, name, `${name} bytes`);
@@ -1593,7 +1634,7 @@ test('make-a-version with merge false leaves main where it is: the correction is
   const merge = async request => { calls.push(request); return { status: 'done', version: `1f:${request.op}-${request.ref ?? request.names?.[0]}` }; };
   const keeper = { keepBytes: async bytes => makeHashCodeHexFromBytes(bytes) };
   const answer = await makeVersionFromHead({ out: join(at, 'version'), request: { database: 'owner_db', piece: 'thing:owner:piece:ep1', head: '1f:head', run: 'run-1', by: 'tester',
-    rules_from: ['rules_db'], merge: false, corrections: [{ name: 'framing', operations: one.file }] } }, { keeper, merge, toolCall: ['account'], heldInFiles: heldByFiles });
+    rules_from: ['rules_db'], merge: false, corrections: [{ name: 'framing', operations: one.file }] } }, { keeper, merge, toolCall: ['account'], heldInFiles: heldByFiles, openBase: async () => null });
   assert.deepEqual(calls.map(call => call.op), ['branch', 'record']);
   assert.equal(answer.ref, 'try/framing');
   assert.equal(answer.version, '1f:record-try/framing');
