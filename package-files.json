@@ -74526,6 +74526,23 @@
    "at": "/opt/run-sql-in-my-database"
   },
   {
+   "package": "plan-tasks-and-todo-lists",
+   "paths": [
+    "what-this-tool-does-and-how-to-run-it.json"
+   ],
+   "at": "/opt/plan-tasks-and-todo-lists"
+  },
+  {
+   "package": "browse-and-upload-my-files",
+   "paths": [
+    "do-work/send-a-file-to-a-namespace.mjs",
+    "do-work/send-retry.mjs",
+    "do-work/send-window.mjs",
+    "send-settings.json"
+   ],
+   "at": "/opt/browse-and-upload-my-files"
+  },
+  {
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
@@ -74578,36 +74595,6 @@
    "at": "/opt/move-records-through-declared-states"
   },
   {
-   "package": "run-sql-in-my-database",
-   "paths": [
-    "do-work/sql-reader.mjs"
-   ],
-   "at": "/opt/run-sql-in-my-database"
-  },
-  {
-   "packages": [
-    "node_modules/@noble/hashes"
-   ],
-   "at": "/opt/node_modules/@noble/hashes"
-  },
-  {
-   "package": "plan-tasks-and-todo-lists",
-   "paths": [
-    "what-this-tool-does-and-how-to-run-it.json"
-   ],
-   "at": "/opt/plan-tasks-and-todo-lists"
-  },
-  {
-   "package": "browse-and-upload-my-files",
-   "paths": [
-    "do-work/send-a-file-to-a-namespace.mjs",
-    "do-work/send-retry.mjs",
-    "do-work/send-window.mjs",
-    "send-settings.json"
-   ],
-   "at": "/opt/browse-and-upload-my-files"
-  },
-  {
    "package": "plan-tasks-and-todo-lists",
    "paths": [
     "calendar-task-messages.mjs",
@@ -74636,6 +74623,13 @@
    "at": "/opt/records-door"
   },
   {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/sql-reader.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
+  },
+  {
    "package": "workflows",
    "paths": [
     "do-work/run-a-function.mjs",
@@ -74645,6 +74639,12 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
   }
  ],
  "tool:take-me-there": [
