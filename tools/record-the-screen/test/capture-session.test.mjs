@@ -8,6 +8,8 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { capture, captureSettings, captureTools, makeCaptureSession, normalisePoint } from '../do-work/capture-session.mjs';
+import { supportFolder, supportPlace } from '../support-folder-of-record-the-screen/read-data/support-folder.mjs';
+import supportSettings from '../support-folder-of-record-the-screen/read-data/support-folder.json' with { type: 'json' };
 
 const settings = captureSettings();
 const never = new Promise(() => {});
@@ -35,7 +37,16 @@ function machine({ programs = ['/usr/bin/swift', '/usr/sbin/screencapture'], fai
 }
 // A pretend home outside the system folders recordings are never saved into (a Mac's own temp folder is under /var, so
 // there it is /private/tmp; elsewhere the machine's temp folder is outside every refused root).
-const homeOf = () => tempFolder(existsSync('/private/tmp') ? '/private/tmp/capture-home-' : path.join(os.tmpdir(), 'capture-home-'));
+// The site is installed in it, as on every computer that records (the command's install writes {support}/cli/site.json).
+const homeOf = () => {
+  const home = tempFolder(existsSync('/private/tmp') ? '/private/tmp/capture-home-' : path.join(os.tmpdir(), 'capture-home-'));
+  const cli = path.join(supportFolder({ home, env: {}, platform: process.platform, rules: placesFor(home) }), 'cli');
+  mkdirSync(cli, { recursive: true });
+  writeFileSync(path.join(cli, 'site.json'), JSON.stringify({ cli: 'trillion', site_name: 'Trillion' }));
+  return home;
+};
+/** The support-folder settings with this site's names, so the support folder is named before a site is installed in `home`. */
+const placesFor = () => JSON.parse(JSON.stringify(supportSettings).replaceAll('{site_name}', 'Trillion').replaceAll('{cli}', 'trillion').replaceAll('{CLI}', 'TRILLION'));
 
 test('a recording needs a source that exists; the first capturer that can records it and its command carries the JSON config', async () => {
   const { world, session } = machine();
@@ -82,7 +93,7 @@ test('the leave-out list is kept in the person\'s file and only a capturer that 
   const mine = session(home);
   assert.deepEqual(mine.exclude({ what: 'app', value: 'com.apple.Notes' }).apps, ['com.apple.Notes']);
   assert.deepEqual(mine.exclude({ what: 'title', value: 'Passwords' }).titles, ['Passwords']);
-  assert.equal(JSON.parse(readFileSync(path.join(home, '.trillion/capture/session-prefs.json'), 'utf8')).exclude.apps[0], 'com.apple.Notes');
+  assert.equal(JSON.parse(readFileSync(supportPlace('{support}/capture/session-prefs.json', { home }), 'utf8')).exclude.apps[0], 'com.apple.Notes');
   await assert.rejects(mine.start({ source: { kind: 'display', id: 1 } }), { status: 409, message: /screencapture cannot leave out the apps and windows you listed \(com.apple.Notes, Passwords\)/ });
   mine.exclude({ what: 'app', value: 'com.apple.Notes', on: false }); mine.exclude({ what: 'title', value: 'Passwords', on: false });
   assert.equal((await mine.start({ source: { kind: 'display', id: 1 } })).capturer, 'screencapture');

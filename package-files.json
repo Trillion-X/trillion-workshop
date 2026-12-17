@@ -45338,6 +45338,14 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
+   "package": "record-the-screen",
+   "paths": [
+    "support-folder-of-record-the-screen/read-data/support-folder.json",
+    "support-folder-of-record-the-screen/read-data/support-folder.mjs"
+   ],
+   "at": "/opt/record-the-screen"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -59695,6 +59703,14 @@
     "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
    ],
    "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "package": "record-the-screen",
+   "paths": [
+    "support-folder-of-record-the-screen/read-data/support-folder.json",
+    "support-folder-of-record-the-screen/read-data/support-folder.mjs"
+   ],
+   "at": "/opt/record-the-screen"
   },
   {
    "package": "records-door",

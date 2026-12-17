@@ -1,7 +1,7 @@
 {
   "_what": "Categories of places the reader must not read (tools/record-the-screen/do-work/capture-exclusion.mjs). `categories` says which are on by default; the person turns any on or off in the preferences file `prefs_file`. `seed` maps categories to domains and ships with the app; it is only a starting set. More coverage arrives as a cursor diff (`apply_diff`): new domains with their category and `removed` domains as tombstones, so a domain reclassified or withdrawn stays gone after a later seed reload. A domain belongs to a category if it equals a listed domain or ends with `.` and one.",
-  "prefs_file": "~/.trillion/capture/exclusion.json",
-  "state_file": "~/.trillion/capture/exclusion-state.json",
+  "prefs_file": "{support}/capture/exclusion.json",
+  "state_file": "{support}/capture/exclusion-state.json",
   "categories": [
     { "id": "adult-content", "label": "Adult content", "default": true },
     { "id": "banking-finance", "label": "Banking and finance", "default": true },

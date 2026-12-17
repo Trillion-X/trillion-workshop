@@ -26,9 +26,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { withShield } from './capture-shield.mjs';
+import { supportPlace } from '../support-folder-of-record-the-screen/read-data/support-folder.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const expand = (place, home = os.homedir()) => String(place).replace(/^~(?=\/|$)/, home);
+// A place in the settings: {support}/... in this computer's support folder for `home` (support-folder-of-record-the-screen), ~ the home folder.
+const expand = (place, home = os.homedir()) => supportPlace(String(place), { home });
 const fill = (template, values) => String(template ?? '').replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
 export const captureSettings = () => JSON.parse(readFileSync(path.join(HERE, '../read-data/capture-session.json'), 'utf8'));
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
