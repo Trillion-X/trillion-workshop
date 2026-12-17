@@ -27,6 +27,27 @@ test('the meeting-point port is a stable hash of the computer id into the config
   assert.throws(() => portFor('bad id'), /letters/);
 });
 
+test('a state folder with a space in its path reaches every client as one path: each -o value is parsed whole by ssh -G', t => {
+  // The command's state lives under the support folder (macOS Library/Application Support/{site_name}); ssh split an unquoted
+  // -o CertificateFile=<path with a space> and exited 255, and the Mac was not carried from 7:57 AM CST Dec 17 2026.
+  const dir = join(tmpdir(), 'Application Support', 'Site Name', 'cli', 'carrier');
+  const ssh = spawnSync('ssh', ['-V'], { encoding: 'utf8' });
+  if (ssh.error) { t.skip('no ssh on this computer'); return; }
+  let checked = 0;
+  for (const row of WAYS) {
+    const { argv } = renderClient(row, valuesFor({ way: row, relay_host: relayHost, computer_id: 'computer-one', local_port: 8789, values: { certificate: 'CERTIFICATE port-1' } }), { secret: 'SECRET', dir });
+    const options = argv.flatMap((part, at) => (argv[at - 1] === '-o' && part.includes(dir) ? [part] : []));
+    for (const option of options) {
+      const parsed = spawnSync('ssh', ['-G', '-o', option, 'meeting-point'], { encoding: 'utf8' });
+      assert.equal(parsed.status, 0, `${row.id} ${option}: ${parsed.stderr}`);
+      const [key] = option.split('=');
+      assert.ok(parsed.stdout.split('\n').some(line => line.toLowerCase().startsWith(`${key.toLowerCase()} `) && line.includes(dir)), `${row.id} ${key} keeps the whole path`);
+      checked += 1;
+    }
+  }
+  assert.ok(checked >= 3, 'the ssh ways\' certificate and known-hosts options are checked');
+});
+
 test('every shipped way row names its client, its files and its arguments, and no vendor appears in code', () => {
   for (const row of WAYS) {
     for (const key of ['id', 'transport_kind', 'relay_host_ref', 'client', 'params', 'order', 'requires_awake', 'install']) assert.ok(key in row, `${row.id} has ${key}`);
