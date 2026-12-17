@@ -12,6 +12,7 @@
 // Invariants:
 // - Fails closed: a picture that cannot be decoded or drawn, or a pattern that does not compile, ends the program with an
 //   error, so the caller returns no picture rather than an unmasked one.
+// - A picture with no secret line is left byte for byte as it was: it is neither redrawn nor written again.
 // - The whole line holding a match is painted, not only the match, so a secret the reader split or misread in part is
 //   still covered by its line.
 // - A decoded PNG is often non-premultiplied RGBA, which AppKit gives no drawing context for (every fill would silently do
@@ -47,7 +48,7 @@ function maskOne(path, patterns, level, pad) {
   request.usesLanguageCorrection = false;
   const handler = $.VNImageRequestHandler.alloc.initWithCGImageOptions(rep.CGImage, $({}));
   if (!handler.performRequestsError($([request]), Ref())) fail('Vision could not read ' + path);
-  const { canvas, context, width, height } = drawable(rep);
+  const width = Number(rep.pixelsWide), height = Number(rep.pixelsHigh);
   const boxes = [];
   const results = request.results;
   for (let index = 0; index < Number(results.count); index += 1) {
@@ -58,6 +59,9 @@ function maskOne(path, patterns, level, pad) {
     boxes.push({ x: Math.max(0, box.origin.x * width - pad), y: Math.max(0, box.origin.y * height - pad),
       width: box.size.width * width + 2 * pad, height: box.size.height * height + 2 * pad });
   }
+  // A picture with no secret line holds nothing to paint, so it is left exactly as it was (no redraw, no new PNG).
+  if (!boxes.length) return { picture: path, boxes: [], ms: Math.round(now() - started) };
+  const { canvas, context } = drawable(rep);
   $.NSGraphicsContext.saveGraphicsState;
   $.NSGraphicsContext.setCurrentContext(context);
   rep.drawInRect($.NSMakeRect(0, 0, width, height));
