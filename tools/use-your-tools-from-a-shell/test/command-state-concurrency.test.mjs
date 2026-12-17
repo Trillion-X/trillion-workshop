@@ -9,12 +9,12 @@ import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import settings from '../do-work/command.json' with { type: 'json' };
-import { stateOf } from '../do-work/command.mjs';
+import { expand, stateOf } from '../do-work/command.mjs';
 
 const moduleURL = new URL('../do-work/command.mjs', import.meta.url).href;
 const helperURL = new URL('../do-work/local-state-transaction.mjs', import.meta.url).href;
 const home = () => tempFolder(join(tmpdir(), 'command-state-'));
-const folder = dir => join(dir, settings.state_folder.replace(/^~\//, ''));
+const folder = dir => expand(settings.state_folder, dir);
 const file = (dir, name = settings.direct_calls.until_file) => join(folder(dir), name);
 const json = path => JSON.parse(readFileSync(path, 'utf8'));
 const pause = ms => new Promise(done => setTimeout(done, ms));
@@ -52,7 +52,7 @@ if (mode === 'forced-conflicts') {
   };
 }
 syncBuiltinESMExports();
-const { stateOf } = await import(url);
+const { expand, stateOf } = await import(url);
 const { default: rules } = await import(new URL('command.json', url), { with: { type: 'json' } });
 const actualRules = { ...rules, local_state: { ...rules.local_state, ...JSON.parse(policy) } };
 const state = stateOf({ home, rules: actualRules });
@@ -68,8 +68,8 @@ if (mode === 'holds') {
 }
 if (mode === 'block' || mode.startsWith('crash-')) {
   const { exchangeLocalState } = await import(helperURL);
-  const path = home + '/' + rules.state_folder.replace(/^~\\//, '') + '/' + rules.direct_calls.until_file;
-  fs.mkdirSync(home + '/' + rules.state_folder.replace(/^~\\//, ''), { recursive: true, mode: 448 });
+  const path = expand(rules.state_folder, home) + '/' + rules.direct_calls.until_file;
+  fs.mkdirSync(expand(rules.state_folder, home), { recursive: true, mode: 448 });
   const expected = fs.existsSync(path) ? fs.readFileSync(path) : null;
   const value = expected === null ? {} : JSON.parse(expected);
   value[mode === 'block' ? 'blocked' : 'crash-key'] = mode === 'block' ? 111 : 700;

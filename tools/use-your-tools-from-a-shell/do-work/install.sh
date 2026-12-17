@@ -18,6 +18,9 @@
 #   5. A command word is one site's on a computer: two sites whose sites chose the same word would share its link on PATH
 #      and its state folder, so an install from another site than the one this command came from changes nothing and
 #      says so.
+#   6. The state folder is the one the program itself names (command.json `state_folder` under this computer's support folder,
+#      `support`): the downloaded program answers it (stateFolderForInstall), and moves an older install's state there once,
+#      by rename, so no key, sign-in or held task is lost. This file names no folder of its own.
 set -eu
 
 origin='{origin}'
@@ -25,16 +28,6 @@ download_origin='{download_origin}'
 site_name='{site_name}'
 cli='{cli}'
 program_file='{program}'
-home_state="$HOME/.$cli/cli"
-program="$home_state/program"
-
-if [ -f "$home_state/site.json" ]; then
-  installed_from=$(sed -n 's/^ *"origin": *"\([^"]*\)".*/\1/p' "$home_state/site.json" | head -n 1)
-  if [ -n "$installed_from" ] && [ "$installed_from" != "$origin" ]; then
-    echo "$cli on this computer is already the command of $installed_from, and this install is from $origin. Nothing was changed."
-    exit 1
-  fi
-fi
 
 major=$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)
 if [ "$major" -lt 22 ]; then
@@ -51,6 +44,21 @@ while IFS= read -r name; do
   curl -fsSL "$download_origin/cli/program/$name" -o "$work/program/$name"
 done < "$work/files.txt"
 chmod 755 "$work/program/$program_file"
+
+home_state=$(INSTALLING_PROGRAM="$work/program/$program_file" INSTALLING_CLI="$cli" INSTALLING_SITE_NAME="$site_name" node --input-type=module -e '
+const { pathToFileURL } = await import("node:url");
+const program = await import(pathToFileURL(process.env.INSTALLING_PROGRAM).href);
+process.stdout.write(program.stateFolderForInstall({ cli: process.env.INSTALLING_CLI, site_name: process.env.INSTALLING_SITE_NAME }));
+')
+program="$home_state/program"
+
+if [ -f "$home_state/site.json" ]; then
+  installed_from=$(sed -n 's/^ *"origin": *"\([^"]*\)".*/\1/p' "$home_state/site.json" | head -n 1)
+  if [ -n "$installed_from" ] && [ "$installed_from" != "$origin" ]; then
+    echo "$cli on this computer is already the command of $installed_from, and this install is from $origin. Nothing was changed."
+    exit 1
+  fi
+fi
 
 mkdir -p "$home_state"
 chmod 700 "$home_state"

@@ -12,7 +12,7 @@ import settings from '../do-work/command.json' with { type: 'json' };
 import {
   CommandError, agentOf, aiOf, aiRecordOf, allPages, groupsOf, argumentsFor, computerNameOf, computerOf, credentialFor, doorFor, giveNote, grantStore, holdingOf, installProgram,
   installSkills, keyStore, main, modelOf, namesOf, parseArgs, pkce, placeOf, providerOf, publishRecord, render, repliesOf, taskLines,
-  opWhole, serveOnce, signInWithBrowser, addPersonHere, findAgentSocket, audiencesOf, stateOf, engineClient, waitFor, toolCall, speakFor } from '../do-work/command.mjs';
+  opWhole, serveOnce, signInWithBrowser, addPersonHere, findAgentSocket, audiencesOf, stateOf, engineClient, waitFor, toolCall, speakFor, expand } from '../do-work/command.mjs';
 import { recordStore, taskDoorOps } from '../test-fixtures/task-records.mjs';
 
 speakFor({ cli: 'example', site_name: 'Example' });
@@ -233,7 +233,7 @@ test('the key and the sign-in: a 0600 file off macOS, and on macOS the Keychain 
   assert.equal(file.read(), null);
   file.write(KEY);
   assert.equal(file.read(), KEY);
-  assert.equal(statSync(join(folder, '.example/cli/key')).mode & 0o777, 0o600);
+  assert.equal(statSync(expand(settings.key_file, folder, { platform: 'linux' })).mode & 0o777, 0o600);
   file.forget();
   assert.equal(file.read(), null);
   assert.throws(() => file.write('not-a-key'), /not a key this command takes/);
@@ -251,7 +251,7 @@ test('the key and the sign-in: a 0600 file off macOS, and on macOS the Keychain 
   assert.equal(signIns.read(), null);
   signIns.write(grant);
   assert.deepEqual(signIns.read(), grant);
-  assert.equal(statSync(join(folder, '.example/cli', settings.grant.file)).mode & 0o777, 0o600);
+  assert.equal(statSync(join(expand(settings.state_folder, folder, { platform: 'linux' }), settings.grant.file)).mode & 0o777, 0o600);
   signIns.forget();
   assert.equal(signIns.read(), null);
   const kept = [];
@@ -748,10 +748,10 @@ test('setup: the program is copied and linked, each app gets its skill once, and
   const first = installProgram({ home: folder });
   assert.deepEqual(first.map(row => row.outcome), Array.from({ length: settings.install.files.length + 1 }, () => 'written'), 'each declared program file and the link are installed');
   assert.ok(settings.install.files.includes('local-door.mjs'), 'the program\'s door reader is installed with it');
-  const installedProgram = settings.install.folder.startsWith('~/') ? join(folder, settings.install.folder.slice(2)) : settings.install.folder;
+  const installedProgram = expand(settings.install.folder, folder);
   for (const file of settings.install.files) assert.deepEqual(readFileSync(join(installedProgram, file)), readFileSync(new URL(`../do-work/${file}`, import.meta.url)), `${file} is the current source installed for the command consumer`);
   const link = join(folder, '.local/bin/example');
-  assert.equal(readlinkSync(link), join(folder, '.example/cli/program/command.mjs'));
+  assert.equal(readlinkSync(link), join(expand(settings.install.folder, folder), 'command.mjs'));
   assert.ok(lstatSync(link).isSymbolicLink());
   assert.ok(installProgram({ home: folder }).every(row => row.outcome === 'unchanged'));
 
@@ -768,7 +768,7 @@ test('setup: the program is copied and linked, each app gets its skill once, and
   mkdirSync(join(moved, '.local/bin'), { recursive: true });
   symlinkSync(join(moved, 'a-retired-program-that-is-gone.mjs'), join(moved, '.local/bin/example'));
   assert.equal(installProgram({ home: moved }).at(-1).outcome, 'updated', 'a link to another program, even a missing one, is replaced');
-  assert.equal(readlinkSync(join(moved, '.local/bin/example')), join(moved, '.example/cli/program/command.mjs'));
+  assert.equal(readlinkSync(join(moved, '.local/bin/example')), join(expand(settings.install.folder, moved), 'command.mjs'));
 
   const other = home();
   mkdirSync(join(other, '.local/bin'), { recursive: true });

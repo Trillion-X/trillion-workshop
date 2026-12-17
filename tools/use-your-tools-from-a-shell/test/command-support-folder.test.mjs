@@ -1,0 +1,143 @@
+// tools/use-your-tools-from-a-shell/test/command-support-folder.test.mjs
+//
+// Every place the command keeps is under one support folder per computer (command.json `support`, {support} in a path): the folder
+// {CLI}_SUPPORT names, else macOS's Library/Application Support/{site_name}, Linux's XDG state folder, Windows' LOCALAPPDATA. The
+// command finds its site there by the site's own name, and an older install's state is moved there once, by rename.
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { expand, installedCli, installedSites, moveOlderState, namesOfStateFolder, siteOf, speakFor, supportFolder } from '../do-work/command.mjs';
+import settings from '../do-work/command.json' with { type: 'json' };
+
+const unfilled = () => structuredClone(settings);
+const filled = (site = { cli: 'acmeco', site_name: 'Acme Co' }) => { const rules = unfilled(); speakFor(site, rules); return rules; };
+const home = t => { const folder = mkdtempSync(join(tmpdir(), 'support-home-')); t.after(() => rmSync(folder, { recursive: true, force: true })); return folder; };
+const keepSite = (folder, site) => { mkdirSync(folder, { recursive: true }); writeFileSync(join(folder, 'site.json'), JSON.stringify(site)); return folder; };
+
+test('the support folder is the platform\'s own, and {CLI}_SUPPORT, when it is an absolute path, comes first', t => {
+  const rules = filled(), person = home(t);
+  const at = (platform, env = {}) => supportFolder({ rules, home: person, env, platform });
+  assert.equal(at('darwin'), join(person, 'Library/Application Support/Acme Co'));
+  assert.equal(at('linux'), join(person, '.local/state/acmeco'));
+  assert.equal(at('linux', { XDG_STATE_HOME: join(person, 'state') }), join(person, 'state/acmeco'));
+  assert.equal(at('linux', { XDG_STATE_HOME: 'relative/state' }), join(person, '.local/state/acmeco'), 'a relative XDG_STATE_HOME is ignored, as XDG says');
+  assert.equal(at('win32', { LOCALAPPDATA: join(person, 'local') }), join(person, 'local/Acme Co'));
+  assert.equal(at('win32'), join(person, 'AppData/Local/Acme Co'));
+  assert.equal(at('freebsd'), join(person, '.local/state/acmeco'), 'a platform not listed takes `other`');
+  for (const platform of ['darwin', 'linux', 'win32']) assert.equal(at(platform, { ACMECO_SUPPORT: join(person, 'acme') }), join(person, 'acme'), platform);
+  assert.equal(at('darwin', { ACMECO_SUPPORT: 'not/absolute' }), join(person, 'Library/Application Support/Acme Co'));
+});
+
+test('every place the settings keep under {support} is resolved there, and ~ is still the home folder', t => {
+  const rules = filled(), person = home(t);
+  const where = { rules, env: {}, platform: 'darwin' };
+  const support = join(person, 'Library/Application Support/Acme Co');
+  assert.equal(expand(rules.state_folder, person, where), join(support, 'cli'));
+  assert.equal(expand(rules.key_file, person, where), join(support, 'cli/key'));
+  assert.equal(expand(rules.install.folder, person, where), join(support, 'cli/program'));
+  assert.equal(expand(rules.install.link, person, where), join(person, '.local/bin/acmeco'));
+  assert.equal(expand(join(person, 'kept'), person, where), join(person, 'kept'));
+  for (const place of [settings.state_folder, settings.key_file, settings.install.folder]) assert.ok(place.startsWith('{support}/'), place);
+});
+
+test('a state folder\'s own path names its site: macOS by the site\'s name, Linux by its command', t => {
+  const rules = unfilled(), person = home(t);
+  assert.deepEqual(namesOfStateFolder(join(person, 'Library/Application Support/Acme Co/cli'), { rules, home: person, env: {}, platform: 'darwin' }), { site_name: 'Acme Co' });
+  assert.deepEqual(namesOfStateFolder(join(person, '.local/state/acmeco/cli'), { rules, home: person, env: {}, platform: 'linux' }), { cli: 'acmeco' });
+  assert.deepEqual(namesOfStateFolder(join(person, 'xdg/acmeco/cli'), { rules, home: person, env: { XDG_STATE_HOME: join(person, 'xdg') }, platform: 'linux' }), { cli: 'acmeco' });
+  assert.deepEqual(namesOfStateFolder(join(person, 'elsewhere/acmeco/cli'), { rules, home: person, env: {}, platform: 'linux' }), {});
+});
+
+test('the site is found where the support folder keeps it, by its command word, whatever the folder is named', t => {
+  const person = home(t);
+  const mac = { rules: unfilled(), home: person, env: {}, platform: 'darwin' };
+  assert.deepEqual(siteOf({ invoked: 'acmeco', ...mac }), { cli: 'acmeco', site_name: 'acmeco' }, 'no site installed: the name it was run by');
+  assert.equal(installedCli(mac), null);
+  const state = keepSite(join(person, 'Library/Application Support/Acme Co/cli'), { origin: 'https://acme.test', site_name: 'Acme Co', cli: 'acmeco' });
+  assert.deepEqual(siteOf({ invoked: 'acmeco', ...mac }), { cli: 'acmeco', site_name: 'Acme Co' });
+  assert.deepEqual(siteOf({ invoked: 'othercli', ...mac }), { cli: 'othercli', site_name: 'othercli' }, 'another command word is not this site');
+  assert.equal(installedCli(mac), 'acmeco');
+  assert.deepEqual(installedSites(mac).map(row => [row.folder, row.site_name]), [[state, 'Acme Co']]);
+  // The installed program, run by its link, reads the site of the state folder it is in.
+  mkdirSync(join(state, 'program'), { recursive: true });
+  writeFileSync(join(state, 'program/command.mjs'), '');
+  mkdirSync(join(person, 'bin'));
+  symlinkSync(join(state, 'program/command.mjs'), join(person, 'bin/acme-link'));
+  assert.deepEqual(siteOf({ invoked: join(person, 'bin/acme-link'), ...mac }), { cli: 'acmeco', site_name: 'Acme Co' });
+  // A second site: a tool run under its own name never guesses between them.
+  keepSite(join(person, 'Library/Application Support/Beta/cli'), { origin: 'https://beta.test', site_name: 'Beta', cli: 'beta' });
+  assert.equal(installedCli(mac), null);
+  assert.deepEqual(siteOf({ invoked: 'beta', ...mac }), { cli: 'beta', site_name: 'Beta' });
+});
+
+test('on Linux the site is in the XDG state folder named for its command, and {CLI}_SUPPORT moves one site elsewhere', t => {
+  const person = home(t);
+  const linux = { rules: unfilled(), home: person, env: {}, platform: 'linux' };
+  keepSite(join(person, '.local/state/acmeco/cli'), { site_name: 'Acme Co', cli: 'acmeco' });
+  assert.equal(installedCli(linux), 'acmeco');
+  assert.deepEqual(siteOf({ invoked: 'acmeco', ...linux }), { cli: 'acmeco', site_name: 'Acme Co' });
+  const xdg = join(person, 'xdg');
+  keepSite(join(xdg, 'acmeco/cli'), { site_name: 'Acme Co XDG', cli: 'acmeco' });
+  assert.deepEqual(siteOf({ invoked: 'acmeco', ...linux, env: { XDG_STATE_HOME: xdg } }), { cli: 'acmeco', site_name: 'Acme Co XDG' }, 'only the first platform way that stands here is read');
+  const elsewhere = keepSite(join(person, 'elsewhere/cli'), { site_name: 'Moved', cli: 'acmeco' });
+  const moved = { ...linux, env: { ACMECO_SUPPORT: join(person, 'elsewhere') } };
+  assert.deepEqual(siteOf({ invoked: 'acmeco', ...moved }), { cli: 'acmeco', site_name: 'Moved' });
+  assert.ok(installedSites(moved).some(row => row.folder === elsewhere && row.cli === 'acmeco'));
+});
+
+test('until its state has moved, a site is found in the older folder, and never once the support folder holds one', t => {
+  const person = home(t);
+  const mac = { rules: unfilled(), home: person, env: {}, platform: 'darwin' };
+  keepSite(join(person, '.acmeco/cli'), { site_name: 'Acme Co', cli: 'acmeco' });
+  assert.deepEqual(siteOf({ invoked: 'acmeco', ...mac }), { cli: 'acmeco', site_name: 'Acme Co' });
+  assert.equal(installedCli(mac), 'acmeco');
+  keepSite(join(person, 'Library/Application Support/Acme Co/cli'), { site_name: 'Acme Co', cli: 'acmeco' });
+  assert.deepEqual(installedSites(mac).map(row => row.folder), [join(person, 'Library/Application Support/Acme Co/cli')]);
+});
+
+test('an older install\'s state moves into the support folder once, by rename, with its link; a thing both hold stays and is named', t => {
+  const person = home(t);
+  const rules = filled();
+  const mac = { rules, home: person, env: {}, platform: 'darwin' };
+  const older = join(person, '.acmeco/cli');
+  mkdirSync(join(older, 'program'), { recursive: true });
+  writeFileSync(join(older, 'program/command.mjs'), '// installed\n');
+  writeFileSync(join(older, 'key'), 'key bytes', { mode: 0o600 });
+  writeFileSync(join(older, 'held.json'), '{"held":1}');
+  mkdirSync(join(person, '.local/bin'), { recursive: true });
+  symlinkSync(join(older, 'program/command.mjs'), join(person, '.local/bin/acmeco'));
+  const inode = statSync(join(older, 'key')).ino;
+  const to = expand(rules.state_folder, person, mac);
+  assert.deepEqual(moveOlderState(mac), [{ from: older, to, outcome: 'moved', link: join(person, '.local/bin/acmeco') }]);
+  assert.equal(statSync(join(to, 'key')).ino, inode, 'moved by rename: the same file');
+  assert.equal(readFileSync(join(to, 'held.json'), 'utf8'), '{"held":1}');
+  assert.ok(!existsSync(join(person, '.acmeco')), 'the emptied folders are removed');
+  assert.ok(existsSync(person), 'never the home folder');
+  assert.equal(readlinkSync(join(person, '.local/bin/acmeco')), join(to, 'program/command.mjs'));
+  assert.deepEqual(moveOlderState(mac), [], 'once: nothing is left to move');
+
+  // Both hold a thing: the new one is kept, the older one stays where it was and is named; the rest moves.
+  mkdirSync(older, { recursive: true });
+  writeFileSync(join(older, 'key'), 'an older key');
+  writeFileSync(join(older, 'run-untils.json'), '{}');
+  const [row] = moveOlderState(mac);
+  assert.deepEqual([row.outcome, row.left], ['moved_except', ['key']]);
+  assert.equal(readFileSync(join(to, 'key'), 'utf8'), 'key bytes');
+  assert.ok(existsSync(join(to, 'run-untils.json')));
+  assert.equal(readFileSync(join(older, 'key'), 'utf8'), 'an older key');
+});
+
+test('with no older folder, or a link that is not this command\'s, nothing is moved or changed', t => {
+  const person = home(t);
+  const mac = { rules: filled(), home: person, env: {}, platform: 'darwin' };
+  assert.deepEqual(moveOlderState(mac), []);
+  mkdirSync(join(person, '.acmeco/cli'), { recursive: true });
+  mkdirSync(join(person, '.local/bin'), { recursive: true });
+  writeFileSync(join(person, '.local/bin/acmeco'), 'someone else\'s file');
+  const [row] = moveOlderState(mac);
+  assert.equal(row.outcome, 'moved');
+  assert.equal(row.link, undefined);
+  assert.equal(readFileSync(join(person, '.local/bin/acmeco'), 'utf8'), 'someone else\'s file');
+});

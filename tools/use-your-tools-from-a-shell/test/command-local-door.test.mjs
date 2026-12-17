@@ -11,7 +11,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { doorFor, findLocalDoor, main, noLocalDoorWords, stateOf, speakFor } from '../do-work/command.mjs';
+import { doorFor, expand, findLocalDoor, main, noLocalDoorWords, stateOf, speakFor } from '../do-work/command.mjs';
 import { localDoorAddress } from '../do-work/local-door.mjs';
 import settings from '../do-work/command.json' with { type: 'json' };
 
@@ -94,7 +94,7 @@ const grantAt = origin => ({ where: 'test sign-in', read: () => ({ access_token:
 /** A computer installed from https://example.test: its state folder holds the site file the install writes. */
 const installedHome = () => {
   const home = folder();
-  write(join(home, '.example', 'cli', 'site.json'), JSON.stringify({ origin: 'https://example.test', site_name: 'Example', cli: 'example' }));
+  write(join(expand(settings.state_folder, home), settings.site_file), JSON.stringify({ origin: 'https://example.test', site_name: 'Example', cli: 'example' }));
   return home;
 };
 const seams = (said, extra = {}) => ({ env: { CLAUDECODE: '1' }, store: { read: () => null, where: 'none' }, grants: grantAt('https://example.test'),

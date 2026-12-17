@@ -3,13 +3,14 @@
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readlinkSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import settings from '../do-work/command.json' with { type: 'json' };
 import { sitePages, writeSitePages } from '../do-work/write-site-pages.mjs';
+import { expand, speakFor } from '../do-work/command.mjs';
 
 const serve = folder => new Promise(resolve => {
   const server = createServer((request, response) => {
@@ -22,6 +23,11 @@ const serve = folder => new Promise(resolve => {
 // Run without blocking: the stand-in site answers in this same process.
 // A made-up site: the tool names no product, so the site's own name and command word are all its pages and its command wear.
 const SITE = { name: 'Acme Co', cli: 'acmeco' };
+// Where the installed command keeps its state on this computer: its site's support folder (command.json support), read with the
+// environment the install runs in (HOME and PATH only).
+const siteRules = structuredClone(settings);
+speakFor({ cli: SITE.cli, site_name: SITE.name }, siteRules);
+const stateIn = home => expand(siteRules.state_folder, home, { rules: siteRules, env: {} });
 
 const run = (command, args, env) => new Promise(resolve => {
   const child = spawn(command, args, { env });
@@ -66,8 +72,8 @@ test('the install line puts the site\'s command on PATH and names its site; run 
     assert.equal(first.status, 0, first.stderr);
     assert.equal(first.stdout.trim(), 'Acme Co is installed. Now type: acmeco sign-in', '~/.local/bin is on PATH, so no new terminal');
     assert.ok(!existsSync(join(other, 'acmeco')), 'another program\'s folder on PATH is never used');
-    assert.equal(readlinkSync(join(bin, 'acmeco')), join(home, '.acmeco/cli/program', settings.install.files[0]));
-    assert.deepEqual(JSON.parse(readFileSync(join(home, '.acmeco/cli', settings.site_file), 'utf8')), { origin, site_name: 'Acme Co', cli: 'acmeco' });
+    assert.equal(readlinkSync(join(bin, 'acmeco')), join(stateIn(home), 'program', settings.install.files[0]));
+    assert.deepEqual(JSON.parse(readFileSync(join(stateIn(home), settings.site_file), 'utf8')), { origin, site_name: 'Acme Co', cli: 'acmeco' });
     const help = await run(join(bin, 'acmeco'), ['help'], { HOME: home, PATH: path });
     assert.equal(help.status, 0, help.stderr);
     assert.match(help.stdout, /^acmeco: .* your Acme Co's tools/);
@@ -83,8 +89,44 @@ test('the install line puts the site\'s command on PATH and names its site; run 
       const refused = await install(otherOrigin, home, path);
       assert.equal(refused.status, 1);
       assert.match(refused.stdout, new RegExp(`acmeco on this computer is already the command of ${origin}`));
-      assert.equal(JSON.parse(readFileSync(join(home, '.acmeco/cli', settings.site_file), 'utf8')).origin, origin, 'the first site keeps its command');
+      assert.equal(JSON.parse(readFileSync(join(stateIn(home), settings.site_file), 'utf8')).origin, origin, 'the first site keeps its command');
     } finally { otherServer.close(); }
+  } finally { server.close(); }
+});
+
+test('an install over an older one moves its state into the support folder once, by rename, and points its link there', async () => {
+  const pages = tempFolder(join(tmpdir(), 'example-site-'));
+  const server = await serve(pages);
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  try {
+    writeSitePages(origin, SITE, pages);
+    const home = tempFolder(join(tmpdir(), 'example-home-'));
+    const bin = join(home, '.local/bin');
+    mkdirSync(bin, { recursive: true });
+    const path = `${bin}:/usr/bin:/bin:${join(process.execPath, '..')}`;
+    // The older layout: the state in the folder named for the command in the home folder, the link pointing into it.
+    const older = join(home, `.${SITE.cli}`, 'cli');
+    mkdirSync(join(older, 'program'), { recursive: true });
+    writeFileSync(join(older, 'program', settings.install.files[0]), '// an older program\n');
+    writeFileSync(join(older, 'key'), 'held key bytes', { mode: 0o600 });
+    writeFileSync(join(older, settings.held_file), '{"held":true}', { mode: 0o600 });
+    writeFileSync(join(older, settings.site_file), JSON.stringify({ origin, site_name: SITE.name, cli: SITE.cli }));
+    symlinkSync(join(older, 'program', settings.install.files[0]), join(bin, SITE.cli));
+    const keyInode = statSync(join(older, 'key')).ino;
+    const ran = await install(origin, home, path);
+    assert.equal(ran.status, 0, ran.stderr);
+    const state = stateIn(home);
+    assert.equal(statSync(join(state, 'key')).ino, keyInode, 'the key is the same file, moved by rename');
+    assert.equal(readFileSync(join(state, 'key'), 'utf8'), 'held key bytes');
+    assert.equal(readFileSync(join(state, settings.held_file), 'utf8'), '{"held":true}', 'every held task is kept');
+    assert.ok(!existsSync(join(home, `.${SITE.cli}`)), 'the older folder is gone');
+    assert.equal(readlinkSync(join(bin, SITE.cli)), join(state, 'program', settings.install.files[0]));
+    assert.deepEqual(readFileSync(join(state, 'program', settings.install.files[0])), readFileSync(new URL(`../do-work/${settings.install.files[0]}`, import.meta.url)), 'the new program replaced the older one');
+    const help = await run(join(bin, SITE.cli), ['help'], { HOME: home, PATH: path });
+    assert.equal(help.status, 0, help.stderr);
+    assert.match(help.stdout, /^acmeco: .* your Acme Co's tools/);
+    assert.equal((await install(origin, home, path)).status, 0, 'run again, nothing is left to move');
+    assert.equal(readFileSync(join(state, 'key'), 'utf8'), 'held key bytes');
   } finally { server.close(); }
 });
 
@@ -99,7 +141,7 @@ test('a separate download site installs the command with its original sign-in id
     const bin = join(home, '.local/bin');
     const ran = await install(download, home, bin + ':/usr/bin:/bin:' + join(process.execPath, '..'));
     assert.equal(ran.status, 0, ran.stderr);
-    assert.deepEqual(JSON.parse(readFileSync(join(home, '.acmeco/cli', settings.site_file), 'utf8')),
+    assert.deepEqual(JSON.parse(readFileSync(join(stateIn(home), settings.site_file), 'utf8')),
       { origin: signIn, site_name: SITE.name, cli: SITE.cli });
     assert.equal(JSON.parse(readFileSync(join(pages, 'cli/client.json'), 'utf8')).client_id, signIn + '/cli/client.json');
     assert.throws(() => sitePages(signIn, { ...SITE, download_origin: download + '/folder' }), /not an origin/);
@@ -137,7 +179,7 @@ test('with no Node.js 22 the install line says where to get it and changes nothi
   const said = spawnSync('sh', ['-c', script], { env: { HOME: home, PATH: `${fakeBin}:/usr/bin:/bin` }, encoding: 'utf8' });
   assert.equal(said.status, 1);
   assert.match(said.stdout, /Node\.js 22 or newer.*nodejs\.org/);
-  assert.ok(!existsSync(join(home, '.acmeco')));
+  assert.ok(!existsSync(stateIn(home)));
 });
 
 test('a site named in any script gets its pages, and a name that could break the install line is refused', () => {

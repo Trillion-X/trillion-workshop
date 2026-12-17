@@ -1,17 +1,18 @@
 // tools/use-your-tools-from-a-shell/test/command-follows-workshop.test.mjs
 //
 // The installed `example` runs the Workshop copy the engine reads where it stands (command.json install.follow), so a Workshop update
-// reaches every computer's command with no `example install-the-command-and-each-ai-apps-skill`: ~/.example/cli/program fell behind Workshop main (no --request-key)
+// reaches every computer's command with no `example install-the-command-and-each-ai-apps-skill`: the installed program fell behind Workshop main (no --request-key)
 // on 2026-11-13 because only the install command (then `setup`) copied the program. A copy run from anywhere else runs itself.
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { workshopProgram, speakFor } from '../do-work/command.mjs';
+import { expand, workshopProgram, speakFor } from '../do-work/command.mjs';
+import settings from '../do-work/command.json' with { type: 'json' };
 
 // These tests speak for one site, as an install from that site's site makes the command do.
 speakFor({ cli: 'example', site_name: 'Example' });
@@ -24,8 +25,8 @@ const STUB = "export class CommandError extends Error {}\nexport const main = as
  *  The shipped seed lists no Workshop, so the product settings list `launcher` (empty by default). */
 function computer({ stub = STUB, people = 1, launcher = [] } = {}) {
   const home = tempFolder(join(tmpdir(), 'example-follow-'));
-  const installed = join(home, '.example/cli/program');
-  mkdirSync(join(home, '.example/cli'), { recursive: true });
+  const installed = expand(settings.install.folder, home, { env: {} });
+  mkdirSync(dirname(installed), { recursive: true });
   cpSync(DO_WORK, installed, { recursive: true });
   if (stub !== null) {
     const folder = join(home, 'Library/Application Support/Example/computer');
@@ -57,7 +58,7 @@ function placeFile(person, file, entry) {
 }
 const personOf = machine => join(machine.home, 'Library/Application Support/Example/computer/persons/person-0');
 const settingsOf = machine => join(machine.home, 'Library/Application Support/Example/computer/product-settings.json');
-const follow = machine => workshopProgram({ home: machine.home, here: join(machine.home, '.example/cli/program'), self: join(machine.home, 'other.mjs') });
+const follow = machine => workshopProgram({ home: machine.home, here: expand(settings.install.folder, machine.home, { env: {} }), self: join(machine.home, 'other.mjs') });
 // The command is run as a person runs it: by the link named after it (the name is the site's command, here a made-up one).
 const runInstalled = ({ home, installed }, ...argv) => {
   const link = join(home, '.local/bin/example');
@@ -87,7 +88,7 @@ test('a Workshop copy that cannot be loaded leaves the installed one to run', ()
 test('a copy run from anywhere but the install folder never follows', () => {
   const machine = computer();
   assert.equal(workshopProgram({ home: machine.home, here: DO_WORK }), null);
-  const real = workshopProgram({ home: machine.home, here: join(machine.home, '.example/cli/program'), self: join(machine.home, 'elsewhere.mjs') });
+  const real = workshopProgram({ home: machine.home, here: expand(settings.install.folder, machine.home, { env: {} }), self: join(machine.home, 'elsewhere.mjs') });
   assert.match(real, /person-0\/checkout\/tools\/use-your-tools-from-a-shell\/do-work\/command\.mjs$/);
 });
 

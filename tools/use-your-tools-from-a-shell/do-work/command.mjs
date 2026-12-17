@@ -37,7 +37,7 @@
 //
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { chmodSync, closeSync, constants, existsSync, fstatSync, openSync, writeSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, constants, cpSync, existsSync, fstatSync, openSync, writeSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, rmdirSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createServer, request as httpRequest } from 'node:http';
 import { createInterface } from 'node:readline';
 import { homedir, hostname } from 'node:os';
@@ -67,7 +67,165 @@ export class CommandError extends Error {
 }
 
 /** A path from settings with ~ as the home folder. */
-export const expand = (path, home = homedir()) => (path === '~' ? home : path.startsWith('~/') ? join(home, path.slice(2)) : path);
+const homePath = (path, home) => (path === '~' ? home : path.startsWith('~/') ? join(home, path.slice(2)) : path);
+
+/** The folder one way of command.json `support` names, or null when its base is not on this computer: `in` home is the home
+ *  folder, `in` variable the absolute path the environment variable `variable` holds (a relative or empty one is no base). */
+const supportWay = (way, { home, env }) => {
+  const held = way.in === 'variable' ? env[way.variable] : undefined;
+  const base = way.in === 'home' ? home : typeof held === 'string' && isAbsolute(held) ? held : null;
+  return base === null ? null : way.path ? join(base, way.path) : base;
+};
+
+/** The ways to this computer's support folder, in order: the variable `support.variable` names, then the platform's own ways. */
+const supportWays = (rules, platform) => [{ in: 'variable', variable: rules.support.variable, path: '' }, ...(rules.support.platforms[platform] ?? rules.support.other)];
+
+/** The one folder on this computer under which this command, and every tool, recipe and service of its site, keeps its state
+ *  ({support} in any path of the settings): the first of supportWays that is there. */
+export function supportFolder({ rules = settings, home = homedir(), env = process.env, platform = process.platform } = {}) {
+  for (const way of supportWays(rules, platform)) {
+    const folder = supportWay(way, { home, env });
+    if (folder !== null) return folder;
+  }
+  throw new CommandError(`No support folder: no way of ${platform} in the settings has its base on this computer.`, { status: 2 });
+}
+
+/** A path from settings with {support} as this computer's support folder (supportFolder) and ~ as the home folder. */
+export const expand = (path, home = homedir(), { rules = settings, env = process.env, platform = process.platform } = {}) =>
+  (path === '{support}' || path.startsWith('{support}/') ? join(supportFolder({ rules, home, env, platform }), path.slice('{support}'.length)) : homePath(path, home));
+
+// The names a folder of the settings may be named by, each a named group of one pattern: {cli} a command word, {CLI} the same in
+// capitals, {site_name} words of the site (siteOf's own limits).
+const NAME_PATTERNS = { cli: '[a-z][a-z0-9-]{0,31}', CLI: '[A-Z][A-Z0-9_]{0,31}', site_name: '[^\\/\\\\"`$\\p{C}]{1,64}' };
+const namePattern = template => new RegExp(`^${template.split(/(\{\w+\})/).map(part => {
+  const name = /^\{(\w+)\}$/.exec(part)?.[1];
+  return name && NAME_PATTERNS[name] ? `(?<${name}>${NAME_PATTERNS[name]})` : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}).join('')}$`, 'u');
+const named = text => /\{\w+\}/.test(text);
+
+/** Every folder on this computer that `state_folder` names for some site and that holds a site file, as { folder, cli?, site_name? }
+ *  with the names its own path gives. `names` ({ cli, site_name }) fills what is known; a way still named by an unknown name in one
+ *  part is found by reading the folder above that part, and the variable way by each environment variable that fits its name. Until
+ *  a site's state has moved (moveOlderState), the folders `support.moved_from` names are where it is: they are read when the
+ *  support folder holds no site. */
+export function installedSites({ names = {}, rules = settings, home = homedir(), env = process.env, platform = process.platform } = {}) {
+  const capitals = cli => (cli ? { CLI: cli.toUpperCase().replace(/-/g, '_') } : {});
+  const known = { ...names, ...capitals(names.cli) };
+  const found = new Map();
+  /** Keeps each folder `template` (a path under `base`) names that holds a site file; an unknown name is read from the folder above it. */
+  const keepAll = (base, template, given) => {
+    const values = { ...known, ...given, ...capitals(given.cli) };
+    const parts = fill(template, values).split('/').filter(Boolean);
+    const at = parts.findIndex(named);
+    if (at === -1) {
+      const folder = join(base, ...parts);
+      if (existsSync(join(folder, rules.site_file))) found.set(folder, { folder, ...given });
+      return;
+    }
+    const parent = join(base, ...parts.slice(0, at)), child = namePattern(parts[at]);
+    let children;
+    try { children = readdirSync(parent); } catch { return; }
+    for (const name of children) {
+      const match = child.exec(name);
+      if (match) keepAll(join(parent, name), parts.slice(at + 1).join('/'), { ...given, ...match.groups });
+    }
+  };
+  if (!rules.state_folder.startsWith('{support}/')) {
+    const folder = fill(rules.state_folder, known);
+    if (!named(folder)) keepAll(expand(folder, home, { rules, env, platform }), '', names);
+    return [...found.values()];
+  }
+  const rest = rules.state_folder.slice('{support}/'.length);
+  /** Each base a way stands on here, with the names its variable's own name gives ({CLI}_SUPPORT names its command). */
+  const basesOf = way => {
+    if (way.in === 'home') return [{ base: home, given: names }];
+    const variable = namePattern(fill(way.variable, known));
+    return Object.entries(env).flatMap(([key, value]) => {
+      const match = variable.exec(key);
+      if (!match || typeof value !== 'string' || !isAbsolute(value)) return [];
+      return [{ base: value, given: { ...names, ...(match.groups?.CLI ? { cli: match.groups.CLI.toLowerCase().replace(/_/g, '-') } : {}) } }];
+    });
+  };
+  const [override, ...platformWays] = supportWays(rules, platform);
+  // The override is each site's own; of the platform's ways only the first that stands here is read, as supportFolder reads it.
+  const platformWay = platformWays.find(way => basesOf(way).length > 0);
+  for (const way of [override, ...(platformWay ? [platformWay] : [])]) {
+    for (const { base, given } of basesOf(way)) keepAll(base, `${way.path}/${rest}`, given);
+  }
+  if (found.size === 0) for (const way of rules.support.moved_from) for (const { base, given } of basesOf(way)) keepAll(base, way.path, given);
+  return [...found.values()];
+}
+
+/** The names ({ cli?, site_name? }) a state folder's own path gives: the first of this platform's support ways whose shape it has
+ *  ({site_name} in Library/Application Support/{site_name}, {cli} in .local/state/{cli}); none when it has no such shape. */
+export function namesOfStateFolder(folder, { rules = settings, home = homedir(), env = process.env, platform = process.platform } = {}) {
+  if (!rules.state_folder.startsWith('{support}/')) return {};
+  const rest = `/${rules.state_folder.slice('{support}/'.length)}`;
+  if (!folder.endsWith(rest)) return {};
+  const support = folder.slice(0, -rest.length);
+  // The folder may be spelled as the file system answers it (a link in the home folder's own path followed).
+  const spellings = base => { try { return [base, realpathSync(base)]; } catch { return [base]; } };
+  for (const way of supportWays(rules, platform).slice(1)) {
+    const base = way.in === 'home' ? home : typeof env[way.variable] === 'string' && isAbsolute(env[way.variable]) ? env[way.variable] : null;
+    for (const spelled of base === null ? [] : spellings(base)) {
+      const match = namePattern(join(spelled, way.path)).exec(support);
+      if (match) return { ...match.groups };
+    }
+  }
+  return {};
+}
+
+/** Moves each folder an older install kept its state in (command.json `support.moved_from`) into `state_folder`, once, by rename, so no
+ *  key, sign-in or held task is lost: the whole folder when `state_folder` is not there yet, else each thing in it that `state_folder`
+ *  does not hold (a thing both hold stays where it was and is named in the answer's `left`). A folder emptied is removed, and so is each
+ *  folder above it inside the home folder that is left empty; the link `install.link`, when it pointed into the old folder, is pointed
+ *  at the same file in the new one. Across disks no rename can be made, so the folder is copied (sockets, which mean nothing once
+ *  moved, are left) and the old one removed. Answers one row per folder moved. */
+export function moveOlderState({ rules = settings, home = homedir(), env = process.env, platform = process.platform } = {}) {
+  const where = { rules, env, platform };
+  const to = expand(rules.state_folder, home, where);
+  const folderAt = path => { try { return lstatSync(path).isDirectory(); } catch { return false; } };
+  const move = (from, into) => {
+    try { renameSync(from, into); } catch (error) {
+      if (error.code !== 'EXDEV') throw error;
+      cpSync(from, into, { recursive: true, preserveTimestamps: true, verbatimSymlinks: true, filter: path => !lstatSync(path).isSocket() });
+      rmSync(from, { recursive: true, force: true });
+    }
+  };
+  const rows = [];
+  for (const way of rules.support.moved_from) {
+    const from = supportWay(way, { home, env });
+    if (from === null || named(from) || resolvePath(from) === resolvePath(to) || !folderAt(from)) continue;
+    mkdirSync(dirname(to), { recursive: true, mode: 0o700 });
+    const left = [];
+    if (!existsSync(to)) move(from, to);
+    else for (const name of readdirSync(from)) { if (existsSync(join(to, name))) left.push(name); else move(join(from, name), join(to, name)); }
+    for (let folder = from; left.length === 0 && folder !== home && !relative(home, folder).startsWith('..'); folder = dirname(folder)) {
+      try { if (existsSync(folder)) rmdirSync(folder); } catch { break; }
+    }
+    const row = { from, to, outcome: left.length === 0 ? 'moved' : 'moved_except', ...(left.length ? { left } : {}) };
+    const link = expand(rules.install.link, home, where);
+    try {
+      const target = readlinkSync(link), part = relative(from, target);
+      if (isAbsolute(target) && part !== '' && !part.startsWith('..') && !isAbsolute(part)) {
+        rmSync(`${link}.new`, { force: true });
+        symlinkSync(join(to, part), `${link}.new`);
+        renameSync(`${link}.new`, link);
+        row.link = link;
+      }
+    } catch { /* no link of this command there, or a file this program did not make */ }
+    rows.push(row);
+  }
+  return rows;
+}
+
+/** For the install line, which downloaded this program and runs it once before putting it in place: speaks for `site`, moves an older
+ *  install's state into place (moveOlderState) and answers the state folder, where the line then puts the program and the site file. */
+export function stateFolderForInstall(site, { rules = settings, home = homedir(), env = process.env, platform = process.platform } = {}) {
+  speakFor(site, rules);
+  moveOlderState({ rules, home, env, platform });
+  return expand(rules.state_folder, home, { rules, env, platform });
+}
 
 /** This computer's name as it reads in an agent id: lower-case words joined by dashes ("Work-Laptop.local" -> "work-laptop"). */
 export const computerOf = (name = hostname()) => name.split('.')[0].toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'computer';
@@ -510,7 +668,7 @@ export const bearerOf = (value, rules = settings) => (typeof value === 'string' 
 
 export function keyStore({ rules = settings, home = homedir(), platform = process.platform, exec = run, account = null } = {}) {
   if (account !== null && !/^[A-Za-z0-9_-]{1,80}$/.test(String(account))) throw new CommandError('An account id is letters, digits, dashes and underscores.');
-  const file = account === null ? expand(rules.key_file, home) : `${expand(rules.key_file, home)}.${account}`;
+  const file = account === null ? expand(rules.key_file, home, { rules, platform }) : `${expand(rules.key_file, home, { rules, platform })}.${account}`;
   const holder = account === null ? rules.keychain_account : `${rules.keychain_account}:${account}`;
   const keychain = platform === 'darwin';
   const asks = ['/usr/bin/security', ['find-generic-password', ...(account === null ? [] : ['-a', holder]), '-s', rules.keychain_item, '-w']];
@@ -553,7 +711,7 @@ export function keyStore({ rules = settings, home = homedir(), platform = proces
  * or null.
  */
 export function grantStore({ rules = settings, home = homedir(), platform = process.platform, exec = run } = {}) {
-  const file = join(expand(rules.state_folder, home), rules.grant.file);
+  const file = join(expand(rules.state_folder, home, { rules, platform }), rules.grant.file);
   const keychain = platform === 'darwin';
   const decode = text => {
     try { const grant = JSON.parse(Buffer.from(String(text).trim(), 'base64url').toString('utf8')); return object(grant) && typeof grant.access_token === 'string' ? grant : null; } catch { return null; }
@@ -640,7 +798,7 @@ const endsSoon = (grant, rules, now) => Boolean(grant.refresh_token) && Number.i
 /** Runs `work` holding this computer's one sign-in lock (a folder made atomically in the state folder), so one renewal is in flight
  *  at a time across every process. A lock older than `lock_stale_seconds` is a dead process's and is taken over. */
 async function withSignInLock(work, { rules = settings, home = homedir() } = {}) {
-  const folder = expand(rules.state_folder, home);
+  const folder = expand(rules.state_folder, home, { rules });
   const lock = join(folder, rules.grant.lock);
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   const until = Date.now() + rules.grant.lock_wait_seconds * 1000;
@@ -855,7 +1013,7 @@ export function postNamingHost(url, host, { headers, body, signal }) {
  *  { private, public } as one base64url word written through `security -i` on standard input, else the 0600 file
  *  `carry.key_file` in the state folder. */
 export function carrierKeyStore({ rules = settings, home = homedir(), platform = process.platform, exec = run } = {}) {
-  const file = join(expand(rules.state_folder, home), rules.carry.key_file);
+  const file = join(expand(rules.state_folder, home, { rules, platform }), rules.carry.key_file);
   const keychain = platform === 'darwin';
   const decode = text => {
     try { const key = JSON.parse(Buffer.from(String(text).trim(), 'base64url').toString('utf8')); return object(key) && typeof key.private === 'string' && typeof key.public === 'string' ? key : null; } catch { return null; }
@@ -936,7 +1094,7 @@ export async function carryThisComputer(context, { rules = settings, home = home
   const carrier = await load(rules);
   if (!carrier) return null;
   const way = carrier.WAYS.find(row => row.id === rules.carry.way);
-  const state = join(expand(rules.state_folder, home), rules.carry.state);
+  const state = join(expand(rules.state_folder, home, { rules, platform }), rules.carry.state);
   const keys = carrierKeyStore({ rules, home, platform, exec });
   let key = keys.read();
   if (!key) { key = carrier.makeKey(way, { state }); keys.write(key); }
@@ -1461,7 +1619,7 @@ function openInBrowser(url) {
  * child. Its public --experimental-sqlite flag works at the declared Node22.6 floor; SQLite supplies only process-lifetime
  * exclusion, with no application rows or second state truth. No state/credentials travel in argv or error messages. */
 export function stateOf({ rules = settings, home = homedir() } = {}) {
-  const folder = expand(rules.state_folder, home);
+  const folder = expand(rules.state_folder, home, { rules });
   const path = name => join(folder, name);
   const fail = (name, why) => new CommandError(`Local command state ${name} ${why}; read it again before retrying.`, { status: 4 });
   const policy = rules.local_state;
@@ -1590,9 +1748,9 @@ const writeIfChanged = (path, bytes, mode) => {
 /** Copies this program to the stable folder and links it on PATH. Answers one row per place, with what happened. The Workshop
  *  installer owns the copy: each `{cli} install-the-command-and-each-ai-apps-skill` from a newer program writes the files that changed. */
 export function installProgram({ rules = settings, home = homedir(), from = HERE } = {}) {
-  const folder = expand(rules.install.folder, home);
+  const folder = expand(rules.install.folder, home, { rules });
   const rows = rules.install.files.map(name => ({ path: join(folder, name), outcome: writeIfChanged(join(folder, name), readFileSync(join(from, name)), name.endsWith('.mjs') ? 0o755 : 0o644) }));
-  const link = expand(rules.install.link, home), target = join(folder, 'command.mjs');
+  const link = expand(rules.install.link, home, { rules }), target = join(folder, 'command.mjs');
   let outcome = 'written';
   try {
     if (lstatSync(link).isSymbolicLink() && readlinkSync(link) === target) outcome = 'unchanged';
@@ -1812,29 +1970,43 @@ export async function serveOnce({ client, me, command, state, rules = settings, 
 /** The site this command speaks for: the site file's `site` and `cli` (written by the install line of the site it came from),
  *  else the command's own name as it was run (`invoked`, the link's name). No product is named in this tool: every {site_name} and
  *  {cli} in a sentence a person reads, and in the folders it keeps, is filled from this. */
-export function siteOf({ invoked = process.argv[1] ?? '', home = homedir(), rules = settings } = {}) {
+export function siteOf({ invoked = process.argv[1] ?? '', home = homedir(), rules = settings, env = process.env, platform = process.platform } = {}) {
   const cli = basename(invoked).replace(/\.m?js$/, '');
-  let site = null;
-  try { site = JSON.parse(readFileSync(join(expand(rules.state_folder.replaceAll('{cli}', cli), home), rules.site_file), 'utf8')); } catch { /* not installed from a site */ }
+  const read = folder => { try { return JSON.parse(readFileSync(join(folder, rules.site_file), 'utf8')); } catch { return null; } };
+  // The installed program's own state folder first (one read): the program runs from `install.folder`, inside `state_folder`.
+  const inside = rules.install.folder.startsWith(`${rules.state_folder}/`) ? rules.install.folder.slice(rules.state_folder.length) : null;
+  let site = null, given = {};
+  try {
+    const ran = dirname(realpathSync(invoked));
+    if (inside !== null && ran.endsWith(inside)) {
+      const folder = ran.slice(0, -inside.length);
+      site = read(folder);
+      given = namesOfStateFolder(folder, { rules, home, env, platform });
+    }
+  } catch { /* not run from a file */ }
+  // Else the site this command word was installed for, wherever this computer's support folder keeps it.
+  for (const { folder } of site === null ? installedSites({ names: { cli }, rules, home, env, platform }) : []) {
+    const found = read(folder);
+    if (found?.cli === cli) { site = found; break; }
+  }
   // The command name is a shell word; the site is words in any script (only quotes, backslashes, dollars and control
-  // characters are refused).
+  // characters are refused). With no site file, the names the program's own state folder is named by are the site's.
   const command = value => (typeof value === 'string' && /^[a-z][a-z0-9-]{0,31}$/.test(value) ? value : null);
   const words = value => (typeof value === 'string' && /^[^\p{C}"\\`$]{1,64}$/u.test(value) ? value : null);
-  return { cli: command(site?.cli) ?? cli, site_name: words(site?.site_name) ?? command(site?.cli) ?? cli };
+  const word = command(site?.cli) ?? command(given.cli) ?? cli;
+  return { cli: word, site_name: words(site?.site_name) ?? words(given.site_name) ?? command(site?.cli) ?? word };
 }
 
-/** The command name of the one site installed on this computer: the one folder `state_folder` (with {cli} the command's name) that
- *  holds a site file. A tool another program runs as its own file (not through the link install-the-command-and-each-ai-apps-skill puts on PATH) learns its site here.
- *  Null when no site, or more than one, is installed: it never guesses between sites. */
-export function installedCli({ home = homedir(), rules = settings } = {}) {
-  const [before, after] = expand(rules.state_folder, home).split('{cli}');
-  if (after === undefined) return null;
-  let names = [];
-  try { names = readdirSync(dirname(before)); } catch { return null; }
-  const prefix = basename(before);
-  const found = names.filter(name => name.startsWith(prefix) && name.length > prefix.length
-    && existsSync(join(dirname(before), name, after, rules.site_file))).map(name => name.slice(prefix.length));
-  return found.length === 1 ? found[0] : null;
+/** The command name of the one site installed on this computer: the command word the site file names in the one state folder that
+ *  holds one (installedSites). A tool another program runs as its own file (not through the link install-the-command-and-each-ai-apps-skill
+ *  puts on PATH) learns its site here. Null when no site, or more than one, is installed: it never guesses between sites. */
+export function installedCli({ home = homedir(), rules = settings, env = process.env, platform = process.platform } = {}) {
+  const found = installedSites({ rules, home, env, platform });
+  if (found.length !== 1) return null;
+  let site = null;
+  try { site = JSON.parse(readFileSync(join(found[0].folder, rules.site_file), 'utf8')); } catch { return null; }
+  const cli = typeof site?.cli === 'string' && /^[a-z][a-z0-9-]{0,31}$/.test(site.cli) ? site.cli : null;
+  return cli !== null && (found[0].cli ?? cli) === cli ? cli : null;
 }
 
 /** Makes this program speak for the site installed on this computer, once, for a tool that imports this file and runs under its own
@@ -2283,7 +2455,7 @@ function printResult(bytes, stdout) {
 /** The fetch every command sends with: through this computer's kept connection (./keep-the-connection.mjs, command.json
  *  `kept_connection`), so a command reuses the connection the last one opened instead of opening its own. */
 export function keptConnection({ rules = settings, home = homedir() } = {}) {
-  const socket = join(expand(rules.state_folder, home), rules.kept_connection.socket);
+  const socket = join(expand(rules.state_folder, home, { rules }), rules.kept_connection.socket);
   return keptFetch({ socket, start: () => { mkdirSync(dirname(socket), { recursive: true, mode: 0o700 }); startKeeper({ socket, idleSeconds: rules.kept_connection.idle_seconds }); } });
 }
 
@@ -2435,6 +2607,15 @@ export async function answerLines(seams = {}) {
 
 export async function main(argv, seams = {}) {
   if (seams.site) speakFor(seams.site);
+  // An older install's state moves into this computer's support folder once (moveOlderState). The installed copy, moved with it,
+  // is then written again from this program, so it follows the Workshop from its new place. A run given its state or its environment
+  // (a test) moves nothing of this computer.
+  if (seams.state === undefined && seams.env === undefined) {
+    const moved = moveOlderState();
+    const real = path => { try { return realpathSync(path); } catch { return path; } };
+    const runsFrom = path => !relative(path, real(HERE)).startsWith('..');
+    if (moved.length > 0 && !moved.some(row => runsFrom(row.from)) && existsSync(expand(settings.install.folder))) installProgram();
+  }
   const parsed = parseArgs(argv);
   const [command = 'help', ...spoken] = parsed.words;
   // finish-a-task and mark-a-task-failed with no result words (or `-`) take the result from standard input, as bytes of any size.
@@ -2615,7 +2796,7 @@ export async function main(argv, seams = {}) {
 export function workshopProgram({ rules = settings, home = homedir(), here = HERE, self = fileURLToPath(import.meta.url), env = process.env } = {}) {
   const follow = rules.install.follow;
   const real = path => { try { return realpathSync(path); } catch { return null; } };
-  if (real(here) !== real(expand(rules.install.folder, home))) return null;
+  if (real(here) !== real(expand(rules.install.folder, home, { rules }))) return null;
   const ordinary = text => typeof text === 'string' && text !== '' && text.split('/').every(part => part !== '' && part !== '.' && part !== '..' && !part.includes('\\'));
   const inside = (folder, within) => { const part = relative(within, folder); return part !== '..' && !part.startsWith(`..${sep}`) && !isAbsolute(part); };
   /** The place folder `place` names for the person whose folder is `person` (null when no one), or null when it names none. */

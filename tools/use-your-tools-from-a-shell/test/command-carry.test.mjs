@@ -7,7 +7,7 @@ import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { carrierKeyStore, carryThisComputer, haveOf, heldDoors, offersHere, routeOf, speakFor } from '../do-work/command.mjs';
+import { carrierKeyStore, carryThisComputer, expand, haveOf, heldDoors, offersHere, routeOf, speakFor } from '../do-work/command.mjs';
 import settings from '../do-work/command.json' with { type: 'json' };
 
 speakFor({ cli: 'example', site_name: 'Example' });
@@ -33,7 +33,7 @@ test('a computer with its own engine is carried to its site, with a key made onc
   const made = [];
   const deps = { home, platform: 'linux', load: async () => fakeCarrier(made), program: ['/usr/bin/node', '/p/command.mjs'], readOffers: async () => undefined };
   const { config, state } = await carryThisComputer(context('https://site.example.com'), deps);
-  assert.equal(state, join(home, '.example/cli/carrier'));
+  assert.equal(state, join(expand(settings.state_folder, home, { platform: 'linux' }), 'carrier'));
   assert.equal(config.label, 'example-carrier');
   assert.equal(config.local_port, 8788);
   assert.deepEqual(config.relay_host, { id: 'site', hostname: 'site.example.com' });
@@ -43,7 +43,7 @@ test('a computer with its own engine is carried to its site, with a key made onc
   assert.match(config.announce.argv[8], /"carried": \{carried\}/);
   assert.equal(config.values.public_key, 'ssh-ed25519 AAAAPUBLIC carrier');
   assert.ok(!JSON.stringify(config).includes('PRIVATE KEY TEXT'), 'the private key is never in the carrier config');
-  const keyFile = join(home, '.example/cli/carrier/key');
+  const keyFile = join(expand(settings.state_folder, home, { platform: 'linux' }), 'carrier/key');
   assert.equal(statSync(keyFile).mode & 0o777, 0o600);
   assert.ok(!readFileSync(keyFile, 'utf8').includes('PRIVATE KEY TEXT'), 'kept encoded, as the sign-in is');
   assert.equal(carrierKeyStore({ home, platform: 'linux' }).read().private, 'PRIVATE KEY TEXT');

@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { installedCli } from '../do-work/command.mjs';
+import { installedSites } from '../do-work/command.mjs';
 import settings from '../do-work/command.json' with { type: 'json' };
 
 function siteData(bytes) {
@@ -26,16 +26,17 @@ function siteData(bytes) {
 }
 
 /** Exactly one installed site with an explicit valid command matching its installation. Read-only. */
-export function installedSiteCommand({ home = homedir(), rules = settings } = {}) {
-  const installed = installedCli({ home, rules });
-  if (!installed) throw new Error('Exactly one installed site is required.');
-  const template = rules.state_folder.replaceAll('{cli}', installed);
-  const folder = template === '~' ? home : template.startsWith('~/') ? join(home, template.slice(2)) : template;
+export function installedSiteCommand({ home = homedir(), rules = settings, env = process.env, platform = process.platform } = {}) {
+  const found = installedSites({ home, rules, env, platform });
+  if (found.length !== 1) throw new Error('Exactly one installed site is required.');
+  const [{ folder, cli, site_name }] = found;
   let site;
   try { site = siteData(readFileSync(join(folder, rules.site_file))); }
   catch { throw new Error('Installed site DATA must be readable JSON.'); }
+  // The names the folder's own path gives ({cli} or {site_name} in it) must be the ones its site file names.
   if (!site || typeof site !== 'object' || Array.isArray(site) || !Object.hasOwn(site, 'cli')
-      || typeof site.cli !== 'string' || !/^[a-z][a-z0-9-]{0,31}$/.test(site.cli) || site.cli !== installed) {
+      || typeof site.cli !== 'string' || !/^[a-z][a-z0-9-]{0,31}$/.test(site.cli)
+      || (cli !== undefined && site.cli !== cli) || (site_name !== undefined && site.site_name !== site_name)) {
     throw new Error('Installed site DATA must name its explicit valid CLI command.');
   }
   return site.cli;

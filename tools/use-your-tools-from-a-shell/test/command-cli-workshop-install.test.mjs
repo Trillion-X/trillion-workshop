@@ -1,6 +1,6 @@
 // tools/use-your-tools-from-a-shell/test/command-cli-workshop-install.test.mjs
 //
-// The installed example command (~/.example/cli/program) follows the Workshop copy the engine reads where it stands (install.follow),
+// The installed example command ({support}/cli/program) follows the Workshop copy the engine reads where it stands (install.follow),
 // and `example install-the-command-and-each-ai-apps-skill` from a newer Workshop program refreshes every installed file that changed, the fallback when no Workshop
 // copy is found. `example update` says so. Nothing else writes that copy.
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
@@ -9,14 +9,14 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { installProgram, updateWords, speakFor } from '../do-work/command.mjs';
+import { expand, installProgram, updateWords, speakFor } from '../do-work/command.mjs';
 import settings from '../do-work/command.json' with { type: 'json' };
 
 // These tests speak for one site, as an install from that site's site makes the command do.
 speakFor({ cli: 'example', site_name: 'Example' });
 
 const home = () => tempFolder(join(tmpdir(), 'trillion-workshop-install-'));
-const programOf = folder => join(folder, '.example/cli/program');
+const programOf = folder => expand(settings.install.folder, folder);
 
 test('a Workshop install updates the installed command when its program changed', () => {
   const folder = home();
