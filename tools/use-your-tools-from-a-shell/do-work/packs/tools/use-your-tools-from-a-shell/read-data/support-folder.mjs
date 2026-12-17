@@ -148,9 +148,13 @@ const doneByAnother = error => ['ENOENT', 'EEXIST', 'ENOTEMPTY'].includes(error?
  *  folder's own notation, `~/.<cli>/<name>`) moved into it once, by rename, before it is answered: so the first run of a tool's new
  *  code finds the state its old code kept (cursors, held tasks, keys) and none is lost or begun again. A place that already holds
  *  something keeps it, and the older one is left where it was and named in `left`; an older one that is not there moves nothing.
- *  Answers { place, moved, left }. */
-export function supportPlaceMovedFrom(path, older, { home = homedir(), env = process.env, platform = process.platform, rules = places } = {}) {
-  const place = supportPlace(path, { home, env, platform, rules }), from = homePath(older, home);
+ *  Answers { place, moved, left }. `older` left out (null) is the one rule for every tool: the older place of `{support}/<name>`
+ *  is `~/.<cli>/<name>`, the home dot-folder the installed site's command kept everything in before the support folder. */
+export function supportPlaceMovedFrom(path, older = null, { home = homedir(), env = process.env, platform = process.platform, rules = places } = {}) {
+  const place = supportPlace(path, { home, env, platform, rules });
+  const named = older ?? (path.startsWith('{support}/') ? `~/.${installedSite({ rules, home, env, platform }).cli}/${path.slice('{support}/'.length)}` : null);
+  if (named === null) return { place, moved: false, left: null };
+  const from = homePath(named, home);
   const there = at => { try { lstatSync(at); return true; } catch { return false; } };
   if (resolvePath(from) === resolvePath(place) || !there(from)) return { place, moved: false, left: null };
   mkdirSync(dirname(place), { recursive: true, mode: 0o700 });
