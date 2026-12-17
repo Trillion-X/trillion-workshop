@@ -4,8 +4,9 @@
 // turn against stand-in hear and speak services on 127.0.0.1 with a stand-in AI program, so nothing here needs a model,
 // an account or another computer.
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import { createServer } from 'node:http';
-import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -114,6 +115,35 @@ test('with no ais in the request, the actor rows are read, and each actor answer
     assert.equal((await talk({ audio, output: join(folder, 'answers'), ...urls }, settings)).voice, 'record:voice:lewis');
     await assert.rejects(actorRows({ ...settings, actors: { argv: ['node', '-e', 'process.exit(4)'], timeout_ms: 10000 } }), /The actor rows could not be read: node ended with 4/);
     await assert.rejects(talk({ audio, output: folder, ...urls }, { ...settings, actors: { argv: [], timeout_ms: 10000 } }), /Name the AIs that may be talked to/);
+  } finally {
+    hearing.close();
+    speaking.close();
+  }
+});
+
+test('--actors names the person\'s own reader on the command line, and each actor answers in its own row\'s voice', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'talk-'));
+  const audio = join(folder, 'piece.wav');
+  writeFileSync(audio, 'RIFF-stand-in');
+  // The stand-in actor answers through a route of the person's own; the shared talk.json is not changed.
+  writeFileSync(join(folder, 'actors.json'), JSON.stringify([
+    { name: 'Ada', voice: 'record:voice:clive', route: 'account-chat', values: { chat: 'claude-code:new', to: 'ai:ada' } },
+  ]));
+  const hearing = await serve((request, response) => { request.resume(); request.on('end', () => { response.setHeader('content-type', 'application/json'); response.end(JSON.stringify({ text: 'Hey Ada, hello.' })); }); });
+  const asked = [];
+  const speaking = await serve((request, response) => { let body = ''; request.on('data', chunk => { body += chunk; }); request.on('end', () => { asked.push(JSON.parse(body)); response.end(Buffer.from('WAVE')); }); });
+  const request = join(folder, 'request.json');
+  writeFileSync(request, JSON.stringify({ audio, output: join(folder, 'answers'), hear_url: `http://127.0.0.1:${hearing.address().port}/x`, speak_url: `http://127.0.0.1:${speaking.address().port}/x` }));
+  // A stand-in `trillion` on PATH answers the account-chat route the way say-words-to-an-ai-chat --json does.
+  const bin = join(folder, 'bin');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'trillion'), `#!/bin/sh\ncat <<'EOF'\n${JSON.stringify({ tasks: [{ id: 'record:calendar-task:t-1', result: JSON.stringify({ reply: 'Hello from Ada.' }) }] })}\nEOF\n`, { mode: 0o755 });
+  const talkFile = new URL('../do-work/talk.mjs', import.meta.url).pathname;
+  try {
+    const printed = await new Promise((resolve, reject) => execFile('node', [talkFile, request, '--actors', `cat '${join(folder, 'actors.json')}'`], { env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } }, (error, stdout, stderr) => (error ? reject(new Error(stderr || stdout || error.message)) : resolve(stdout))));
+    const { result } = JSON.parse(printed.trim().split('\n').pop());
+    assert.deepEqual([result.to, result.voice], ['Ada', 'record:voice:clive']);
+    assert.deepEqual(asked.map(a => a.voice), ['record:voice:clive']);
   } finally {
     hearing.close();
     speaking.close();
