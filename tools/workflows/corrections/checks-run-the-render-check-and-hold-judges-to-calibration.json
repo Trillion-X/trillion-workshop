@@ -1,0 +1,142 @@
+{
+ "recipe": "workflow:make-one-piece-checks",
+ "source_key": "checks_run_the_render_check_and_hold_judges_to_calibration",
+ "why": "Six required video checks are answered by tool:check-a-rendered-video (their rows' threshold.answered_by, Dec 17 2026 8:54 AM CST) and no step ran it, so the checks answer typed them by hand (content run 1797338226, 13:55:22 UTC Dec 17 2026: cut-placement, face, bridge, comparison-sync, caption-centering given by an AI). checks#gather (its committed program) builds the command, checks#render-check runs it on the version's own picture, overlay and edit, checks#piece hands the measured ids, and a judged check is written only when its grade_rule is calibrated (run 1797516878-20766389812000).",
+ "steps": [
+  {
+   "step": "checks#piece",
+   "original_step_sha256": "17b3605e0f00e2618cc073367d8afcf7732faae3d713b096d70b0895e9aa72ba",
+   "corrected_step_sha256": "00aaef5ff16af817d2b6e175c1bc83094d7977abf984d365efcac1cf24985131",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "input",
+      "sql"
+     ],
+     "text_before": "   SELECT coalesce(jsonb_agg(DISTINCT q.check_id ORDER BY q.check_id), '[]'::jsonb) FROM up\n   JOIN public.piece_required_checks q ON q.kind = up.name AND q.required AND (q.since IS NULL OR q.since <= now())) AS required_checks",
+     "text_after": "   SELECT coalesce(jsonb_agg(DISTINCT c ORDER BY c), '[]'::jsonb) FROM up\n   JOIN public.piece_required_checks q ON q.kind = up.name AND q.required AND (q.since IS NULL OR q.since <= now())\n   CROSS JOIN LATERAL jsonb_array_elements_text(coalesce(q.threshold->'answered_by', jsonb_build_object('checks', jsonb_build_array(q.check_id)))->'checks') c) AS required_checks,\n  (WITH RECURSIVE up(name) AS (SELECT coalesce(nullif($2::text, ''), (SELECT g.kind FROM public.piece_gate_decisions g WHERE g.piece = p.id ORDER BY g.at DESC LIMIT 1), 'Video')\n     UNION SELECT pk.is_a FROM up JOIN public.piece_kinds pk ON pk.kind = up.name WHERE pk.is_a IS NOT NULL)\n   SELECT coalesce(jsonb_object_agg(q.check_id, coalesce(q.threshold->'answered_by', jsonb_build_object('checks', jsonb_build_array(q.check_id)))), '{}'::jsonb) FROM up\n   JOIN public.piece_required_checks q ON q.kind = up.name AND q.required AND (q.since IS NULL OR q.since <= now())) AS answered_by"
+    }
+   ]
+  },
+  {
+   "step": "checks#after-lips",
+   "original_step_sha256": "eaf7cbe41369840a9c4bef87bfc94d0fdc70d55072f4b3fe2bee559b1054f6dd",
+   "corrected_step_sha256": "e0934f8b80cc0b9cb95ec387e50ce542defec703d784e2f8dd5c77b101acf895",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "value",
+      "render_check_ready"
+     ],
+     "value_after": {
+      "$kind": "binding",
+      "select": {
+       "key": "checks#gather",
+       "from": "steps",
+       "path": "output.render_check_ready"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "step": "checks#render-check",
+   "corrected_step_sha256": "bc048e020dbe820f2c5d1e986e39b3674ae9660de9e12c866c2c801d95c48756",
+   "added_step": {
+    "id": "checks#render-check",
+    "kind": "ask",
+    "config": {
+     "name": "python3",
+     "input": {
+      "$kind": "binding",
+      "select": {
+       "key": "checks#gather",
+       "from": "steps",
+       "path": "output.render_check"
+      }
+     },
+     "context": {
+      "step_id": "checks#render-check"
+     }
+    }
+   }
+  },
+  {
+   "step": "checks#render-check",
+   "edges_changed": [
+    {
+     "after": {
+      "to": "checks#render-check",
+      "from": "checks#after-lips",
+      "kind": "on_result",
+      "config": {
+       "$kind": "binding",
+       "select": {
+        "from": "input",
+        "path": "output.render_check_ready"
+       },
+       "transform": [
+        {
+         "op": "op:core.equals",
+         "args": {
+          "value": true
+         }
+        }
+       ]
+      }
+     }
+    },
+    {
+     "after": {
+      "to": "checks",
+      "from": "checks#render-check",
+      "kind": "always"
+     }
+    }
+   ]
+  },
+  {
+   "step": "checks#verdicts",
+   "original_step_sha256": "7779008617463f5a7561ccbf327b182f7f1e2bf7b69393ceb3d66c79edf018fe",
+   "corrected_step_sha256": "5a6c6b89838e242f1637a835ce8b115575936ebfbeb4c3764ce549958ff1584c",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "input",
+      "sql"
+     ],
+     "text_before": "AND (req.ab->>'judge' IS NULL OR r.x->>'by'=req.ab->>'judge')",
+     "text_after": "AND (req.ab->>'judge' IS NULL OR (r.x->>'by'=req.ab->>'judge' AND EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof($8::jsonb->'judges')='array' THEN $8::jsonb->'judges' ELSE '[]'::jsonb END) j WHERE j->>'rule'=req.ab->>'judge' AND j->'calibrated'='true'::jsonb)))"
+    },
+    {
+     "path": [
+      "config",
+      "input",
+      "sql"
+     ],
+     "text_before": "'not run: no result from its calibrated judge '||(req.ab->>'judge')",
+     "text_after": "'not run: '||coalesce((SELECT j->>'not_run' FROM jsonb_array_elements(CASE WHEN jsonb_typeof($8::jsonb->'judges')='array' THEN $8::jsonb->'judges' ELSE '[]'::jsonb END) j WHERE j->>'rule'=req.ab->>'judge' AND j->>'not_run' IS NOT NULL LIMIT 1),'no result from its calibrated judge')||' ('||(req.ab->>'judge')||')'"
+    }
+   ]
+  },
+  {
+   "step": "checks",
+   "original_step_sha256": "b004f8ba000664ca500666ea367d0fb6776aabda3a45d45dcc3f782a1a102a3f",
+   "corrected_step_sha256": "5251d82a51c9f160bc2123734fc2c2a13aa1f9e462f9192e3c2020708e0aee43",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "input",
+      "do"
+     ],
+     "text_before": "a judged check whose judge is not calibrated is not run (uncalibrated), never passed. An answer that leaves",
+     "text_after": "a judged check whose judge is not calibrated is not run (uncalibrated), never passed. The render check's results are steps.checks#render-check.output.results (tool:check-a-rendered-video, one per check its rows bind) and are given as they are; steps.checks#gather.output.judges says which judge is calibrated, and a check whose judge is not is given as not-run with its why; steps.checks#gather.output.failures (captions never shown: a layer the version's edit places to start after it ends) is a failure of every check that reads that layer. An answer that leaves"
+    }
+   ]
+  }
+ ]
+}

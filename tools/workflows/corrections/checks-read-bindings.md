@@ -103,3 +103,15 @@ AI typed under another `by` is never taken. `checks-say-answered-by.json` and
 `checks-recheck-says-answered-by.json` change the checks steps' words to match.
 Rows written Dec 17 2026 8:54 AM CST (23 rows of ethos_for_who_runs_it, kind Video),
 superseded_by removed 9:02 AM CST; run 1797516878-20766389812000.
+
+`checks-run-the-render-check-and-hold-judges-to-calibration.json` adds
+`checks#render-check`, which runs the command checks#gather builds:
+tool:check-a-rendered-video `--only` the ids the rows bind to it, on the version's
+own picture, with the overlay its edit places and its edit, and one result per check.
+checks#piece now hands `required_checks` as the ids the rows' answered_by name, plus
+the `answered_by` map. A judged check is written only when checks#gather found its
+grade_rule calibrated; otherwise `no_result` says `not run: uncalibrated`. The gather
+program is `.claude/hooks/lib/gather_what_a_versions_checks_measure.py` in the
+agency's checkout (commit a59b10a0f2, Dec 17 2026), and it names
+`captions-never-shown` under `failures` when the version's parts hand
+`overlay_never_shown`. Applied 9:32 AM CST and read back.
