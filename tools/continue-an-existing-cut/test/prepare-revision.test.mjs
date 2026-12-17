@@ -6,7 +6,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { applyEditOperations, baseThroughFiles, carriedOver, reframeOfPiece, continueByOperations, deriveRevision, identityOfEntry, identityOfFile, makeVersionFromHead, planCompanions, prepareRevision, refuseWhatThePersonDidNotAsk, renderFinalOfRevision, renderFinalOfVersion, revisionCompanions, timelineOfEdit } from '../do-work/prepare-revision.mjs';
+import { applyEditOperations, baseThroughFiles, carriedOver, reframeOfPiece, continueByOperations, deriveRevision, identityOfEntry, identityOfFile, makeVersionFromHead, partOfChange, planCompanions, prepareRevision, refuseWhatThePersonDidNotAsk, renderFinalOfRevision, renderFinalOfVersion, revisionCompanions, timelineOfEdit } from '../do-work/prepare-revision.mjs';
 import { jsonDigest, prepare } from '../do-work/continue-cut.mjs';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { readMadeFrom, recordMadeFrom } from '../../content-identity/read-data/made-from.mjs';
@@ -893,6 +893,30 @@ test('add-overlay takes an end and refuses one that is not after its start', t =
     /never shown/);
   const { edl } = applyEditOperations(base, [{ op: 'add-overlay', artifact: card.path, artifact_identity: card.identity, start: 3, end: 5, why: 'A card.' }]);
   assert.deepEqual(edl.video_overlays.at(-1), { source_path: card.path, start: 3, end: 5 });
+});
+
+// Dec 17 2026 (the same change 5 of 1f:ce8c8eb797f): its why says "The cut has no operation that removes an overlay entry", so the
+// retired captions were hidden by starting them past their own end. remove-overlay takes the entry out, by its file's identity.
+test('remove-overlay takes out the overlay whose file it names, keeps every other one, and numbers later overlays as the prior edit did', t => {
+  const at = opsFolder(t), base = twoOverlays(at), was = identityOfFile(base.video_overlays[0].source_path), fresh = media(at, 'fresh.mov', 'fresh badge');
+  Object.assign(base.video_overlays[0], { start: 20.833333, end: 18.5 });
+  const remove = { op: 'remove-overlay', overlay: 0, was_identity: was, why: 'The old captions leave the cut; overlay 1 plays their redraw.' };
+  const { edl, changes, carried_over } = applyEditOperations(base, [remove]);
+  assert.deepEqual(edl.video_overlays, [base.video_overlays[1]]);
+  assert.deepEqual(changes[0].target, { overlay: 0, removed: true });
+  assert.equal(partOfChange(changes[0]), 'overlay 0');
+  assert.deepEqual(carried_over.overlays.map(row => row.overlay), [1]);
+  // the overlay now at 0 is the prior edit's overlay 1, and is named so
+  const both = applyEditOperations(base, [remove, { op: 'replace-overlay', overlay: 0, artifact: fresh.path, artifact_identity: fresh.identity, why: 'A new badge.' }]);
+  assert.deepEqual(both.changes.map(partOfChange), ['overlay 0', 'overlay 1']);
+  assert.deepEqual(both.edl.video_overlays, [{ source_path: fresh.path, start: 2 }]);
+  assert.throws(() => applyEditOperations(base, [{ ...remove, was_identity: identityOfFile(base.video_overlays[1].source_path) }]), /not the 1f:/);
+  assert.throws(() => applyEditOperations(base, [{ op: 'remove-overlay', overlay: 0, why: 'x' }]), /needs was_identity/);
+  // an overlay this batch adds is left out by leaving out its add-overlay
+  const card = media(at, 'card.mov', 'card');
+  assert.throws(() => applyEditOperations(base, [{ op: 'add-overlay', artifact: card.path, artifact_identity: card.identity, start: 3, why: 'A card.' }, { op: 'remove-overlay', overlay: 2, was_identity: card.identity, why: 'x' }]), /added by this batch/);
+  // an overlay that leaves with no operation naming it is refused
+  assert.throws(() => carriedOver(base, { ...base, video_overlays: [base.video_overlays[1]] }, new Set(), new Set()), /different number of video overlays/);
 });
 
 test('replace-overlay with captions draws them with the Workshop overlay renderer from a pinned request and records every identity', t => {
