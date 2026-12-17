@@ -1,0 +1,1067 @@
+{
+  "recipe": "workflow:make-one-piece-checks-fix-once",
+  "source_key": "edit_fix_continues_the_head",
+  "version": 1,
+  "why": "Task t8k-workflow-cannot-be-skipped (the person, Dec 9 2026 about 1:45 PM CST: \"it could skip the workflow which again shouldnt be structurally possible\"; run 1797517729-17257998799000, Dec 17 2026): after failed checks, edit#fix told the actor to rebuild the cut with tool:assemble-a-plan-into-a-cut and hand in rendered files (submit cuts[].file), checks#regather measured that file with a 23 KB copy of an older gather program, and checks#reverdicts wrote the verdicts under the version before the fix, so a fix round made a cut outside the piece's timeline and parts the person approved could change without their words (the Dec 15 content runs could only go round it by correcting edit#answer by hand). edit#fix now continues the head through tool:continue-an-existing-cut make-a-version and hands in a version (cuts [{version, ref}], made, prior), its operations citing the failed checks; edit#fix#keep keeps that version; the new checks#reversion-preview makes its preview; checks#regather runs the same gather program as checks#gather; checks#reverdicts writes under the fixed version.",
+  "steps": [
+    {
+      "step": "edit#fix",
+      "original_step_sha256": "ff80cdf1b5fc3c594b775733f02d84f372f97e3588282a49200b60590bb827e1",
+      "corrected_step_sha256": "26325aad5416538a13f3547e252228900ac9bd6e85c522d8d1be2db85911f5d8",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "The checks failed the cut: input.failed lists each check result",
+          "text_through": "Prove it by finding the cut in Files by the identity the keep printed.",
+          "text_after": "The checks failed this piece's version: input.failed lists each check result (cut, check, status, evidence). A version changes only by operations on its recipe (standing_rule:an-approved-cut-changes-only-by-operations-on-its-recipe; the person, Dec 9 2026 about 1:45 PM CST: \"it could skip the workflow which again shouldnt be structurally possible\"), so this step never builds, renders or hands in a cut file: it continues the piece's head. HEAD is the head of the piece's main line (public.ref_heads of the piece's timeline, project_folder:input.piece_id, on main, in input.database): input.head (the version edit#keep recorded) in the first fix round, the version an earlier round made after it. Write one operations file per failed check on HEAD's saved edit, as edit#continue writes them ({version: 1, piece: input.piece_id, kind: input.kind, base: {edl, edl_identity, cut_identity} of HEAD, checks: [{id, verdict: 'FAIL', parts}] for each failed verdict of this version in piece_check_verdicts, ops}), each op changing only the part a failed result's evidence names and citing that check as cites: [{check: <its id>}] (tool:continue-an-existing-cut refuses an op whose check did not fail on that part, and any op on an approved part: a failed check never unlocks one; such a failure goes in cannot_fix). Keep everything that passed. Then make the version in one call: node WORKSHOP/tools/continue-an-existing-cut/do-work/continue-cut.mjs --job REQUEST --phase make-a-version --out NEW_FOLDER (WORKSHOP is this run's tool tree, wf runs RUN: tool_tree.path), with REQUEST {database: input.database, piece: input.piece_id, head: HEAD, run: input.run_id, by: who answers, rules_from: [the agency workflows database], corrections: [{name, operations, note}]} in the run's own scratch (reclaim-scratch.py new RUN_ID --owner workflow:make-one-piece-of-content-from-audience-to-publish --pursuit DATABASE). Hand in its answer as it is: cuts [{version, ref}] and made [{piece: input.piece_id, kind: input.kind, version, ref}] (never a file), prior {head: HEAD}, and its edit, timeline, receipt and plan_file. edit#fix#keep reads the version back from the piece's timeline (made from HEAD, holding this edit, served by the piece's one player) and checks#reversion-preview makes the preview the checks measure."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "When piece_picture_format is handed in",
+          "text_through": "For recuts use the same piece_picture_format.",
+          "text_after": "When piece_picture_format is handed in, it is the one approved output profile for this existing piece: the continued version keeps its frame and encode, and an operation that would change them is not made."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "anyOf"
+          ],
+          "value_before": [
+            {
+              "required": [
+                "plan_file",
+                "cuts",
+                "edits",
+                "purpose_record",
+                "purpose_answers"
+              ]
+            },
+            {
+              "required": [
+                "cannot_fix"
+              ]
+            }
+          ],
+          "value_after": [
+            {
+              "required": [
+                "made",
+                "cuts",
+                "prior",
+                "edit",
+                "timeline",
+                "plan_file",
+                "receipt",
+                "edits",
+                "purpose_record",
+                "purpose_answers"
+              ]
+            },
+            {
+              "required": [
+                "cannot_fix"
+              ]
+            }
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "cuts"
+          ],
+          "value_before": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "aspect",
+                "file"
+              ],
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$",
+                  "description": "The cut's identity in Files (1f: and 64 hex), never a path, a name or a description"
+                },
+                "aspect": {
+                  "type": "string",
+                  "pattern": "^\\d+:\\d+( \\d+x\\d+)?$",
+                  "description": "width:height, optionally with the frame size, e.g. 9:16 or 9:16 1080x1920; the checks read the frame from the cut itself"
+                }
+              }
+            },
+            "minItems": 1
+          },
+          "value_after": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "version",
+                "ref"
+              ],
+              "properties": {
+                "ref": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9/_.-]*$",
+                  "description": "The line the version is on (main)"
+                },
+                "aspect": {
+                  "type": "string",
+                  "pattern": "^\\d+:\\d+( \\d+x\\d+)?$",
+                  "description": "width:height, optionally with the frame size, e.g. 9:16 or 9:16 1080x1920; the checks read the frame from the cut itself"
+                },
+                "version": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$",
+                  "description": "The version of the piece's timeline this step kept its cut as (versions.id), never a file"
+                }
+              },
+              "additionalProperties": false
+            },
+            "maxItems": 1,
+            "minItems": 1,
+            "description": "The cut as a version of the piece's timeline, never an exported file (the person, 9:32 PM CST Dec 9 2026: \"like premiere pro, for every edit I ... am not seeing a million different exported shit\"); a file is made only by Export. The one player plays it at http://127.0.0.1:8765/?ref=VERSION and the checks measure its preview from the segment cache."
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "made"
+          ],
+          "value_after": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "piece",
+                "kind",
+                "version",
+                "ref"
+              ],
+              "properties": {
+                "ref": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9/_.-]*$",
+                  "description": "The line the version is on (main)"
+                },
+                "kind": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The piece kind whose piece_required_checks rows apply (Video for a video cut)"
+                },
+                "piece": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The stable id of the piece across its versions (input.piece_id when given)"
+                },
+                "version": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$",
+                  "description": "The version of the piece's timeline this step kept its cut as (versions.id), never a file"
+                }
+              },
+              "additionalProperties": false
+            },
+            "maxItems": 1,
+            "minItems": 1,
+            "description": "The version this step made for a person: edit:review passes or fails this exact version, answered by someone who made none of it; the run reaches the person only when that review and the kind's required checks under the version id pass (piece_gate)."
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "receipt"
+          ],
+          "value_after": {
+            "type": "string",
+            "minLength": 1,
+            "description": "operations-applied.json the tool wrote"
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "prior"
+          ],
+          "value_after": {
+            "type": "object",
+            "required": [
+              "head"
+            ],
+            "additionalProperties": false,
+            "description": "The head this fix continued (the version edit#fix#keep reads it was made from)",
+            "properties": {
+              "head": {
+                "type": "string",
+                "pattern": "^1f:[0-9a-f]{64}$"
+              }
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "piece_id"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": null
+            },
+            "transform": [
+              {
+                "op": "op:core.coalesce",
+                "args": {
+                  "values": [
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "input",
+                        "path": "piece_id"
+                      },
+                      "omit_if_missing": true
+                    },
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "key": "edit#answer",
+                        "from": "steps",
+                        "path": "output.made.0.piece"
+                      },
+                      "omit_if_missing": true
+                    }
+                  ]
+                }
+              }
+            ],
+            "resolve_nested_bindings": true
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "head"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "key": "edit#keep",
+              "from": "steps",
+              "path": "output.version"
+            },
+            "omit_if_missing": true
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "kind"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "key": "edit#answer",
+              "from": "steps",
+              "path": "output.made.0.kind"
+            },
+            "omit_if_missing": true
+          }
+        }
+      ]
+    },
+    {
+      "step": "edit#fix#keep",
+      "original_step_sha256": "437b9c2122e80f4de4621a8f572b6a5c61d915030231f32c5a9375d293de9f5e",
+      "corrected_step_sha256": "437f7575d4a1686a5ea0144acb3f4579c0e5c86c3bfd86beb16944bd45427e75",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Keep each cut the step that handed it in made (edit#fix: the",
+          "text_through": " the keep is refused naming the head and nothing is written.",
+          "text_after": "Keep the version edit#fix made (the person, 9:32 PM CST Dec 9 2026: \"like premiere pro, for every edit I ... am not seeing a million different exported shit\"): the keeper (keep_handed_version) reads the handed {version, ref} back from the piece's timeline (a version of it, on that ref, made from the head edit#keep recorded and from the head edit#fix names in prior, holding the handed edit at src/rebuild/timeline/edit.json, served by the piece's one player), keeps the recipe files and the edit's original sources in Files, and writes no cut and no new version; a version that fails any of these refuses and keeps nothing, so nothing unkept reaches the checks."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "stdin",
+            "transform",
+            "0",
+            "args",
+            "values",
+            "0",
+            "piece_id"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "input",
+              "path": "piece_id"
+            },
+            "omit_if_missing": true
+          },
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": null
+            },
+            "transform": [
+              {
+                "op": "op:core.coalesce",
+                "args": {
+                  "values": [
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "input",
+                        "path": "piece_id"
+                      },
+                      "omit_if_missing": true
+                    },
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "key": "edit#answer",
+                        "from": "steps",
+                        "path": "output.made.0.piece"
+                      },
+                      "omit_if_missing": true
+                    }
+                  ]
+                }
+              }
+            ],
+            "resolve_nested_bindings": true
+          }
+        }
+      ]
+    },
+    {
+      "step": "checks#reversion-preview",
+      "added_step": {
+        "id": "checks#reversion-preview",
+        "kind": "ask",
+        "config": {
+          "name": "python3",
+          "input": {
+            "do": "Make the one 540p preview of the version this fix round made (edit#fix#keep's version) with the same program as checks#version-preview (.claude/hooks/lib/make_a_versions_check_preview.py), so checks#regather measures it.",
+            "argv": [
+              "-I",
+              "-c",
+              "import os, sys\nlib = os.path.expanduser('~/dev/ai-command-center/.claude/hooks/lib')\nos.execv(sys.executable, [sys.executable, '-I', os.path.join(lib, 'committed_hooks.py'), os.path.join(lib, 'make_a_versions_check_preview.py')])"
+            ],
+            "stdin": {
+              "$kind": "binding",
+              "select": {
+                "from": "literal",
+                "value": 0
+              },
+              "transform": [
+                {
+                  "op": "op:core.coalesce",
+                  "args": {
+                    "values": [
+                      {
+                        "piece": {
+                          "$kind": "binding",
+                          "select": {
+                            "key": "checks#piece",
+                            "from": "steps",
+                            "path": "output.rows.0.timeline"
+                          },
+                          "omit_if_missing": true
+                        },
+                        "version": {
+                          "$kind": "binding",
+                          "select": {
+                            "key": "edit#fix#keep",
+                            "from": "steps",
+                            "path": "output.version"
+                          }
+                        },
+                        "database": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "literal",
+                            "value": null
+                          },
+                          "transform": [
+                            {
+                              "op": "op:core.coalesce",
+                              "args": {
+                                "values": [
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "read-records#rows",
+                                      "from": "steps",
+                                      "path": "output.database"
+                                    },
+                                    "omit_if_missing": true
+                                  },
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "input",
+                                      "path": "database"
+                                    },
+                                    "omit_if_missing": true
+                                  }
+                                ]
+                              }
+                            }
+                          ],
+                          "resolve_nested_bindings": true
+                        },
+                        "files_caller": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "files_caller"
+                          },
+                          "omit_if_missing": true
+                        }
+                      }
+                    ]
+                  }
+                }
+              ],
+              "resolve_nested_bindings": true
+            },
+            "submit": {
+              "type": "object",
+              "properties": {
+                "cut": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$",
+                  "description": "The identity of the version's preview file"
+                },
+                "skipped": {
+                  "type": "string"
+                },
+                "version_preview": {
+                  "type": "object",
+                  "required": [
+                    "path",
+                    "identity",
+                    "bytes",
+                    "version",
+                    "piece"
+                  ],
+                  "properties": {
+                    "ref": {
+                      "type": "string"
+                    },
+                    "path": {
+                      "type": "string"
+                    },
+                    "bytes": {
+                      "type": "integer"
+                    },
+                    "piece": {
+                      "type": "string"
+                    },
+                    "seconds": {
+                      "type": "number"
+                    },
+                    "version": {
+                      "type": "string",
+                      "pattern": "^1f:[0-9a-f]{64}$"
+                    },
+                    "identity": {
+                      "type": "string",
+                      "pattern": "^1f:[0-9a-f]{64}$"
+                    },
+                    "prepared": {},
+                    "timing_ms": {},
+                    "local_only": {
+                      "type": "array"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "context": {
+            "title": "Make the preview of the fixed version the checks measure",
+            "step_id": "checks#reversion-preview"
+          }
+        }
+      },
+      "corrected_step_sha256": "c910a89c87f6ac3245d0e8401bf457d2da5c259fddeffac1f7bbd354958acd0e"
+    },
+    {
+      "step": "checks#regather",
+      "original_step_sha256": "284e51a1fe13f5daa1bfdadd10939604ea2a20105d20672c70344ff6a13033e3",
+      "corrected_step_sha256": "d3dd912c5a52505d41fb561b0b4cc93d9eac35cfccf5d62c6481594b9e9ac205",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "\"\"\"checks#gather of workflow:make-one-piece-checks, run directly on this computer (stdin =",
+          "text_through": "ame_note, 'motion': motion, **lip_out}))",
+          "text_after": "import os, sys\nlib = os.path.expanduser('~/dev/ai-command-center/.claude/hooks/lib')\nos.execv(sys.executable, [sys.executable, '-I', os.path.join(lib, 'committed_hooks.py'), os.path.join(lib, 'gather_what_a_versions_checks_measure.py')])"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "stdin"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": 0
+            },
+            "transform": [
+              {
+                "op": "op:core.coalesce",
+                "args": {
+                  "values": [
+                    {
+                      "cut": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "edit#fix",
+                          "from": "steps",
+                          "path": "output.cuts.0.file"
+                        }
+                      },
+                      "run": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "start",
+                          "path": "start_id"
+                        }
+                      },
+                      "edit": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "edit#fix",
+                          "from": "steps",
+                          "path": "output.edit"
+                        },
+                        "omit_if_missing": true
+                      },
+                      "spec": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "edit#fix",
+                          "from": "steps",
+                          "path": "output.spec"
+                        },
+                        "omit_if_missing": true
+                      },
+                      "beats": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "script#answer",
+                          "from": "steps",
+                          "path": "output.beats"
+                        }
+                      },
+                      "words": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "edit#fix",
+                          "from": "steps",
+                          "path": "output.words"
+                        },
+                        "omit_if_missing": true
+                      },
+                      "aspect": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "edit#fix",
+                          "from": "steps",
+                          "path": "output.cuts.0.aspect"
+                        }
+                      },
+                      "database": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "read-records#rows",
+                          "from": "steps",
+                          "path": "output.database"
+                        }
+                      },
+                      "geometry": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "edit#fix",
+                          "from": "steps",
+                          "path": "output.geometry"
+                        },
+                        "omit_if_missing": true
+                      },
+                      "timeline": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "edit#fix",
+                          "from": "steps",
+                          "path": "output.timeline"
+                        },
+                        "omit_if_missing": true
+                      },
+                      "words_folder": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "literal",
+                          "value": null
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.coalesce",
+                            "args": {
+                              "values": [
+                                {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "edit#fix",
+                                    "from": "steps",
+                                    "path": "output.words_folder"
+                                  },
+                                  "omit_if_missing": true
+                                },
+                                {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "edit#answer",
+                                    "from": "steps",
+                                    "path": "output.words_folder"
+                                  },
+                                  "omit_if_missing": true
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      "format_reference": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "format#answer",
+                          "from": "steps",
+                          "path": "output.format_reference"
+                        },
+                        "omit_if_missing": true
+                      },
+                      "piece_picture_format": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "piece-format#read",
+                          "from": "steps",
+                          "path": "output.picture_format"
+                        },
+                        "omit_if_missing": true
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "resolve_nested_bindings": true
+          },
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": 0
+            },
+            "transform": [
+              {
+                "op": "op:core.coalesce",
+                "args": {
+                  "values": [
+                    {
+                      "cut": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "literal",
+                          "value": null
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.coalesce",
+                            "args": {
+                              "values": [
+                                {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "checks#reversion-preview",
+                                    "from": "steps",
+                                    "path": "output.cut"
+                                  },
+                                  "omit_if_missing": true
+                                }
+                              ]
+                            }
+                          }
+                        ],
+                        "resolve_nested_bindings": true
+                      },
+                      "run": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "start",
+                          "path": "start_id"
+                        }
+                      },
+                      "edit": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "edit#fix",
+                          "from": "steps",
+                          "path": "output.edit"
+                        },
+                        "omit_if_missing": true
+                      },
+                      "spec": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "edit#fix",
+                          "from": "steps",
+                          "path": "output.spec"
+                        },
+                        "omit_if_missing": true
+                      },
+                      "beats": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "script#answer",
+                          "from": "steps",
+                          "path": "output.beats"
+                        }
+                      },
+                      "piece": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "checks#piece",
+                          "from": "steps",
+                          "path": "output.rows.0.timeline"
+                        },
+                        "omit_if_missing": true
+                      },
+                      "words": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "edit#fix",
+                          "from": "steps",
+                          "path": "output.words"
+                        },
+                        "omit_if_missing": true
+                      },
+                      "aspect": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "literal",
+                          "value": null
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.coalesce",
+                            "args": {
+                              "values": [
+                                {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "edit#fix",
+                                    "from": "steps",
+                                    "path": "output.cuts.0.aspect"
+                                  },
+                                  "omit_if_missing": true
+                                },
+                                {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "edit#answer",
+                                    "from": "steps",
+                                    "path": "output.cuts.0.aspect"
+                                  },
+                                  "omit_if_missing": true
+                                }
+                              ]
+                            }
+                          }
+                        ],
+                        "resolve_nested_bindings": true
+                      },
+                      "database": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "literal",
+                          "value": null
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.coalesce",
+                            "args": {
+                              "values": [
+                                {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "read-records#rows",
+                                    "from": "steps",
+                                    "path": "output.database"
+                                  },
+                                  "omit_if_missing": true
+                                },
+                                {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "from": "input",
+                                    "path": "database"
+                                  },
+                                  "omit_if_missing": true
+                                }
+                              ]
+                            }
+                          }
+                        ],
+                        "resolve_nested_bindings": true
+                      },
+                      "geometry": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "edit#fix",
+                          "from": "steps",
+                          "path": "output.geometry"
+                        },
+                        "omit_if_missing": true
+                      },
+                      "timeline": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "edit#fix",
+                          "from": "steps",
+                          "path": "output.timeline"
+                        },
+                        "omit_if_missing": true
+                      },
+                      "files_read": {
+                        "prefix": "checks",
+                        "cap_bytes": 170000000
+                      },
+                      "files_labels": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "input",
+                          "path": "files_labels"
+                        },
+                        "omit_if_missing": true
+                      },
+                      "words_folder": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "literal",
+                          "value": null
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.coalesce",
+                            "args": {
+                              "values": [
+                                {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "edit#fix",
+                                    "from": "steps",
+                                    "path": "output.words_folder"
+                                  },
+                                  "omit_if_missing": true
+                                },
+                                {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "edit#answer",
+                                    "from": "steps",
+                                    "path": "output.words_folder"
+                                  },
+                                  "omit_if_missing": true
+                                }
+                              ]
+                            }
+                          }
+                        ],
+                        "resolve_nested_bindings": true
+                      },
+                      "chosen_format": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "format#answer",
+                          "from": "steps",
+                          "path": "output.chosen_format"
+                        },
+                        "omit_if_missing": true
+                      },
+                      "version_preview": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "checks#reversion-preview",
+                          "from": "steps",
+                          "path": "output.version_preview"
+                        },
+                        "omit_if_missing": true
+                      },
+                      "format_reference": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "format#answer",
+                          "from": "steps",
+                          "path": "output.format_reference"
+                        },
+                        "omit_if_missing": true
+                      },
+                      "piece_picture_format": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "piece-format#read",
+                          "from": "steps",
+                          "path": "output.picture_format"
+                        },
+                        "omit_if_missing": true
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "resolve_nested_bindings": true
+          }
+        }
+      ]
+    },
+    {
+      "step": "checks#reverdicts",
+      "original_step_sha256": "d7ea4af71e3f7355025795038bc87780f3dc75a5cf28d2a6f6775955e6926ba3",
+      "corrected_step_sha256": "25635737edc4e8cb52d8d7396be0ca38236621a5e33232386455bdfe1517aa78",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "params",
+            "1"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "key": "edit#answer",
+              "from": "steps",
+              "path": "output.made"
+            },
+            "transform": [
+              {
+                "op": "op:core.stringify",
+                "args": {
+                  "format": "json"
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": null
+            },
+            "transform": [
+              {
+                "op": "op:core.coalesce",
+                "args": {
+                  "values": [
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "key": "edit#fix",
+                        "from": "steps",
+                        "path": "output.made"
+                      },
+                      "omit_if_missing": true
+                    },
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "key": "edit#answer",
+                        "from": "steps",
+                        "path": "output.made"
+                      },
+                      "omit_if_missing": true
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.stringify",
+                "args": {
+                  "format": "json"
+                }
+              }
+            ],
+            "resolve_nested_bindings": true
+          }
+        }
+      ]
+    },
+    {
+      "edges_changed": [
+        {
+          "before": {
+            "to": "checks#regather",
+            "from": "edit#fix#keep",
+            "kind": "always"
+          },
+          "after": {
+            "to": "checks#reversion-preview",
+            "from": "edit#fix#keep",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "to": "checks#regather",
+            "from": "checks#reversion-preview",
+            "kind": "always"
+          }
+        }
+      ]
+    }
+  ]
+}

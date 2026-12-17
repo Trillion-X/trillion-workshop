@@ -1,0 +1,44 @@
+{
+  "recipe": "workflow:make-one-piece-checks",
+  "source_key": "checks_programs_run_from_their_file",
+  "version": 1,
+  "why": "Task t8k-workflow-cannot-be-skipped and finding-code-in-rows-untested (run 1797517729-17257998799000, Dec 17 2026): checks#gather (57 KB of Python) and checks#version-preview lived only inside the row, and the fix round's checks#regather had drifted to an older 23 KB copy that could not measure a version. Both programs move byte for byte to the person's own hooks lib (.claude/hooks/lib/gather_what_a_versions_checks_measure.py, make_a_versions_check_preview.py; they name the person's databases and folders, so they stay private), where they are tested, and both steps run the file, so the fix round runs the very same programs.",
+  "steps": [
+    {
+      "step": "checks#gather",
+      "original_step_sha256": "478d3615b8639d941ae347b3ed9d444bc9bfff7fd255d02710e28a257768adec",
+      "corrected_step_sha256": "b854ea6d0c55ea5a6cb492035aa6763092d23a875734f453999a81ebeeb2e8ab",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "\"\"\"checks#gather of workflow:make-one-piece-checks, run directly on this computer (stdin =",
+          "text_through": "ame_note, 'motion': motion, **lip_out}))",
+          "text_after": "import os, sys\nlib = os.path.expanduser('~/dev/ai-command-center/.claude/hooks/lib')\nos.execv(sys.executable, [sys.executable, '-I', os.path.join(lib, 'committed_hooks.py'), os.path.join(lib, 'gather_what_a_versions_checks_measure.py')])"
+        }
+      ]
+    },
+    {
+      "step": "checks#version-preview",
+      "original_step_sha256": "9e8d8f9cb44bd22cd08cc954c61d15eb4d10bbd40229fe38b64ff88b876703f7",
+      "corrected_step_sha256": "49c63ca93d3edcffb13f6428d93377e570cf8bed9290ef6f249c96af2e90de7a",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "\"\"\"checks#version-preview of workflow:make-one-piece-checks, run directly on this computer",
+          "text_through": "not_made'), 'flat': made.get('flat')}}))",
+          "text_after": "import os, sys\nlib = os.path.expanduser('~/dev/ai-command-center/.claude/hooks/lib')\nos.execv(sys.executable, [sys.executable, '-I', os.path.join(lib, 'committed_hooks.py'), os.path.join(lib, 'make_a_versions_check_preview.py')])"
+        }
+      ]
+    }
+  ]
+}
