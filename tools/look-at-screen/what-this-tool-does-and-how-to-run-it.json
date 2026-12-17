@@ -357,6 +357,266 @@
           "source": "The passive window picture of tools/check-every-screen-at-every-width (window-picture.mjs, list-windows.py), made a row of its own 2026-11-21: the window list moved from a Python Quartz binding to the system's own JavaScript for Automation, so it needs no program beyond those see-the-screen already allows"
         }
       }
+    },
+    {
+      "id": "package::look-at-screen::tool::look-at-a-device",
+      "address": "package::look-at-screen::tool::look-at-a-device",
+      "path": [
+        "current-item",
+        "published-record"
+      ],
+      "payload": {
+        "uses_tools": [
+          "trillion-workshop/browse-and-upload-my-files",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/records-door",
+          "trillion-workshop/workflows"
+        ],
+        "kind": "ai-tool-descriptor",
+        "id": "tool:look-at-a-device",
+        "status": "active",
+        "label": "Look at a device",
+        "job": "See what one of the person's devices shows or sees now, given the device as a row: one still of its screen or its camera (an iPhone, this Mac, any kind a row in read-data/device-senses.json names), with every secret line painted out before anyone sees it. Says plainly when the device cannot be read now and what would make it readable.",
+        "description": "Runs on the person's own Mac. Takes `device`, the device as a row ({ kind, ...its facts }, such as { kind: \"iphone\", camera_name, tunnel_address, rsd_port }), and `sense` (screen, the default, or camera). The row for that kind and sense in read-data/device-senses.json names the program that takes one still (screencapture, ffmpeg from AVFoundation, pymobiledevice3 over the phone's CoreDevice tunnel), its arguments filled from the device's facts by name with no shell, and the longest it may take. A fact that is missing or starts with - is refused before anything runs. The still is masked by the one resident masker (do-work/resident-masker.mjs) before it is made smaller and returned with its width, height, media type and base64 bytes. A kind or sense with no row, a program that fails or times out, or a program that makes no picture is answered in the row's own words with no picture. Nothing is opened, raised or focused on the Mac's screen, and the folder the still is made in is removed before the run ends. A new kind of device is a new row, never new code.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "device"
+          ],
+          "properties": {
+            "computer": {
+              "type": "object",
+              "description": "The capabilities this tool needs, each named with what the person grants it.",
+              "required": [
+                "see-the-screen",
+                "use-the-camera",
+                "see-connected-devices",
+                "start-a-program"
+              ],
+              "properties": {
+                "see-the-screen": {
+                  "type": "object",
+                  "properties": {}
+                },
+                "use-the-camera": {
+                  "type": "object",
+                  "properties": {}
+                },
+                "see-connected-devices": {
+                  "type": "object",
+                  "properties": {}
+                },
+                "start-a-program": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            },
+            "device": {
+              "type": "object",
+              "required": [
+                "kind"
+              ],
+              "description": "The device as a row: its kind (a kind read-data/device-senses.json names) and the facts that row needs, such as camera_name, tunnel_address and rsd_port"
+            },
+            "sense": {
+              "type": "string",
+              "enum": [
+                "screen",
+                "camera"
+              ],
+              "description": "Its screen (the default) or its camera"
+            },
+            "long_edge": {
+              "type": "number",
+              "minimum": 200,
+              "maximum": 1600
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "properties": {
+            "looked_at": {
+              "type": "string"
+            },
+            "device": {
+              "type": "string"
+            },
+            "sense": {
+              "type": "string"
+            },
+            "said": {
+              "type": "string"
+            },
+            "cannot": {
+              "type": "string"
+            },
+            "error": {
+              "type": "string"
+            },
+            "picture": {
+              "type": "object",
+              "required": [
+                "width",
+                "height",
+                "media_type",
+                "base64"
+              ],
+              "properties": {
+                "width": {
+                  "type": "integer"
+                },
+                "height": {
+                  "type": "integer"
+                },
+                "media_type": {
+                  "type": "string"
+                },
+                "base64": {
+                  "type": "string"
+                },
+                "masked": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "invoke": {
+          "kind": "computer",
+          "capabilities": [
+            "see-the-screen",
+            "use-the-camera",
+            "see-connected-devices",
+            "start-a-program"
+          ],
+          "workdir": "/opt/look-at-screen",
+          "stdout": "json",
+          "run": [
+            "node",
+            "/opt/workflows/do-work/run-a-function.mjs",
+            "/opt/look-at-screen/do-work/look-at-screen.mjs",
+            "lookAtADevice"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "look-at-screen",
+                "paths": [
+                  "do-work",
+                  "read-data"
+                ],
+                "at": "/opt/look-at-screen"
+              },
+              {
+                "package": "workflows",
+                "paths": [
+                  "do-work/run-a-function.mjs"
+                ],
+                "at": "/opt/workflows"
+              },
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/content-identity"
+              },
+              {
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
+                "paths": [
+                  "LICENSE",
+                  "package.json",
+                  "blake3.js",
+                  "blake2.js",
+                  "_blake.js",
+                  "_md.js",
+                  "_u64.js",
+                  "utils.js"
+                ],
+                "at": "/opt/node_modules/@noble/hashes"
+              },
+              {
+                "package": "browse-and-upload-my-files",
+                "paths": [
+                  "built-stored-bytes/content-chunks/content_chunks.js",
+                  "do-work/content-chunks.mjs",
+                  "do-work/namespace-client.mjs",
+                  "do-work/send-a-file-to-a-namespace.mjs",
+                  "do-work/send-retry.mjs",
+                  "do-work/send-window.mjs",
+                  "do-work/shared-file-reference.mjs",
+                  "send-settings.json"
+                ],
+                "at": "/opt/browse-and-upload-my-files"
+              },
+              {
+                "package": "browse-and-upload-my-files",
+                "paths": [
+                  "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
+                ],
+                "at": "/opt/browse-and-upload-my-files"
+              },
+              {
+                "package": "records-door",
+                "paths": [
+                  "read-data/large-file.json",
+                  "read-data/raw-pieces.mjs"
+                ],
+                "at": "/opt/records-door"
+              },
+              {
+                "package": "workflows",
+                "paths": [
+                  "read-data/host-actions.mjs",
+                  "read-data/large-file.json",
+                  "read-data/whole-file.mjs"
+                ],
+                "at": "/opt/workflows"
+              }
+            ]
+          }
+        },
+        "result_selector": "$.result",
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "device": {
+                "kind": "a kind no row names"
+              }
+            },
+            "output_selector": "$.said",
+            "contains": "No row"
+          },
+          {
+            "kind": "needs-a-machine",
+            "requires": "macOS with the device reachable (an iPhone paired over CoreDevice, unlocked once so its developer disk image mounts, for its screen; Continuity Camera for its camera), Camera and Screen Recording granted to the app that runs the tool, and ffmpeg and pymobiledevice3 on its program list",
+            "proved_on": null
+          }
+        ],
+        "needs": {
+          "expected_seconds": 20,
+          "network_egress": false
+        },
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "maker": "maker:look-at-screen",
+        "provenance": {
+          "source": "Asked Dec 17 2026: every capability is a Workshop tool that takes its devices as rows; a public post showed an AI reading an iPhone screen and camera. Added to tools/look-at-screen so every frame from every device passes the same resident masker."
+        }
+      }
     }
   ]
 }
