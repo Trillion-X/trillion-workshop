@@ -243,3 +243,11 @@ test('a login its provider refuses rests at once, keeps one board finding and ru
   await Promise.all(fixed.runs);
   assert.deepEqual(calls.filter(([path]) => path === '/findings/settle').map(([, body]) => body.id), ['finding-ai-login-refused-macbook-pro-3-login-5']);
 });
+
+test('every Claude login resting does not stop the taker: the next AI in the order is the one that takes the work', () => {
+  const resting = { 'login-5': LATER, 'login-1': SOONER };
+  const both = { ...settings, ai_order: ['claude', 'codex'], resting, resting_because: { 'login-5': 'five', 'login-1': 'one' } };
+  assert.deepEqual(restOf(both, 'claude', NOW), { until: SOONER, because: 'one', login: 'login-1' });
+  assert.equal(restOf(both, 'codex', NOW), null, 'Claude resting is no rest of Codex');
+  assert.equal(chosenAi(both, NOW).id, 'codex');
+});
