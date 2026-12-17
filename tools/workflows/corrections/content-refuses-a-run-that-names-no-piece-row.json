@@ -1,0 +1,345 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-one-piece-of-content-from-audience-to-publish",
+  "source_key": "content_refuses_a_run_that_names_no_piece_row",
+  "why": "A content run was started with no piece_id and no predecessor_run. piece-format#sql passed it (its first CASE arm returned NULL for that case), so the run answered audience through b-roll for nearly four hours, and only edit#prior-cut found that no piece row carried facts.picture_format; its on_failure step edit#prior-cut#unread then printed one literal sentence about a predecessor run the run never named (run 1797516309-88211072362000, Dec 17 2026). A content run can only build its cut for a piece row whose facts.picture_format is the pursuit's approved frame (grade_rule:an-edit-reads-what-it-needs-from-the-piece-row). Now piece-format#sql, the run's first read of the piece, refuses a run that names no piece row and says exactly that and how to keep one; its picture_format output no longer branches on piece_id, since every passing run names one; edit#prior-cut#unread carries edit#prior-cut's own exit words, the way film#unjudged-1 carries film#run-1's error; and the piece_id description no longer says Optional. The same single guess sat in five more fail steps behind on_failure edges of this recipe (buyer-words#unread, script#template-unavailable, edit#buyer-words#unread, checks#buyer-words#unread, checks#verdicts-unkept): each keeps its guidance and now adds the step's own error after it, so no failure step of this recipe speaks for a cause it did not see. Runs already started keep their own definition (method run 1797531077-88800946070000).",
+  "input_schema": {
+    "original_sha256": "e6f1b1738a1b9de06aeb8e76ee28cbedff93fec6e62a11988a4c9228772238ea",
+    "corrected_sha256": "353a1ae29156cd7adefc2d031b4577e6e37c79a44e4ade52a1834519e9d416a9",
+    "changes": [
+      {
+        "path": [
+          "properties",
+          "piece_id",
+          "description"
+        ],
+        "value_before": "Optional exact existing piece ID from the pursuit’s things in input.database. The edit and checks use its already-approved picture format.",
+        "value_after": "The exact existing piece ID from the pursuit’s things in input.database (kind piece) whose facts.picture_format carries the pursuit's approved frame and encoding; keep that row first through workflow:keep-a-thing. A run that names no piece is refused at piece-format#sql. The edit and checks use its approved picture format."
+      }
+    ]
+  },
+  "steps": [
+    {
+      "step": "piece-format#sql",
+      "original_step_sha256": "ebd0717a68d48a2ef29533f9ec5a376ec289f2d7352ae94e0f1ea37173de4a2e",
+      "corrected_step_sha256": "ba546a87eb9188dd0f1cd723803ab94d38bbc77bbcddfcb4d36cbb9fb26ffb91",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "sql"
+          ],
+          "text_before": "WHEN piece_id IS NULL AND predecessor_run IS NULL THEN NULL\n",
+          "text_after": "WHEN piece_id IS NULL AND predecessor_run IS NULL THEN 'This run names no piece row with facts.picture_format, so its edit could not build a cut. Keep the piece row first through workflow:keep-a-thing (things kind piece, state working, facts.picture_format with the pursuit''s approved frame and encode, its owner, its piece and an approved state, plus format_reference, script_beats and filmed_points), then start this run with piece_id naming it. Nothing was made.'\n"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "sql"
+          ],
+          "text_before": "CASE WHEN error IS NULL AND piece_id IS NOT NULL THEN",
+          "text_after": "CASE WHEN error IS NULL THEN"
+        }
+      ]
+    },
+    {
+      "step": "edit#prior-cut#unread",
+      "inside": "workflow:make-one-piece-edit",
+      "original_step_sha256": "17b3799b4cfe76454fa0f328efd3c3607792d6b123fd5fca9a77d98391aa83d5",
+      "corrected_step_sha256": "c5592798c0f3f2374a2bdaf88f87d021cd70115d63d7a374a8d076d3b4e84b24",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "error"
+          ],
+          "value_before": "This run names a predecessor (predecessor_run) whose cut could not be read here: continue the cut on the computer that holds that run, or give prior_cut {cut_identity, edl, edl_identity, piece}, then run again. A continuation is never rebuilt from the beats.",
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": 0
+            },
+            "transform": [
+              {
+                "op": "op:core.concat",
+                "args": {
+                  "values": [
+                    "The edit found no cut to continue and could not build one; edit#prior-cut stopped with: ",
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "key": "edit#prior-cut",
+                        "from": "steps",
+                        "path": "error"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.stringify",
+                          "args": {
+                            "format": "json"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "resolve_nested_bindings": true
+          }
+        }
+      ]
+    },
+    {
+      "step": "buyer-words#unread",
+      "original_step_sha256": "aa14547955f6a6da62102f8d755683f4fa6f372da5ee5a3e17377d5c103787d8",
+      "corrected_step_sha256": "a0436659045c8bd90a151db76b1f3a2a2093353fd8dbde14ab51ed7a2e113d93",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "error"
+          ],
+          "value_before": "The buyer's words could not be read: give the pursuit's own database as database (or buyer_words_store, with credential_name or database), and audience when the store holds more than one, then run again.",
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": 0
+            },
+            "transform": [
+              {
+                "op": "op:core.concat",
+                "args": {
+                  "values": [
+                    "The buyer's words could not be read: give the pursuit's own database as database (or buyer_words_store, with credential_name or database), and audience when the store holds more than one, then run again.",
+                    " The step stopped with: ",
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "key": "buyer-words",
+                        "from": "steps",
+                        "path": "error"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.stringify",
+                          "args": {
+                            "format": "json"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "resolve_nested_bindings": true
+          }
+        }
+      ]
+    },
+    {
+      "step": "script#template-unavailable",
+      "original_step_sha256": "d4840d5efdb1465fa080f9660dfed27b17fcafde8a9ea52e686e48de6481c712",
+      "corrected_step_sha256": "f4bd2600a0614ac040f2d9541542117a9aa044fcd5d14acf36e8ab60dbe67392",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "error"
+          ],
+          "value_before": "The native reference completion check did not run successfully. Keep this script unfinished, repair the named tool or evidence dependency, and recheck the same final words.",
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": 0
+            },
+            "transform": [
+              {
+                "op": "op:core.concat",
+                "args": {
+                  "values": [
+                    "The native reference completion check did not run successfully. Keep this script unfinished, repair the named tool or evidence dependency, and recheck the same final words.",
+                    " The step stopped with: ",
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "key": "script#template-check",
+                        "from": "steps",
+                        "path": "error"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.stringify",
+                          "args": {
+                            "format": "json"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "resolve_nested_bindings": true
+          }
+        }
+      ]
+    },
+    {
+      "step": "edit#buyer-words#unread",
+      "inside": "workflow:make-one-piece-edit",
+      "original_step_sha256": "a0055460ca8a66f6a9048575267d9ae7b73cb4cc28ea5b895be5abc06c38704e",
+      "corrected_step_sha256": "92b07b958e42a574a57f14d9758bb638f2d2d86f9753f6b8a7507e58e922a72d",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "error"
+          ],
+          "value_before": "The buyer's words could not be read: give the pursuit's own database as database (or buyer_words_store, with credential_name or database), and audience when the store holds more than one, then run again.",
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": 0
+            },
+            "transform": [
+              {
+                "op": "op:core.concat",
+                "args": {
+                  "values": [
+                    "The buyer's words could not be read: give the pursuit's own database as database (or buyer_words_store, with credential_name or database), and audience when the store holds more than one, then run again.",
+                    " The step stopped with: ",
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "key": "edit#buyer-words",
+                        "from": "steps",
+                        "path": "error"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.stringify",
+                          "args": {
+                            "format": "json"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "resolve_nested_bindings": true
+          }
+        }
+      ]
+    },
+    {
+      "step": "checks#buyer-words#unread",
+      "inside": "workflow:make-one-piece-checks",
+      "original_step_sha256": "2dc2caa461e056bd6d9711bab150ac3228085fd4204642aa19e8298f63e56d83",
+      "corrected_step_sha256": "860ba7934a674e61f23875022d14c3abca7141fb98a07f37de0ef16cc9bc510e",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "error"
+          ],
+          "value_before": "The buyer's words could not be read: give the pursuit's own database as database (or buyer_words_store, with credential_name or database), and audience when the store holds more than one, then run again.",
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": 0
+            },
+            "transform": [
+              {
+                "op": "op:core.concat",
+                "args": {
+                  "values": [
+                    "The buyer's words could not be read: give the pursuit's own database as database (or buyer_words_store, with credential_name or database), and audience when the store holds more than one, then run again.",
+                    " The step stopped with: ",
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "key": "checks#buyer-words",
+                        "from": "steps",
+                        "path": "error"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.stringify",
+                          "args": {
+                            "format": "json"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "resolve_nested_bindings": true
+          }
+        }
+      ]
+    },
+    {
+      "step": "checks#verdicts-unkept",
+      "inside": "workflow:make-one-piece-checks",
+      "original_step_sha256": "58f37dfe4a246d0da13e56f0d6f1b1f8cafaa41b8fcd0608d1934a0ba0aaf36d",
+      "corrected_step_sha256": "934ef46928677e17e6f3ac444a6a52e0fb46d1f06478a66470f7c4a9a88bfa40",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "error"
+          ],
+          "value_before": "the required checks' verdicts could not be written to the store's piece_check_verdicts; the piece cannot pass piece_gate",
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": 0
+            },
+            "transform": [
+              {
+                "op": "op:core.concat",
+                "args": {
+                  "values": [
+                    "the required checks' verdicts could not be written to the store's piece_check_verdicts; the piece cannot pass piece_gate",
+                    " The step stopped with: ",
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "key": "checks#verdicts",
+                        "from": "steps",
+                        "path": "error"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.stringify",
+                          "args": {
+                            "format": "json"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "resolve_nested_bindings": true
+          }
+        }
+      ]
+    }
+  ]
+}
