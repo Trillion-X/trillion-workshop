@@ -416,8 +416,9 @@ function overlayAt(rows, name, index) {
  * {assets, root, settings, spec}. The renderer, the look and the caption style are the project's own; this adds the edit's
  * safe_zone, as spec.safe_zone, so every caption box is placed inside it, and the edit's clip geometry as it stands at this operation,
  * as spec.geometry (with geometry_at_s, where the layer starts on the cut), so each box is placed by the framing of the shot under it:
- * centred on the canvas always, and in a bar on a shot fitted with bars. Before drawing, every boxed_words caption must say as many
- * words as it times and end inside the cut.
+ * centred on the canvas always, and in a bar on a shot fitted with bars. Any pinned overlay request is drawn this way (captions, an end
+ * card, a lower third): before drawing, every boxed_words caption must say as many words as it times, and every event that names its
+ * end (out, else until) must end inside the cut.
  */
 /** A span's length in seconds: its frames at the edit's rate, else its duration, else out minus in. */
 function lengthOfSpan(segment, rate) {
@@ -435,14 +436,20 @@ function drawCaptions(edl, captions, index, context, part = null) {
   const asked = JSON.parse(readFileSync(request.path, 'utf8'));
   if (!object(asked) || !object(asked.spec) || !Array.isArray(asked.spec.events)) refuse(`${label}.request must be an overlay request with spec.events.`);
   const length = timelineOfEdit(edl).length_s, rate = declaredFramesPerSecond(edl.encode) ?? 30;
-  const lines = asked.spec.events.filter(event => event?.type === 'boxed_words');
-  if (!lines.length) refuse(`${label}.request.spec has no boxed_words caption.`);
-  for (const line of lines) {
-    const words = typeof line.text === 'string' ? line.text.trim().split(/\s+/).length : -1;
-    if (!Array.isArray(line.times) || !Array.isArray(line.ends) || line.times.length !== words || line.ends.length !== words) refuse(`${label}: caption ${line.id ?? '?'} must time each of its words (times and ends).`);
-    // A partial overlay (add-overlay) plays from part.start, so its captions end inside what is left of the cut after it.
-    const room = length - (part?.start ?? 0);
-    if (!finite(line.out) || line.out > room + 1 / rate) refuse(`${label}: caption ${line.id ?? '?'} ends after the cut (${length} s).`);
+  if (!asked.spec.events.length) refuse(`${label}.request.spec.events is empty; there is nothing to draw.`);
+  // A partial overlay (add-overlay) plays from part.start, so its events end inside what is left of the cut after it.
+  const room = length - (part?.start ?? 0);
+  for (const event of asked.spec.events) {
+    if (!object(event)) refuse(`${label}.request.spec.events holds an entry that is not an event.`);
+    if (event.type === 'boxed_words') {
+      const words = typeof event.text === 'string' ? event.text.trim().split(/\s+/).length : -1;
+      if (!Array.isArray(event.times) || !Array.isArray(event.ends) || event.times.length !== words || event.ends.length !== words) refuse(`${label}: caption ${event.id ?? '?'} must time each of its words (times and ends).`);
+      if (!finite(event.out)) refuse(`${label}: caption ${event.id ?? '?'} names no out.`);
+    }
+    // The renderer ends an event at its out, or at its until for the events that hold until a time; one that names neither lasts the spec.
+    const end = event.out ?? event.until;
+    if (end === undefined) continue;
+    if (!finite(end) || end > room + 1 / rate) refuse(`${label}: ${event.type === 'boxed_words' ? 'caption' : 'event'} ${event.id ?? '?'} ends after the cut (${length} s).`);
   }
   if (part) {
     if (finite(asked.spec.duration_s) && asked.spec.duration_s + part.start > length + 1 / rate) refuse(`${label}: the spec lasts ${asked.spec.duration_s} s from ${part.start} s, past the cut's ${length} s.`);
