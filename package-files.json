@@ -74388,6 +74388,13 @@
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "read-data/sql-here.json"
+   ],
+   "at": "/opt/run-sql-in-my-database"
+  },
+  {
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
@@ -74449,6 +74456,13 @@
    "at": "/opt/plan-tasks-and-todo-lists"
   },
   {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/sql-reader.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
+  },
+  {
    "package": "workflows",
    "paths": [
     "read-data/answer-schema.mjs"
@@ -74460,20 +74474,6 @@
     "node_modules/@noble/hashes"
    ],
    "at": "/opt/node_modules/@noble/hashes"
-  },
-  {
-   "package": "run-sql-in-my-database",
-   "paths": [
-    "read-data/sql-here.json"
-   ],
-   "at": "/opt/run-sql-in-my-database"
-  },
-  {
-   "package": "run-sql-in-my-database",
-   "paths": [
-    "do-work/sql-reader.mjs"
-   ],
-   "at": "/opt/run-sql-in-my-database"
   }
  ],
  "tool:take-me-there": [
