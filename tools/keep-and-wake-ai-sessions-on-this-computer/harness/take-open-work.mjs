@@ -25,8 +25,9 @@
 //      anything runs, a task with a record is never planned again, and the account's take-by-id is the claim.
 //   2. A run starts only while the computer has headroom, measured at the pass: the load average of the last minute per
 //      core below headroom.most_load_per_core and free memory at least headroom.least_free_memory_bytes (settings, the
-//      computer's row overrides them). A pass starts at most one run, since the load average cannot yet show a run the
-//      same pass started; the next pass measures again. What the person said themselves goes first, newest first. What
+//      computer's row overrides them). A pass starts every run the measured headroom holds at the measured footprint of
+//      a run, and none while the system's memory pressure is above the levels headroom.start_at_memory_pressure names,
+//      read again before each start. What the person said themselves goes first, newest first. What
 //      they said themselves is decided by src/own-work.mjs: an arrival from the person, or a priority at or above
 //      src/inbound-words.json from_person, whatever priority the rule that handed it gave it.
 //   2a. A workflow step (a task whose id starts with tasks.step_task_prefix) that carries no asks is never started: no AI
@@ -249,8 +250,24 @@ export function tasksThisWorkerMayTake(settings, ids) {
 export const unaskedStep = (item, settings) => Boolean(item?.task) && typeof settings.tasks?.step_task_prefix === 'string'
   && String(item.handoff_id ?? '').startsWith(settings.tasks.step_task_prefix) && !(item.asks && Object.keys(item.asks).length);
 
-/** The computer's headroom now: the load average of the last minute per core and the free memory in bytes. */
-export const measureHeadroom = () => ({ load_per_core: loadavg()[0] / availableParallelism(), free_memory_bytes: freemem() });
+/** The memory pressure level the operating system itself acts on, read now (macOS kern.memorystatus_vm_pressure_level:
+ * 1 normal, 2 warn, 4 critical), or null where the system reports none. */
+export function readMemoryPressure({ read = () => execFileSync('sysctl', ['-n', 'kern.memorystatus_vm_pressure_level'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }) } = {}) {
+  try { const level = Number.parseInt(String(read()).trim(), 10); return Number.isInteger(level) ? level : null; } catch { return null; }
+}
+
+/** The computer's headroom now: the load average of the last minute per core, the free memory in bytes and the memory
+ * pressure level (readMemoryPressure). */
+export const measureHeadroom = () => ({ load_per_core: loadavg()[0] / availableParallelism(), free_memory_bytes: freemem(), memory_pressure: readMemoryPressure() });
+
+/** Why the memory pressure holds every start back now ('memory pressure warn', named from headroom.memory_pressure_levels),
+ * or null when a run may start: the level is one of headroom.start_at_memory_pressure, or none was read, or the computer's
+ * settings name no allowed level. Pure. */
+export function memoryPressureHolds(level, limits) {
+  const allowed = limits?.start_at_memory_pressure;
+  if (!Array.isArray(allowed) || !Number.isInteger(level) || allowed.includes(level)) return null;
+  return `memory pressure ${limits.memory_pressure_levels?.[String(level)] ?? `level ${level}`}`;
+}
 
 /** What one run of this taker costs the computer, measured now: the mean resident memory (bytes) and CPU (as load per core)
  * of the process trees of the runs going now (`pids`, each with every descendant), from one `ps` table. Null when none of
@@ -760,6 +777,7 @@ export function plan({ open, agents, settings, started, headroom, footprint = nu
   // src/inbound-words.json from_person) goes first (takingOrder).
   const own = isOwnWork;
   const hasRoom = hasHeadroom(headroom, settings.headroom);
+  const pressureHeld = memoryPressureHolds(headroom.memory_pressure, settings.headroom);
   const cap = settings.max_concurrent ?? Infinity;
   if (cap !== Infinity && (!Number.isInteger(cap) || cap < 0)) throw new Error('max_concurrent must be a nonnegative integer.');
   // Started receipts outlive the helper. Recovery has already marked dead workers ended, so a still-open receipt
@@ -904,10 +922,10 @@ export function plan({ open, agents, settings, started, headroom, footprint = nu
   const remaining = { ...headroom };
   let batchRunning = running;
   for (const job of ready) {
-    const why = !hasRoom ? 'the computer has no headroom now'
+    const why = pressureHeld ?? (!hasRoom ? 'the computer has no headroom now'
       : !job.giver_waits && batchRunning >= cap ? 'this computer is already running its allowed tasks'
       : footprint ? (oneMoreFits(remaining, footprint, settings.headroom) ? null : 'the computer has no headroom for one more run now')
-      : start.length ? 'no run is measured on this computer yet, so one starts and the next pass measures it' : null;
+      : start.length ? 'no run is measured on this computer yet, so one starts and the next pass measures it' : null);
     if (why) { leave(why); continue; }
     start.push(job);
     if (!job.giver_waits) batchRunning += 1;
@@ -1603,6 +1621,11 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
   };
   let connectionChecked = null;
   for (const job of planned.start) {
+    // The memory pressure is read again before each start, as runs started this pass may have raised it: at any level the
+    // settings do not start at (headroom.start_at_memory_pressure), this start waits, the runs going finish, and the log
+    // names the level, never a silent skip. A later pass starts it once the level is back.
+    const pressureNow = memoryPressureHolds(measure().memory_pressure, settings.headroom);
+    if (pressureNow) { log({ did: 'start held back', because: pressureNow, ai: job.ai_id, handoff_id: job.handoff_id }); continue; }
     job.attempt = attempts.get(job.handoff_id) ?? 1;
     job.executor_starts = executions.get(job.handoff_id) ?? 0;
     // A later attempt may need a larger context/model for the same exact chat.
