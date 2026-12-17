@@ -551,6 +551,35 @@ test('a content-addressed target is judged at plan: a rule that fails on it is r
   } finally { await fake.close(); }
 });
 
+test('a settled task target is judged as unchanging: a rule that fails on its result is refused, and a saved one may be replaced', async () => {
+  // The target is a finished step task: its answer is its result, so a rule on answer.done can never hold while it stays Done.
+  const STEP = { id: `${TASK}step-finished`, type: 'calendar-task', value: { id: `${TASK}step-finished`, status: 'Done', result: { done: true } } };
+  const OPEN = { id: `${TASK}step-open`, type: 'calendar-task', value: { id: `${TASK}step-open`, status: 'In progress' } };
+  const { fake, store } = await account([...AIS, STEP, OPEN]);
+  try {
+    const outcome = 'Each version holds its own words and geometry';
+    const target = { type: 'calendar-task', id: STEP.id };
+    const wrong = { outcome, target, rules: [{ id: 'outcome', path: 'status', equals: ['Broken'] }] };
+    const right = { outcome, target, rules: [{ id: 'outcome', path: 'result.done', equals: [true] }] };
+    await give({ input: { as: 'ai:east', key: 'settled-target', description: outcome } }, { store: store(), now: at(0) });
+    const taken = await take({ input: { as: 'ai:north', id: `${TASK}settled-target` } }, { store: store(), now: at(1) });
+    const plan = { as: 'ai:north', id: taken.taken.id, taken_at: taken.taken.taken_at, action: 'plan' };
+    await assert.rejects(change({ input: { ...plan, acceptance: wrong } }, { store: store(), now: at(2) }), /acceptance can never hold: its target calendar-task record:calendar-task:step-finished is settled \(status Done\)/);
+
+    // A saved acceptance whose path names a field the settled task does not hold (answer.done) is replaced by its holder.
+    const row = fake.kept.get(taken.taken.id);
+    row.value = { ...row.value, acceptance: { outcome, target, rules: [{ id: 'outcome', path: 'answer.done', equals: [true] }] } };
+    await change({ input: { ...plan, acceptance: right } }, { store: store(), now: at(3) });
+    assert.deepEqual(task(fake, taken.taken.id).acceptance, right);
+
+    // A target task that can still change is not judged now: a saved acceptance on it stays the sender's.
+    const open = { outcome, target: { type: 'calendar-task', id: OPEN.id }, rules: [{ id: 'outcome', path: 'status', equals: ['Done'] }] };
+    const saved = fake.kept.get(taken.taken.id);
+    saved.value = { ...saved.value, acceptance: open };
+    await assert.rejects(change({ input: { ...plan, acceptance: right } }, { store: store(), now: at(4) }), /cannot replace the saved acceptance/);
+  } finally { await fake.close(); }
+});
+
 test('the sender edits waiting work in the shared action owner; unrelated callers cannot change its acceptance', async () => {
   const { fake, store } = await account();
   const id = `${TASK}edit`;
