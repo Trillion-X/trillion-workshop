@@ -2,6 +2,8 @@
 
 Checks that people can still do what they come to an app for. It walks journeys written as DATA in a real browser on the person's own computer, keeps the evidence (a picture per step with the touched control boxed and numbered, a log, a video per journey), and answers a report a coding agent can fix from. Run it again with the earlier report and it says which failures are fixed, which still fail and which are new.
 
+**Its place among the doors:** this tool is the `web` door of `tools/drive-the-screen/read-data/doors.json` (the cheapest ways into a running app, in order: API, web, accessibility, pixels). `measureDoors` in that tool says per app whether a web door is ready; use this tool when it is, and the accessibility or pixel door otherwise.
+
 The open-source counterpart of hosted "continual agent verification" services: the app is reached from the person's own computer, so local, VPN and Tailscale addresses need no tunnel, and the deciding agent is the AI that calls the tool, so the tool needs no model key.
 
 ## Files
