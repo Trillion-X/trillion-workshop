@@ -111,6 +111,17 @@ test("a speaker voice is said in its own row's language (Kokoro bm_george, Briti
   assert.equal(neutral[0].say.lang_code, settings.engines.find(engine => engine.id === 'kokoro').lang_code);
 });
 
+test('only the clone engine holds the one-model speech slot; a speaker engine (Kokoro) never does', async () => {
+  assert.equal(cloneEngine(settings).holds_the_model_slot, true);
+  assert.equal(settings.engines.find(engine => engine.id === 'kokoro').holds_the_model_slot, false);
+  const kokoro = [];
+  await sayHere({ text: 'Hello there.', voice: 'neutral', out: path.join(folder, 'slot-speaker.wav') }, { settings, person: personFromRows({}, settings), allowFallback: false, ask: modelFor([], kokoro) });
+  assert.equal(kokoro[0].say.holds_the_model_slot, false);
+  const ming = [];
+  await sayHere({ text: 'Hello there.', out: path.join(folder, 'slot-clone.wav') }, { settings, person: personWithOwn(), ask: modelFor([], ming) });
+  assert.equal(ming[0].say.holds_the_model_slot, true);
+});
+
 // One clone engine (speak.mjs invariant 7): Ming-3.0-TTS Tiny is the only engine that takes a reference, no Qwen engine
 // or fallback is left, and a voice row made before (engine qwen3-tts) is said with Ming from its own reference.
 test('exactly one engine takes a reference, it is Ming Tiny said one sentence a call, and no engine is Qwen', () => {
