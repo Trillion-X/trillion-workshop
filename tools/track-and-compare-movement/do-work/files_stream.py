@@ -91,6 +91,8 @@ class FilesStreams:
                 "waitSeconds": self.job.get("stream_retry_s", 300),
                 # bytes by lane: the stream's status counts this job's reads under its caller label
                 "caller": self.job["stream_caller"],
+                # a label wf released to this run is served only to requests that name the run (caller_not_yours otherwise)
+                **({"run": self.job["run"]} if self.job.get("run") else {}),
                 # the stream's own read budget for this caller: it never reads past it, then answers read_cap_reached
                 **({"read_cap_bytes": self.stream_cap} if self.stream_cap is not None else {}),
             }) + "\n")

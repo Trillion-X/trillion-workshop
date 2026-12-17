@@ -1,0 +1,41 @@
+{
+ "recipe": "workflow:make-one-piece-checks",
+ "source_key": "checks_verdicts_keep_not_run_named",
+ "why": "A not-run result is a named not-run, never a failed verdict: run on version 1f:17d1077f at 9:48 AM CST Dec 17 2026, comparison-sync not-run (no split of two or more cells) wrote compared-movements-reach-contact-together failed. Now a verdict is written only when a listed result failed or every listed result passed, and a not-run's evidence is its why in no_result (run 1797516878-20766389812000).",
+ "steps": [
+  {
+   "step": "checks#verdicts",
+   "original_step_sha256": "5a6c6b89838e242f1637a835ce8b115575936ebfbeb4c3764ce549958ff1584c",
+   "corrected_step_sha256": "06d44bde7e87a7c4a0a5aa525ebef4d17a055895c1d0cd0af080b26da5c73750",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "input",
+      "sql"
+     ],
+     "text_before": "'status', CASE WHEN bool_or(coalesce(got.x->>'status','')<>'passed') THEN 'failed' ELSE 'passed' END,",
+     "text_after": "'status', CASE WHEN bool_or(coalesce(got.x->>'status','')='failed') THEN 'failed' ELSE 'passed' END,"
+    },
+    {
+     "path": [
+      "config",
+      "input",
+      "sql"
+     ],
+     "text_before": "HAVING bool_or(coalesce(got.x->>'status','')<>'passed') OR count(*)=jsonb_array_length(req.ab->'checks')),",
+     "text_after": "HAVING bool_or(coalesce(got.x->>'status','')='failed') OR (count(*)=jsonb_array_length(req.ab->'checks') AND bool_and(coalesce(got.x->>'status','')='passed'))),"
+    },
+    {
+     "path": [
+      "config",
+      "input",
+      "sql"
+     ],
+     "text_before": "ELSE 'not run: no result from '||coalesce(req.ab->>'tool','its measurer')||' for '||(req.ab->'checks')::text END",
+     "text_after": "ELSE 'not run: '||coalesce((SELECT string_agg((r.x->>'check')||': '||coalesce(r.x->>'evidence',''), '; ') FROM r WHERE r.x->>'status' IN ('not-run','not_run') AND r.x->>'check' IN (SELECT jsonb_array_elements_text(req.ab->'checks'))),'no result from '||coalesce(req.ab->>'tool','its measurer')||' for '||(req.ab->'checks')::text) END"
+    }
+   ]
+  }
+ ]
+}

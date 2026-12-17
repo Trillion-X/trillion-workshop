@@ -1844,7 +1844,10 @@ JOB_KEYS = JOB_REQUIRED | {
     "contact_audio_lag_s", "contact_tolerance_s", "contact_parallel", "measure_parallel", "match_parallel", "contact_only_allowed", "text_in_picture", "ties", "code_commit", "run", "stream_media",
     "partner_choices", "partner_pool", "perceive_parallel", "perceive_bytes_in_flight_gb", "place_in", "progression",
     "reference_max_seconds", "landmark_sheet", "thing_owner", "files_direct", "stream_runner", "stream_caller", "stream_read_cap_bytes",
-    "read_cap_gb", "picture_index", "stream_retry_s", "fetch_parallel", "backend", "target_names", "grade"}
+    "read_cap_gb", "picture_index", "stream_retry_s", "fetch_parallel", "backend", "target_names", "grade", "files_labels"}
+
+# the prefix prepare's files_read declares: wf releases `<prefix>-<run>` for each run at its start and hands it in files_labels
+FILES_READ_PREFIX = "matched"
 
 
 def job_spec(spec):
@@ -1857,6 +1860,10 @@ def job_spec(spec):
     merged = {k: v for k, v in whole.items() if k in JOB_KEYS or k not in elsewhere}   # shared keys reach both
     merged.update({k: v for k, v in spec.items() if v is not None or k not in merged})
     unknown = sorted(set(merged) - JOB_KEYS - elsewhere)
+    # a job that names no stream_caller reads under the run's own label, the one wf released for it at its start
+    own = (merged.get("files_labels") or {}).get(FILES_READ_PREFIX)
+    if own and not merged.get("stream_caller"):
+        merged["stream_caller"] = own
     missing = sorted(k for k in JOB_REQUIRED if merged.get(k) is None)
     if unknown or missing:
         raise ValueError("prepare: " + "; ".join(

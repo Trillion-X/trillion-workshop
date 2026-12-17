@@ -1,0 +1,41 @@
+{
+ "recipe": "workflow:make-one-piece-checks-fix-once",
+ "source_key": "checks_reverdicts_keep_not_run_named",
+ "why": "A not-run result is a named not-run, never a failed verdict: run on version 1f:17d1077f at 9:48 AM CST Dec 17 2026, comparison-sync not-run (no split of two or more cells) wrote compared-movements-reach-contact-together failed. Now a verdict is written only when a listed result failed or every listed result passed, and a not-run's evidence is its why in no_result (run 1797516878-20766389812000).",
+ "steps": [
+  {
+   "step": "checks#reverdicts",
+   "original_step_sha256": "331d56763b43777740533dfbe1fbe5cd202cc49126e1852f95f3b5ffe6e3b748",
+   "corrected_step_sha256": "d451be8cd4561cea01ce6ac348d732a960aed2689616e079d8d8898253f2b9ae",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "input",
+      "sql"
+     ],
+     "text_before": "'status', CASE WHEN bool_or(coalesce(got.x->>'status','')<>'passed') THEN 'failed' ELSE 'passed' END,",
+     "text_after": "'status', CASE WHEN bool_or(coalesce(got.x->>'status','')='failed') THEN 'failed' ELSE 'passed' END,"
+    },
+    {
+     "path": [
+      "config",
+      "input",
+      "sql"
+     ],
+     "text_before": "HAVING bool_or(coalesce(got.x->>'status','')<>'passed') OR count(*)=jsonb_array_length(req.ab->'checks')),",
+     "text_after": "HAVING bool_or(coalesce(got.x->>'status','')='failed') OR (count(*)=jsonb_array_length(req.ab->'checks') AND bool_and(coalesce(got.x->>'status','')='passed'))),"
+    },
+    {
+     "path": [
+      "config",
+      "input",
+      "sql"
+     ],
+     "text_before": "ELSE 'not run: no result from '||coalesce(req.ab->>'tool','its measurer')||' for '||(req.ab->'checks')::text END",
+     "text_after": "ELSE 'not run: '||coalesce((SELECT string_agg((r.x->>'check')||': '||coalesce(r.x->>'evidence',''), '; ') FROM r WHERE r.x->>'status' IN ('not-run','not_run') AND r.x->>'check' IN (SELECT jsonb_array_elements_text(req.ab->'checks'))),'no result from '||coalesce(req.ab->>'tool','its measurer')||' for '||(req.ab->'checks')::text) END"
+    }
+   ]
+  }
+ ]
+}

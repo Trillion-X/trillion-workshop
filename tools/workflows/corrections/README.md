@@ -738,3 +738,10 @@ name the person's databases and folders, so they moved byte for byte out of the 
 runs its file's committed bytes through `committed_hooks.py`; the records name each program only by its first line and its end. Test:
 `test/edit-fix-continues-the-head.test.mjs`. Applied by `do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by
 ACTOR`, checks-programs-run-from-their-file first.
+
+`make-matched-movement-clips-reads-under-its-runs-own-label.json` (Dec 17 2026, lead decision): step `prepare` of
+`workflow:make-matched-movement-clips` declares `files_read` {prefix `matched`, cap_bytes 2270000000}, so wf releases `matched-RUN` for each
+run at its start (caller-read-budget.mjs releaseForARun) and `make_matched_clips.job_spec` reads under it when the input names no
+`stream_caller`; no shared label is released to bind to one run. Test: `test/make-matched-movement-clips-reads-under-its-runs-own-label.test.mjs`
+and `tools/track-and-compare-movement/test/test_job_reads_under_its_runs_own_label.py`. Applied by
+`do-work/correct-checks-read-bindings.mjs --correction make-matched-movement-clips-reads-under-its-runs-own-label --database D --by ACTOR`.

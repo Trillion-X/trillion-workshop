@@ -115,3 +115,12 @@ program is `.claude/hooks/lib/gather_what_a_versions_checks_measure.py` in the
 agency's checkout (commit a59b10a0f2, Dec 17 2026), and it names
 `captions-never-shown` under `failures` when the version's parts hand
 `overlay_never_shown`. Applied 9:32 AM CST and read back.
+
+`checks-verdicts-keep-not-run-named.json` and `checks-reverdicts-keep-not-run-named.json`
+keep a not-run result a named not-run: a verdict is written only when a listed result
+failed, or when every listed result passed. Before this, comparison-sync answering
+not-run (no split) wrote compared-movements-reach-contact-together as failed on version
+1f:17d1077f. `checks-rerun-the-render-check-and-hold-judges-to-calibration.json` gives
+the fix-once loop the same render check (`checks#rerender-check` after
+`checks#after-reclips`) and the same calibrated-judge rule, reading `checks#regather`.
+All three were applied between 9:49 and 9:50 AM CST Dec 17 2026 and read back.
