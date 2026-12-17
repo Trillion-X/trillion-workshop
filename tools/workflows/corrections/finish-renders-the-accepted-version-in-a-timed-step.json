@@ -1,0 +1,312 @@
+{
+  "recipe": "workflow:finish-an-accepted-version-for-each-account",
+  "source_key": "finish_renders_the_accepted_version_in_a_timed_step",
+  "why": "The full-size render of an accepted version was done inside the work step, an ask anyone answers with {did, places}, so no program timed it and render_seconds_per_second (grade_rule:a-short-renders-in-minutes) could not be read for it, while the 540p preview is timed by checks#version-preview. The work step now makes each account's variant and previews only; render#limits reads the format's render-check limits; render runs the existing continue-cut.mjs --phase render-final-of-version for each variant (else the accepted version) and writes {kind: program, step: render, timing_ms} to the run's timings; keep keeps each render through workflow:keep-a-thing with the facts the render program wrote. Task record:calendar-task:plan-one-piece-one-history:finding-4k-accept-render-has-no-timed-step.",
+  "steps": [
+    {
+      "step": "work",
+      "original_step_sha256": "147d3b91c77afa09b019d19d505251fe03f9c19f59dab01cef174177b1e2a253",
+      "corrected_step_sha256": "adf68776b58321d43b8d4cb6acd1eeaf8ea41fcee6269930040c4d228bf24338",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "previews at 540p and the full render once.",
+          "text_after": "previews at 540p only: the full render is the next steps' (render#limits, then render, which times it, then keep). Answer each variant you made as variants [{account, version}] (the variant's version id); answer none when no finish is planned, and the accepted version itself is rendered."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit"
+          ],
+          "value_before": {
+            "type": "object",
+            "required": [
+              "did",
+              "places"
+            ],
+            "properties": {
+              "did": {
+                "type": "string",
+                "minLength": 3
+              },
+              "places": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "where",
+                    "what"
+                  ],
+                  "properties": {
+                    "what": {
+                      "type": "string",
+                      "minLength": 3
+                    },
+                    "where": {
+                      "type": "string",
+                      "minLength": 3
+                    }
+                  }
+                },
+                "minItems": 1
+              }
+            }
+          },
+          "value_after": {
+            "type": "object",
+            "required": [
+              "did",
+              "places"
+            ],
+            "properties": {
+              "did": {
+                "type": "string",
+                "minLength": 3
+              },
+              "places": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "where",
+                    "what"
+                  ],
+                  "properties": {
+                    "what": {
+                      "type": "string",
+                      "minLength": 3
+                    },
+                    "where": {
+                      "type": "string",
+                      "minLength": 3
+                    }
+                  }
+                },
+                "minItems": 1
+              },
+              "variants": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "account",
+                    "version"
+                  ],
+                  "properties": {
+                    "account": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "version": {
+                      "type": "string",
+                      "pattern": "^1f:[0-9a-f]{64}$"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "step": "render#limits",
+      "added_step": {
+        "id": "render#limits",
+        "kind": "ask",
+        "config": {
+          "name": "tool:run-sql-in-my-database",
+          "input": {
+            "sql": "with p as (select t.id, t.facts from public.things t where t.kind = 'piece' and t.facts->>'timeline' = $1::text order by t.id limit 1),\nchosen as (select regexp_replace(p.facts->>'chosen_format', '^format:', '') f from p where coalesce(p.facts->>'chosen_format', '') <> ''),\nframed as (select regexp_replace(r.format_id, '^format:', '') f from p join public.format_references r\n  on r.reference->'frame'->>'width' = p.facts->'picture_format'->'frame'->>'width' and r.reference->'frame'->>'height' = p.facts->'picture_format'->'frame'->>'height'),\nf as (select f, 'the piece row names it (facts.chosen_format)' how from chosen\n  union all select f, 'the only format whose frame is the piece''s picture_format frame' from framed where not exists (select 1 from chosen) and (select count(*) from framed) = 1)\nselect p.id as piece, f.f as format, f.how, c.settings->'value'->'settings'->'limits' as limits\nfrom p cross join f join public.coach_settings c on c.id = 'record:setting:check-a-rendered-video~format~' || f.f",
+            "params": [
+              {
+                "$kind": "binding",
+                "select": {
+                  "key": "seed",
+                  "from": "steps",
+                  "path": "output.rows.0.thing"
+                },
+                "omit_if_missing": true
+              }
+            ],
+            "credential_name": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "fact.where"
+              }
+            }
+          },
+          "context": {
+            "title": "Read the render-check limits of the piece's format",
+            "step_id": "render#limits",
+            "do": "Read, with no AI turn, the render-check limits (record:setting:check-a-rendered-video~format~<format>) of the accepted piece's format: the format its row names (facts.chosen_format), else the one format whose frame is the piece's picture_format frame. The render step measures the edit against them before the full render; no row means no render."
+          }
+        }
+      },
+      "corrected_step_sha256": "f64025f55a3117d22c048b96a8cad14e43a82c982c48d14561988e892cf0ca36"
+    },
+    {
+      "step": "render",
+      "added_step": {
+        "id": "render",
+        "kind": "ask",
+        "config": {
+          "name": "python3",
+          "input": {
+            "do": "Render the accepted version full size, once, with the existing program continue-cut.mjs --phase render-final-of-version: each variant the work step names (steps.work.variants), else the accepted version itself. How long each render took is the line {kind: program, step: render, timing_ms} of the run's timings (WF_TIMINGS), which grade_rule:a-short-renders-in-minutes reads as render_seconds_per_second for step render.",
+            "argv": [
+              "-I",
+              "-c",
+              "\"\"\"render of workflow:finish-an-accepted-version-for-each-account, run directly on this computer (stdin = {piece, database, version,\naccepted_at?, variants?: [{account, version}], limits?, format?}).\nThe full-size render of an accepted version is made here, once, by the existing program (continue-an-existing-cut's continue-cut.mjs\n--phase render-final-of-version, which reads the version the way the player reads it and adopts a render already made of it), so it is\na step of its own whose time is a line of the run's timings: {kind: program, step: render, timing_ms, ...} in WF_TIMINGS, which\ngrade_rule:a-short-renders-in-minutes reads (measure render_seconds_per_second, step render). Each account's variant the work step made\nis rendered; with none, the accepted version itself is (it is then what publishing posts).\n- no limits (the format's render-check limits row, read by render#limits): exits 1 naming the missing row; nothing is rendered unmeasured.\nPrints {renders: [{account, version, file, identity, receipt, adopted, width, height, duration_s, facts}]}; how long each took is a\ntimings line, never the answer.\nA render that cannot be made exits 1 with the render program's own words.\"\"\"\nimport json, os, re, subprocess, sys\nfrom datetime import datetime\n\ngiven = json.load(sys.stdin)\nmissing = [name for name in ('piece', 'database', 'version') if not given.get(name)]\nif missing:\n    print(json.dumps({'error': 'nothing names the ' + ', '.join(missing) + ' to render'}))\n    sys.exit(1)\nif not isinstance(given.get('limits'), dict) or not given['limits']:\n    print(json.dumps({'error': \"the piece's format has no render-check limits row (record:setting:check-a-rendered-video~format~<format>), \"\n                               'so the edit cannot be measured before its full render'}))\n    sys.exit(1)\nworkshop, place, timings = os.environ.get('WF_WORKSHOP_PLACE'), os.environ.get('WF_WORK_PLACE'), os.environ.get('WF_TIMINGS')\nif not workshop or not place or not timings:\n    print(json.dumps({'error': 'the run names no Workshop place, work place or timings file (WF_WORKSHOP_PLACE, WF_WORK_PLACE, WF_TIMINGS)'}))\n    sys.exit(1)\npiece = str(given['piece'])\npiece = piece[len('project_folder:'):] if piece.startswith('project_folder:') else piece\nrun_folder = os.path.join(place, '.git', 'scratch', piece, 'final', os.path.basename(os.path.dirname(timings)))\nos.makedirs(run_folder, exist_ok=True)\nlimits = os.path.join(run_folder, 'limits.json')\nwith open(limits, 'w', encoding='utf-8') as handle:\n    json.dump(given['limits'], handle)\naccepted_at_s = None\nif given.get('accepted_at'):\n    # a PostgreSQL time as JSON (2026-12-10 09:34:53.896091+00) or ISO (2026-12-10T09:34:53Z), read by any python3 3.9 or later\n    when = re.sub(r'(Z|[+-]\\d\\d)$', lambda m: '+00:00' if m.group(1) == 'Z' else m.group(1) + ':00', str(given['accepted_at']).replace(' ', 'T'))\n    accepted_at_s = datetime.fromisoformat(re.sub(r'(\\.\\d{6})\\d+', r'\\1', when)).timestamp()\nvariants = [v for v in (given.get('variants') or []) if isinstance(v, dict) and v.get('version')]\nasked = variants or [{'account': None, 'version': given['version']}]\nprogram = os.path.join(workshop, 'tools', 'continue-an-existing-cut', 'do-work', 'continue-cut.mjs')\nrenders = []\nfor item in asked:\n    name = item['account'] or 'accepted'\n    out = os.path.join(run_folder, name)\n    job = os.path.join(run_folder, f'{name}.job.json')\n    with open(job, 'w', encoding='utf-8') as handle:\n        json.dump({'database': given['database'], 'piece': piece, 'ref': item['version'], 'limits': limits,\n                   'cache': os.path.join(place, '.git', 'scratch', piece, 'preview-cache'),\n                   **({'acceptedAtS': accepted_at_s} if accepted_at_s else {})}, handle)\n    started = datetime.now().timestamp()\n    done = subprocess.run(['node', program, '--job', job, '--phase', 'render-final-of-version', '--out', out],\n                          capture_output=True, text=True, timeout=3600)\n    spent_ms = round((datetime.now().timestamp() - started) * 1000)\n    line = next((l for l in reversed(done.stdout.splitlines()) if l.strip().startswith('{')), '')\n    try:\n        answer = json.loads(line)\n    except ValueError:\n        answer = {'error': (done.stderr or done.stdout or 'the render program answered nothing')[-600:]}\n    result = answer.get('result') if isinstance(answer, dict) else None\n    if done.returncode != 0 or not isinstance(result, dict) or not result.get('ok'):\n        print(json.dumps({'error': f\"{name}: {str(answer.get('error') if isinstance(answer, dict) else answer)[:600]}\"}))\n        sys.exit(1)\n    rendered = result['rendered']\n    measured = rendered.get('measured') or {}\n    duration = measured.get('duration_seconds')\n    try:\n        with open(timings, 'a', encoding='utf-8') as handle:\n            handle.write(json.dumps({'kind': 'program', 'step': 'render', 'timing_ms': spent_ms, 'account': item['account'],\n                                     'version': item['version'], 'adopted': bool(rendered.get('adopted')),\n                                     'render_s': rendered.get('seconds'), 'piece_s': duration,\n                                     'render_seconds_per_second': round(spent_ms / 1000 / duration, 3) if duration else None}) + '\\n')\n    except OSError:\n        pass\n    renders.append({'account': item['account'], 'version': item['version'], 'file': rendered.get('file'), 'identity': rendered['identity'],\n                    'receipt': result.get('receipt'), 'adopted': bool(rendered.get('adopted')), 'width': measured.get('width'),\n                    'height': measured.get('height'), 'duration_s': duration, 'facts': result.get('facts')})\nprint(json.dumps({'renders': renders}))\n"
+            ],
+            "stdin": {
+              "piece": {
+                "$kind": "binding",
+                "select": {
+                  "key": "seed",
+                  "from": "steps",
+                  "path": "output.rows.0.thing"
+                },
+                "omit_if_missing": true
+              },
+              "version": {
+                "$kind": "binding",
+                "select": {
+                  "key": "seed",
+                  "from": "steps",
+                  "path": "output.rows.0.version"
+                },
+                "omit_if_missing": true
+              },
+              "accepted_at": {
+                "$kind": "binding",
+                "select": {
+                  "key": "seed",
+                  "from": "steps",
+                  "path": "output.rows.0.at"
+                },
+                "omit_if_missing": true
+              },
+              "database": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "fact.where"
+                },
+                "transform": [
+                  {
+                    "op": "op:core.text_regex_replace",
+                    "args": {
+                      "pattern": "-connection$",
+                      "replacement": ""
+                    }
+                  }
+                ]
+              },
+              "variants": {
+                "$kind": "binding",
+                "select": {
+                  "key": "work",
+                  "from": "steps",
+                  "path": "output.variants"
+                },
+                "omit_if_missing": true
+              },
+              "limits": {
+                "$kind": "binding",
+                "select": {
+                  "key": "render#limits",
+                  "from": "steps",
+                  "path": "output.rows.0.limits"
+                },
+                "omit_if_missing": true
+              }
+            }
+          }
+        }
+      },
+      "corrected_step_sha256": "1a14b999bed81a41c3452914eaccb6068e2c583843152d7f3dc855329e74995a"
+    },
+    {
+      "step": "keep",
+      "added_step": {
+        "id": "keep",
+        "kind": "ask",
+        "config": {
+          "name": "anyone",
+          "input": {
+            "do": "Keep each full render steps.render.renders names through workflow:keep-a-thing: its bytes in Files by identity (renders[].identity, the file at renders[].file, unless adopted, which is already kept), and a thing of kind render with renders[].facts (the four accept facts, version_head, file_identity and role final, written by the render program, never typed), facts.piece_id naming the piece and the account it posts to. Answer what was kept.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "kept"
+              ],
+              "properties": {
+                "kept": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "file_identity",
+                      "thing"
+                    ],
+                    "properties": {
+                      "account": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "file_identity": {
+                        "type": "string",
+                        "pattern": "^1f:[0-9a-f]{64}$"
+                      },
+                      "thing": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "corrected_step_sha256": "02b6a4c0460eb1a9d8c47b485be1d23175e06dd9e6474264e2c37eaf53bdbf24"
+    },
+    {
+      "step": "edges",
+      "edges_changed": [
+        {
+          "after": {
+            "from": "work",
+            "to": "render#limits",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "render#limits",
+            "to": "render",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "render",
+            "to": "keep",
+            "kind": "always"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -70,6 +70,17 @@ that list, and `checks#checks` / `checks#again#checks` hold "Every required chec
 out is refused with the missing ids and every required check gets a verdict row (measured, judged, or not-run naming what it
 lacks). Test: `test/checks-results-name-every-required-check.test.mjs` (PGlite for the SQL, the engine for the hold).
 
+`finish-renders-the-accepted-version-in-a-timed-step.json` (Dec 17 2026, task finding-4k-accept-render-has-no-timed-step): the
+full-size render of an accepted version was done inside the `work` ask of Ethos's
+`workflow:finish-an-accepted-version-for-each-account`, so nothing timed it and `render_seconds_per_second`
+(grade_rule:a-short-renders-in-minutes) could not be read for it. `work` now lays each account's finish and previews at 540p only,
+answering `variants [{account, version}]`; `render#limits` reads the render-check limits of the piece's format (its
+`chosen_format`, else the one format whose frame is its `picture_format` frame); `render` runs the existing
+`continue-cut.mjs --phase render-final-of-version` for each variant (else the accepted version) and writes
+`{kind: program, step: render, timing_ms}` to the run's timings, which `measure_a_cut` reads with `step: render`; `keep` keeps each
+render through `workflow:keep-a-thing` with the facts the render program wrote. Test:
+`test/finish-renders-the-accepted-version-in-a-timed-step.test.mjs`. Applied with `--database ethos_for_who_runs_it`.
+
 `keep-a-thing-skip-empty-send.json` moves the optional send decision before its
 native Python process. A missing, null, empty or literal `"null"` path follows
 the existing keep steps directly. A real path still reaches the original sender.
