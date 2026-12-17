@@ -222,8 +222,8 @@ def _follow_windows(layout, boxes, src_w, src_h, margin, reach):
         if not near:
             windows.append(None)
             continue
-        x0 = min(b[0] for b in near); y0 = min(b[1] for b in near)
-        x1 = max(b[2] for b in near); y1 = max(b[3] for b in near)
+        x0, y0 = min(b[0] for b in near), min(b[1] for b in near)
+        x1, y1 = max(b[2] for b in near), max(b[3] for b in near)
         ext_w, ext_h = (x1 - x0) * (1 + 2 * margin), (y1 - y0) * (1 + 2 * margin)
         win_h = max(ext_h, ext_w / layout['aspect'])
         win_w = win_h * layout['aspect']
@@ -403,21 +403,64 @@ def choose(request):
     return out
 
 
+def _count(value):
+    """A recorded frame count: a whole number 0 or more, else None (absent or not a count)."""
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
+
+
+def _shot_facts(shot):
+    """What one retained shot of framing.json says about itself, recomputed from its own facts and never from the summary:
+    (out_of_view_frames observed in the picked framing, undetected_frames, unmeasured, why it cannot pass or None).
+    Only the picked candidate's clipping counts; a rejected alternative's clipping is not the chosen framing's."""
+    candidates = shot.get('candidates') or []
+    picked = shot.get('picked')
+    chosen = next((c for c in candidates if c.get('layout') == picked), None) if picked else None
+    undetected = max([_count(shot.get('undetected_frames')) or 0] + [_count(c.get('undetected_frames')) or 0 for c in candidates])
+    frames = _count(shot.get('frames'))
+    out_of_view = max(_count(shot.get('out_of_view_frames')) or 0, _count((chosen or {}).get('out_of_view_frames')) or 0)
+    unmeasured = frames == 0 or ('frames' in shot and frames is None)
+    if not picked:
+        why = 'no layout was picked'
+    elif candidates and chosen is None:
+        why = f'the picked layout {picked!r} is not among its candidates'
+    elif chosen is not None and chosen.get('fits') is not True:
+        why = f'the picked layout {picked!r} does not fit'
+    elif unmeasured:
+        why = 'no frame of the shot was measured'
+    elif undetected:
+        why = f'{undetected} sampled frames have no subject measurement'
+    elif out_of_view:
+        why = f'{out_of_view} frames are out of view'
+    else:
+        why = None
+    return out_of_view, undetected, unmeasured, why
+
+
 def gate(request):
-    """Reads out/framing.json from choose. Missing measurements refuse independently of measured clipping."""
+    """Reads out/framing.json from choose and recomputes the verdict from each shot's own facts, so a stale or edited summary
+    can never pass a shot that says it is clipped, unpicked, unmeasured, not fitting or missing measurements. Missing
+    measurements (undetected_frames, unmeasured_shots) are counted apart from observed clipping (out_of_view_frames). A record
+    with no shots list (a summary-only record from before shots were kept) is judged by its summary."""
     framing = _read(os.path.join(request['out'], 'framing.json'))
-    # Older choose outputs recorded missing detections only on candidates while still claiming a pass. Do not let that
-    # explicit evidence disappear when reading a retained framing.json, even if its summary or shot count is absent/stale.
-    recorded_unknown = 0
-    for shot in framing.get('shots', []):
-        recorded_unknown += max([shot.get('undetected_frames', 0)] +
-                                [c.get('undetected_frames', 0) for c in shot.get('candidates', [])])
-    undetected = max(framing['gate'].get('undetected_frames', 0), recorded_unknown)
-    has_shots = 'shots' not in framing or bool(framing['shots'])
-    result = {'out_of_view_frames': framing['gate']['out_of_view_frames'], 'unpicked_shots': framing['gate']['unpicked_shots'],
-              'undetected_frames': undetected,
-              'passes': framing['gate']['passes'] and has_shots and framing['gate']['out_of_view_frames'] == 0
-                        and not framing['gate']['unpicked_shots'] and undetected == 0}
+    summary = framing['gate']
+    if 'shots' in framing:
+        shots = framing['shots'] if isinstance(framing['shots'], list) else []
+        facts = [(shot.get('id'),) + _shot_facts(shot) for shot in shots]
+        out_of_view = max(_count(summary.get('out_of_view_frames')) or 0, sum(f[1] for f in facts))
+        undetected = max(_count(summary.get('undetected_frames')) or 0, sum(f[2] for f in facts))
+        unmeasured = [f[0] for f in facts if f[3]]
+        refused = {f[0]: f[4] for f in facts if f[4]}
+        unpicked = sorted(set(summary.get('unpicked_shots') or []) | {shot.get('id') for shot in shots if not shot.get('picked')},
+                          key=str)
+        result = {'out_of_view_frames': out_of_view, 'unpicked_shots': unpicked, 'undetected_frames': undetected,
+                  'unmeasured_shots': unmeasured, 'refused_shots': refused,
+                  'passes': summary.get('passes') is True and bool(shots) and not refused and not unpicked
+                            and out_of_view == 0 and undetected == 0 and not unmeasured}
+    else:
+        result = {'out_of_view_frames': summary['out_of_view_frames'], 'unpicked_shots': summary['unpicked_shots'],
+                  'undetected_frames': summary.get('undetected_frames', 0),
+                  'passes': summary['passes'] is True and summary['out_of_view_frames'] == 0 and not summary['unpicked_shots']
+                            and summary.get('undetected_frames', 0) == 0}
     print(json.dumps(result))
     if not result['passes']:
         raise SystemExit(1)
