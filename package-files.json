@@ -13348,6 +13348,7 @@
   }
  ],
  "tool:clone-speech-that-repair-could-not-fix": [],
+ "tool:coach-a-movement-while-its-video-plays": [],
  "tool:code-the-comments-that-name-a-character": [
   {
    "package": "measure-a-characters-voice-lines-and-staging",
