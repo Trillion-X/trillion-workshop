@@ -1,0 +1,35 @@
+{
+  "_what": "What a spoken request may do on a device, as rows: one row per device kind and action. Only a row here can run, so an action with no row (placing an order, making a call, paying, sending a message) cannot be asked for in any language. `argv` is run without a shell, its {fact} filled from the model's answer (the `args` the row names) and from the device row (`device_facts`); an argument must be a plain string that does not start with '-', and `must_start` names how a string argument must begin. Adding a device kind or an action is a row here, never code.",
+  "model": { "url": "http://127.0.0.1:11434/api/chat", "name": "qwen2.5:14b-instruct", "timeout_ms": 120000 },
+  "prompt": "You do one harmless thing on a device for a person who speaks any language. Choose exactly one action from the list that the words ask for, or null when none fits. Answer only JSON: {\"action\": id or null, \"args\": {name: value}, \"reply\": one short sentence in the same language as the person's words saying what you did, or that you cannot do that}. Never invent an action.",
+  "actions": [
+    {
+      "kind": "mac",
+      "action": "open_app",
+      "says": "Open an app on the computer by its name, without bringing it in front of what the person is doing",
+      "args": ["app"],
+      "device_facts": [],
+      "program": "/usr/bin/open",
+      "argv": ["-g", "-a", "{app}"]
+    },
+    {
+      "kind": "mac",
+      "action": "play_video",
+      "says": "Open a video page at its https address, without bringing it in front of what the person is doing",
+      "args": ["url"],
+      "must_start": { "url": "https://" },
+      "device_facts": [],
+      "program": "/usr/bin/open",
+      "argv": ["-g", "{url}"]
+    },
+    {
+      "kind": "iphone",
+      "action": "open_app",
+      "says": "Open an app on the phone by its bundle id (for example com.apple.mobilesafari for Safari, com.google.ios.youtube for YouTube)",
+      "args": ["bundle_id"],
+      "device_facts": ["device"],
+      "program": "/usr/bin/xcrun",
+      "argv": ["devicectl", "device", "process", "launch", "--device", "{device}", "{bundle_id}"]
+    }
+  ]
+}

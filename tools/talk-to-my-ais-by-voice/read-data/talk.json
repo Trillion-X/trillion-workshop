@@ -35,6 +35,11 @@
       "argv": ["codex", "exec", "resume", "{session}", "{words}"],
       "needs": ["session"],
       "answer": { "from": "stdout" }
+    },
+    "do-on-a-device": {
+      "argv": ["node", "{program}", "{device_kind}", "{words}", "--device", "{device_facts}"],
+      "needs": ["program", "device_kind", "device_facts"],
+      "answer": { "from": "stdout" }
     }
   },
   "call_words": ["hey", "hi", "ok", "okay", "yo", "so"],

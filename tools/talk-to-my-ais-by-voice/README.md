@@ -42,6 +42,7 @@ shape, and every address, program and word is DATA in `read-data/talk.json` or t
 | `read-data/talk.json` | The hearing and speech addresses, the routes (each a host's own command and where its answer is), the call words, the waits and every word said. |
 | `kits/say-it-to-my-ai-and-hear-the-answer.json` | How to use it, with the real run of Dec 16 2026 as the worked example. |
 | `test/talk.test.mjs` | Who is addressed, the routes, the answer reading, and a whole turn against stand-in hearing and speech services and a stand-in AI program. |
+| `do-work/do-on-a-device.mjs`, `read-data/device-actions.json`, `test/do-on-a-device.test.mjs` | The route a device answers by (`do-on-a-device` in `read-data/talk.json`): words in any language to one harmless action on that device, chosen by a local model from the rows of `device-actions.json` for the device kind, checked against the row and run without a shell. No row can order, call, pay or send. Real run Dec 17 2026 8:33 AM CST: spoken Hindi, heard as "calculator खोलो", Calculator opened in the background, answered in Hindi as sound, 4.15 s in all. |
 | `ports/talk-to-my-ais-by-voice.json` | The `NO_PRIOR_OWNER` contract for `do-work/talk.mjs`: the searches that found no owner of this job, and why each near folder is a different job. |
 | `part.json` | Nothing here is imported by other code. |
 
