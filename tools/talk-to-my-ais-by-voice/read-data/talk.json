@@ -61,6 +61,13 @@
     "mic": { "argv": ["ffmpeg", "-loglevel", "quiet", "-f", "avfoundation", "-i", ":default", "-f", "s16le", "-ar", "16000", "-ac", "1", "-"] },
     "sink": { "argv": ["ffplay", "-loglevel", "quiet", "-nodisp", "-autoexit", "-f", "s16le", "-ar", "16000", "-ac", "1", "-i", "-"] }
   },
+  "microphone_owner": {
+    "_what": "Exactly one program listens to a device's microphone, and it is named here by the kind of device (Dec 17 2026, decided by the coordinator after freefall-0-3 showed Freefall's hands-free recorder is the person's default on this Mac: his seed of 12:22 PM CST, 'we alreayd talk ed about hte feature that i dont have to eerver fuckgin do that y default'). On macOS that is Freefall: it hears hands-free, plays the reply through its own speaker and stops on the word stop, so do-work/live.mjs must not be started on a Mac where Freefall runs, because two listeners on one microphone is the defect this row prevents. Every other device kind has no Freefall, so do-work/live.mjs is its loop (listen, talk(), play, stop on speech). `by_device_kind` is keyed by the kind a device names itself; a kind not listed takes `otherwise`.",
+    "by_device_kind": {
+      "macos": { "program": "freefall", "why": "Freefall's hands-free recorder is the default on a Mac; it plays replies and stops on the word stop." }
+    },
+    "otherwise": { "program": "do-work/live.mjs", "why": "A device without Freefall (iPhone, Watch, another computer reached through the account door) has no other loop that plays the reply and stops it when the person speaks." }
+  },
   "live": {
     "_what": "How do-work/live.mjs listens, plays and takes the person's next words: a piece ends after `end_quiet_chunks` quiet chunks (of barge_in.chunk_ms each) or at `max_utterance_chunks`; the reply's sound file is turned into raw samples at barge_in.sample_rate by `decode.argv` ({file} is the sound).",
     "end_quiet_chunks": 35,
