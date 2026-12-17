@@ -4,6 +4,8 @@ Checks that people can still do what they come to an app for. It walks journeys 
 
 **Its place among the doors:** this tool is the `web` door of `tools/drive-the-screen/read-data/doors.json` (the cheapest ways into a running app, in order: API, web, accessibility, pixels). `measureDoors` in that tool says per app whether a web door is ready; use this tool when it is, and the accessibility or pixel door otherwise.
 
+**Reading a native app:** give `app` (a running Mac app's name) and no `app_url`: `node do-work/walk-through-an-app.mjs observe` answers what the person sees as items `{role, name, value, frame, actionable}`, the `door` that answered (api, pwa-cdp, terminal-ui, accessibility or pixels, cheapest first, from `tools/drive-the-screen/read-data/doors.json`), `ms` and `bytes`, with every text passed through the secret patterns. Measured Dec 17 2026 on Arc, Finder, Terminal, Notes and Messages: accessibility answered four in 0.37 to 0.70 s, and Notes (tree over 3 s) fell to pixels in 1.16 s. It runs on this computer only.
+
 The open-source counterpart of hosted "continual agent verification" services: the app is reached from the person's own computer, so local, VPN and Tailscale addresses need no tunnel, and the deciding agent is the AI that calls the tool, so the tool needs no model key.
 
 ## Files

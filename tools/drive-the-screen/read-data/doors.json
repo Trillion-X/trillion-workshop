@@ -1,19 +1,25 @@
 {
-  "_what": "The doors into a running app, cheapest first, as rows. measure-doors.mjs probes each door of one running app with counts and milliseconds only (no text is read out of the app) and answers `use`: the first door in `order` that is ready and, where `max_ms` names one, answers within it. Pixels are last and always ready. A new door is a row here and a probe in measure-doors.mjs's `probes`, never a branch in a tool (the person's rule, Dec 17 2026: the cheapest way into each app: API first, then PWA/CDP/terminal UI, then the accessibility tree, pixels last).",
+  "_what": "The doors into a running app, cheapest first, as rows. measure-doors.mjs probes each door of one running app with counts and milliseconds only (no text is read out of the app) and answers `use`: the first door in `order` that is ready and, where `max_ms` names one, answers within it. Pixels are last and always ready. A new door is a row here and a probe in measure-doors.mjs's `probes`, never a branch in a tool (the person's rule, Dec 17 2026: the cheapest way into each app: API first, then PWA/CDP/terminal UI, then the accessibility tree, pixels last). `readers` are the rows of apps whose own API or terminal text a program can print (none is kept until one is tried on the person's own Mac and answers; a first try at Terminal timed out waiting on the Mac's Automation answer): a row names the door it answers as, the program and its arguments (run without a shell), and what it prints is read as lines of text. `max_items` caps the items a read gives back.",
   "order": [
     "api",
-    "web",
+    "pwa-cdp",
+    "terminal-ui",
     "accessibility",
     "pixels"
   ],
   "max_ms": {
-    "accessibility": 3000
+    "accessibility": 3000,
+    "pixels": 10000,
+    "pwa-cdp": 3000,
+    "api": 3000,
+    "terminal-ui": 3000
   },
   "words": {
     "api": "The app has a scripting dictionary (NSAppleScriptEnabled or OSAScriptingDefinition in its Info), so a program can ask it for its things by name.",
-    "web": "The app is a web app (Electron, Chromium or Arc) and a debugging port is open, so a program can read its pages by CDP.",
+    "pwa-cdp": "The app is a web app (Electron, Chromium or Arc) and a debugging port is open, so a program can read its pages by CDP.",
     "accessibility": "The accessibility tree of its one process, read as rows with bounds; its cost grows with the tree.",
-    "pixels": "One masked still of the screen, about 0.6 s and 183 KB whatever the app."
+    "pixels": "One masked still of the screen, about 0.6 s and 183 KB whatever the app.",
+    "terminal-ui": "The app is a terminal and a row in `readers` names the program that prints the text of its front window."
   },
   "measured": {
     "when": "Dec 17 2026 8:08 AM CST, this Mac, shell under the T3 Code app",
@@ -69,12 +75,52 @@
         "accessibility_nodes": 35,
         "pixels_ms": 590
       }
+    },
+    "read": {
+      "when": "Dec 17 2026 8:57 AM CST, this Mac",
+      "apps": {
+        "Arc": {
+          "door": "accessibility",
+          "items": 36,
+          "ms": 403,
+          "bytes": 4471
+        },
+        "Finder": {
+          "door": "accessibility",
+          "items": 37,
+          "ms": 373,
+          "bytes": 4765
+        },
+        "Terminal": {
+          "door": "accessibility",
+          "items": 17,
+          "ms": 557,
+          "bytes": 1799
+        },
+        "Notes": {
+          "door": "pixels",
+          "items": 66,
+          "ms": 1157,
+          "bytes": 8021,
+          "note": "accessibility did not answer within 3000 ms (28 s measured earlier), so pixels answered"
+        },
+        "Messages": {
+          "door": "accessibility",
+          "items": 81,
+          "ms": 702,
+          "bytes": 12180
+        }
+      },
+      "no_door_ready": "api and terminal-ui have no reader rows yet; pwa-cdp found no app with a debug port open"
     }
   },
   "read_with": {
     "api": "the app's own scripting dictionary",
-    "web": "tool:read-what-a-running-app-shows (a web app's page, in a browser, journeys as data)",
+    "pwa-cdp": "tool:read-what-a-running-app-shows (a web app's page, in a browser, journeys as data)",
     "accessibility": "tool:find-on-the-screen and tool:click-on-this-macs-screen",
-    "pixels": "tool:look-at-a-device (one masked still, the device given as a row)"
-  }
+    "pixels": "tool:look-at-a-device (one masked still, the device given as a row)",
+    "terminal-ui": "the row in `readers` for that app"
+  },
+  "max_items": 200,
+  "readers": {}
 }
