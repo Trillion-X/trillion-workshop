@@ -222,6 +222,11 @@ test('a tool\'s place takes what the older install kept there, once, by rename; 
   assert.deepEqual(supportPlaceMovedFrom('{support}/take-open-work', '~/.example/take-open-work', where),
     { place: join(root, 'take-open-work'), moved: false, left: join(person, '.example/take-open-work') });
   assert.equal(readFileSync(join(root, 'take-open-work/resting.json'), 'utf8'), 'new');
+  // With no older place named, the older place is the installed command's home dot-folder: ~/.<cli>/<name>.
+  mkdirSync(join(person, '.example/agent-receiver'), { recursive: true });
+  writeFileSync(join(person, '.example/agent-receiver/inbox.json'), '[]');
+  assert.deepEqual(supportPlaceMovedFrom('{support}/agent-receiver', undefined, where), { place: join(root, 'agent-receiver'), moved: true, left: null });
+  assert.equal(readFileSync(join(root, 'agent-receiver/inbox.json'), 'utf8'), '[]');
   // A file moves as a folder does.
   writeFileSync(join(person, '.example/installed-programs.json'), '{}');
   assert.equal(supportPlaceMovedFrom('{support}/installed-programs.json', '~/.example/installed-programs.json', where).moved, true);
