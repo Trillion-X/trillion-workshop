@@ -5,7 +5,8 @@
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFileSync, chmodSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { writeFileSync, chmodSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { readAccountKey, accountKeyOrNull, requireAccountKey } from '../harness/account-key.mjs';
@@ -24,6 +25,21 @@ test('on another system the key file is read only when no one but its owner can 
   chmodSync(file, 0o600);
   writeFileSync(file, '\n', { mode: 0o600 });
   assert.deepEqual(readAccountKey({ platform: 'linux', file }), { state: 'absent' });
+});
+
+test('with no file given, the key file is the command\'s key_file under the installed site\'s support folder, never a home dot-folder', t => {
+  const home = tempFolder(join(tmpdir(), 'trillion-account-key-home-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const script = `const m = await import(${JSON.stringify(new URL('../harness/account-key.mjs', import.meta.url).href)});
+process.stdout.write(JSON.stringify(m.readAccountKey({ platform: 'linux' })));`;
+  const run = () => JSON.parse(spawnSync(process.execPath, ['--input-type=module', '-e', script], { env: { HOME: home, PATH: process.env.PATH }, encoding: 'utf8' }).stdout);
+  assert.deepEqual(run(), { state: 'unreadable', reason: 'no one installed site names the key file' });
+  const cli = join(home, '.local/state/acme/cli');
+  mkdirSync(cli, { recursive: true, mode: 0o700 });
+  writeFileSync(join(cli, 'site.json'), JSON.stringify({ site_name: 'Acme', cli: 'acme' }));
+  assert.deepEqual(run(), { state: 'absent' });
+  writeFileSync(join(cli, 'key'), `${SECRET}\n`, { mode: 0o600 });
+  assert.deepEqual(run(), { state: 'held', key: SECRET });
 });
 
 test('a Keychain that says no such item is absent; one that is refused or silent is unreadable, and its words are not passed on', () => {

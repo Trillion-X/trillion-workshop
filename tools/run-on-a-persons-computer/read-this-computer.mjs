@@ -43,7 +43,8 @@
 //      relay ends when the reader stops.
 //   9. A reader started with an empty key (the Mac app's `native: true` child beside its engine, which holds the account
 //      and hands the app no key) reads and sends nothing and never takes the reading lock; it says so once and hosts
-//      only the camera relay.
+//      only the camera relay. When the app names the engine's agent socket (ENGINE_AGENT_SOCKET, ENGINE_AGENT_HOST),
+//      it asks there once which account answers and says so (agent-socket.mjs), never with a key.
 //
 import { bearerControl, namespaceClient } from '../browse-and-upload-my-files/do-work/namespace-client.mjs';
 import { loadChunking } from '../browse-and-upload-my-files/do-work/content-chunks.mjs';
@@ -66,6 +67,7 @@ import { endWithTheApp } from './end-with-the-app.mjs';
 import { installedPrograms, readerGates } from './program-host.mjs';
 import { pacedEvery } from './pace.mjs';
 import { startCameraRelay } from './camera-relay.mjs';
+import { accountOver, agentSocketCall, agentSocketOf } from './agent-socket.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 // The places and their rules are rows of the Workshop tool that reads them (trillion-workshop package).
@@ -297,6 +299,14 @@ if (startedAsThisProgram() && (keepReading || process.argv.includes('--once'))) 
   const given = Object.fromEntries([['stateFolder', option('--state')], ['shared', option('--shared')]].filter(([, value]) => value));
   if (option('--inputs')) given.places = JSON.parse(readFileSync(option('--inputs'), 'utf8'));
   const reader = startReading({ key, reachesAccount: Boolean(key), rows, origin: process.env.TRILLION_ORIGIN ?? rows.origin, timers: keepReading, ...given });
+  // Started with no key beside the native engine (invariant 9): the account is reached over the engine's agent socket the
+  // app named, as this computer's local agent; the line says whether that road answers.
+  const road = key ? null : agentSocketOf();
+  if (road) {
+    accountOver(agentSocketCall(road, { timeoutMs: 30_000 })).then(
+      account => process.stderr.write(`This computer: the account answers over the engine's agent socket (account ${String(account ?? '').slice(0, 6)}...).\n`),
+      error => process.stderr.write(`This computer: the engine's agent socket did not answer: ${String(error?.message ?? error).slice(0, 200)}\n`));
+  }
   if (keepReading) {
     // Reads until it is told to stop or the program that started it is gone (its parent becomes another process),
     // and gives the reading lock back either way. The check below is also what keeps this process running.

@@ -16,16 +16,15 @@
 //      item name, and the reason an answer is `unreadable` is a fixed word, not the program's output.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
-import { homedir } from 'node:os';
 import settings from './account-key.json' with { type: 'json' };
-
-const expand = path => path.replace(/^~(?=\/|$)/, homedir());
+import { commandPlace } from './support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs';
 
 /** { state: 'held', key } | { state: 'absent' } | { state: 'unreadable', reason }.
  *  `item`: the Keychain item (default account-key.json keychain_item). `keychain`: a Keychain file to ask instead of the
- *  person's search list (a test's own). `platform`, `exec`, `file`: the system, the program runner and the file home. */
+ *  person's search list (a test's own). `platform`, `exec`, `file`: the system, the program runner and the file home (by
+ *  default the command's key_file under this computer's support folder; a computer with no one installed site has no such home). */
 export function readAccountKey({ item = settings.keychain_item, keychain = null, platform = process.platform, exec = execFileSync,
-  file = settings.key_file, timeout = settings.timeout_ms } = {}) {
+  file = null, timeout = settings.timeout_ms } = {}) {
   if (platform === 'darwin') {
     let out;
     try {
@@ -38,7 +37,8 @@ export function readAccountKey({ item = settings.keychain_item, keychain = null,
     const key = String(out).trim();
     return key ? { state: 'held', key } : { state: 'absent' };
   }
-  const path = expand(file);
+  let path = file;
+  try { path ??= commandPlace('key_file', { platform }); } catch { return { state: 'unreadable', reason: 'no one installed site names the key file' }; }
   let stat;
   try { stat = statSync(path); } catch (error) { return error?.code === 'ENOENT' ? { state: 'absent' } : { state: 'unreadable', reason: 'key file unreadable' }; }
   if (!stat.isFile() || (stat.mode & 0o077) !== 0) return { state: 'unreadable', reason: 'key file is readable by others' };

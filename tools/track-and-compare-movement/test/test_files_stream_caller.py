@@ -39,7 +39,7 @@ class StreamCallerAndRunner(unittest.TestCase):
 
     def test_the_run_is_named_so_a_label_released_to_it_is_served(self):
         got = self.start({"call": ["cli", "run-an-engine-operation"], "stream_caller": "matched-1797522207-90428957748000",
-                          "run": "1797522207-90428957748000"})
+                          "run": "1797522207-90428957748000-workflow_make-matched-movement-clips"})
         self.assertEqual(got["options"]["run"], "1797522207-90428957748000")
         self.assertNotIn("run", self.start({"call": ["cli", "run-an-engine-operation"], "stream_caller": "nxn-library"})["options"])
 
