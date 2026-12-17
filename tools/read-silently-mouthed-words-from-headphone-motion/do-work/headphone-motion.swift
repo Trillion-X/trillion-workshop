@@ -1,14 +1,18 @@
 // tools/read-silently-mouthed-words-from-headphone-motion/do-work/headphone-motion.swift
 //
 // Reads head motion from headphones that track it (AirPods Pro, AirPods 3 and newer, AirPods Max, some Beats) through
-// macOS CoreMotion's CMHeadphoneMotionManager, and prints one JSON line when it ends:
+// macOS CoreMotion's CMHeadphoneMotionManager. It is a Mac app (an .app bundle with an Info.plist that carries the Motion
+// usage words), started with `open -n -W <bundle> --args ... --out PATH`, so macOS asks Motion access of this app itself
+// and shows its Allow box. It writes one JSON line to PATH when it ends, then quits:
 //   --check                     {"status": {available, authorization, connected (null until Motion is allowed), loc, hz}}
 //   --seconds N                 {"take": {loc, hz, samples: [{t, rr, ua}]}, "status": {...}}  (N seconds from the first sample)
-//   --until-stdin-closes        the same take, ended when standard input closes (a push-to-talk caller closes it on release)
+//   --until-stdin-closes        the same take, ended when the file named by --stop-file appears (a push-to-talk caller
+//                               writes it on release; an app started by open has no standard input to close)
 // A refusal is {"error": "...", "status": {...}}. t is seconds (CMLogItem.timestamp), rr rotation rate in rad/s, ua user
 // acceleration in g, both [x, y, z]; loc is the bud that has the sensor (left, right, default or unknown).
 // The way CoreMotion is read follows silent-speech's MotionStreamer.swift (https://github.com/Spiro-12/silent-speech,
 // commit 5c0c849555), Copyright (c) 2026 Spiro El Khoury, MIT License (notice in third-party-licences.txt).
+import AppKit
 import CoreMotion
 import Foundation
 
@@ -17,6 +21,8 @@ struct Arguments {
     var seconds: Double? = nil
     var untilStdinCloses = false
     var wait: Double = 5
+    var out = ""
+    var stopFile: String? = nil
 }
 
 func parse(_ words: [String]) -> Arguments? {
@@ -34,18 +40,26 @@ func parse(_ words: [String]) -> Arguments? {
             i += 1
             guard i < words.count, let v = Double(words[i]), v > 0 else { return nil }
             a.wait = v
+        case "--out":
+            i += 1
+            guard i < words.count, !words[i].isEmpty else { return nil }
+            a.out = words[i]
+        case "--stop-file":
+            i += 1
+            guard i < words.count, !words[i].isEmpty else { return nil }
+            a.stopFile = words[i]
         default: return nil
         }
         i += 1
     }
     let modes = [a.check, a.seconds != nil, a.untilStdinCloses].filter { $0 }.count
-    return modes == 1 ? a : nil
+    return modes == 1 && !a.out.isEmpty && a.untilStdinCloses == (a.stopFile != nil) ? a : nil
 }
 
-func say(_ object: [String: Any]) {
+/// Writes the one answer line to the --out file, whole or not at all.
+func say(_ object: [String: Any], to path: String) {
     let data = (try? JSONSerialization.data(withJSONObject: object, options: [])) ?? Data("{\"error\":\"could not write the answer\"}".utf8)
-    FileHandle.standardOutput.write(data)
-    FileHandle.standardOutput.write(Data("\n".utf8))
+    try? (data + Data("\n".utf8)).write(to: URL(fileURLWithPath: path), options: .atomic)
 }
 
 func authorization() -> String {
@@ -82,11 +96,12 @@ final class Listener {
     private var lastT: Double = 0
     private var loc = "unknown"
     private var lastError: String? = nil
-    let firstSample = DispatchSemaphore(value: 0)
-    let enough = DispatchSemaphore(value: 0)
+    var onFirstSample: () -> Void = {}
+    var onEnough: () -> Void = {}
     var stopAfter: Double? = nil
 
     var available: Bool { manager.isDeviceMotionAvailable }
+    var hasSample: Bool { lock.lock(); defer { lock.unlock() }; return firstT != nil }
 
     func start() {
         manager.startDeviceMotionUpdates(to: queue) { [weak self] motion, error in
@@ -108,8 +123,8 @@ final class Listener {
             ])
             let reached = self.stopAfter.map { m.timestamp - (self.firstT ?? m.timestamp) >= $0 } ?? false
             self.lock.unlock()
-            if wasEmpty { self.firstSample.signal() }
-            if reached { self.enough.signal() }
+            if wasEmpty { DispatchQueue.main.async(execute: self.onFirstSample) }
+            if reached { DispatchQueue.main.async(execute: self.onEnough) }
         }
     }
 
@@ -134,79 +149,82 @@ final class Listener {
 }
 
 guard let args = parse(Array(CommandLine.arguments.dropFirst())) else {
-    say(["error": "give exactly one of --check, --seconds N or --until-stdin-closes (and optionally --wait N, the seconds to wait for the first sample)"])
+    FileHandle.standardError.write(Data("give --out PATH and exactly one of --check, --seconds N or --until-stdin-closes with --stop-file PATH (and optionally --wait N, the seconds to wait for the first sample)\n".utf8))
     exit(2)
 }
 
-// macOS asks Motion access of the responsible process and reads NSMotionUsageDescription from its Info.plist; started from
-// a terminal or an agent, that is the terminal, which has no such key, and TCC ends the process (SIGABRT, "attempted to
-// access privacy-sensitive data without a usage description"; measured Dec 16 2026). So this program, built as an app
-// bundle that carries the key, starts itself again as its own responsible process (responsibility_spawnattrs_setdisclaim)
-// with the same standard input, output and error, and answers with its exit status.
-let disclaimedMark = "HEADPHONE_MOTION_RESPONSIBLE_FOR_ITSELF"
-if ProcessInfo.processInfo.environment[disclaimedMark] == nil, let path = Bundle.main.executablePath {
-    typealias Disclaim = @convention(c) (UnsafeMutablePointer<posix_spawnattr_t?>, Int32) -> Int32
-    var attributes: posix_spawnattr_t? = nil
-    posix_spawnattr_init(&attributes)
-    if let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "responsibility_spawnattrs_setdisclaim") {
-        _ = unsafeBitCast(symbol, to: Disclaim.self)(&attributes, 1)
+/// Runs one request on the main run loop of the app, writes its answer and quits the app.
+final class Reader: NSObject, NSApplicationDelegate {
+    private let args: Arguments
+    private let listener = Listener()
+    private var finished = false
+
+    init(_ args: Arguments) { self.args = args }
+
+    private func finish(_ answer: [String: Any]) {
+        guard !finished else { return }
+        finished = true
+        listener.stop()
+        say(answer, to: args.out)
+        NSApp.terminate(nil)
     }
-    let environment = ProcessInfo.processInfo.environment.map { "\($0.key)=\($0.value)" } + ["\(disclaimedMark)=1"]
-    let argv: [UnsafeMutablePointer<CChar>?] = ([path] + Array(CommandLine.arguments.dropFirst())).map { strdup($0) } + [nil]
-    let envp: [UnsafeMutablePointer<CChar>?] = environment.map { strdup($0) } + [nil]
-    var child: pid_t = 0
-    let spawned = posix_spawn(&child, path, nil, &attributes, argv, envp)
-    posix_spawnattr_destroy(&attributes)
-    guard spawned == 0 else {
-        say(["error": "could not start the motion reader as its own process (posix_spawn \(spawned))"])
-        exit(1)
+
+    private func fail(_ words: String, connected: Bool?) {
+        finish(["error": words, "status": listener.status(connected: connected)])
     }
-    var status: Int32 = 0
-    while waitpid(child, &status, 0) == -1 && errno == EINTR {}
-    let exited = (status & 0x7f) == 0
-    if !exited {
-        say(["error": "the motion reader stopped on signal \(status & 0x7f); if it was SIGABRT, macOS refused Motion access to it: allow Motion & Fitness for headphone-motion in System Settings > Privacy & Security"])
-        exit(1)
+
+    private func endTake() {
+        finish(["take": listener.take(), "status": listener.status(connected: true)])
     }
-    exit((status >> 8) & 0xff)
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.activate(ignoringOtherApps: true)
+        guard listener.available else {
+            fail("this Mac reports no headphone motion; connect AirPods Pro, AirPods (3rd generation or newer) or AirPods Max as this Mac's audio output", connected: false)
+            return
+        }
+        if args.check && authorization() != "authorized" {
+            // Starting the motion asks for access, which shows a prompt; a check only says where access stands.
+            finish(["status": listener.status(connected: nil)])
+            return
+        }
+        listener.stopAfter = args.seconds
+        listener.onFirstSample = { [self] in firstSampleArrived() }
+        listener.onEnough = { [self] in endTake() }
+        listener.start()
+        Timer.scheduledTimer(withTimeInterval: args.wait, repeats: false) { [self] _ in
+            guard !listener.hasSample else { return }
+            let status = listener.status(connected: false)
+            if args.check {
+                finish(["status": status])
+                return
+            }
+            let why = status["authorization"] as? String == "authorized"
+                ? "no headphone motion arrived in \(args.wait) s; put the AirPods in your ears and make them this Mac's audio output"
+                : "no headphone motion arrived in \(args.wait) s and Motion access is \(status["authorization"] ?? "unknown"); allow Motion & Fitness for headphone-motion in System Settings > Privacy & Security"
+            fail(why, connected: false)
+        }
+    }
+
+    private func firstSampleArrived() {
+        if args.check {
+            Timer.scheduledTimer(withTimeInterval: 1, repeats: false) { [self] _ in
+                finish(["status": listener.status(connected: true)])
+            }
+        } else if let stopFile = args.stopFile {
+            Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [self] timer in
+                guard FileManager.default.fileExists(atPath: stopFile) else { return }
+                timer.invalidate()
+                endTake()
+            }
+        } else if let seconds = args.seconds {
+            Timer.scheduledTimer(withTimeInterval: seconds + 2, repeats: false) { [self] _ in endTake() }
+        }
+    }
 }
 
-let listener = Listener()
-guard listener.available else {
-    say(["error": "this Mac reports no headphone motion; connect AirPods Pro, AirPods (3rd generation or newer) or AirPods Max as this Mac's audio output", "status": listener.status(connected: false)])
-    exit(1)
-}
-if args.check && authorization() != "authorized" {
-    // Starting the motion asks for access, which shows a prompt; a check only says where access stands.
-    say(["status": listener.status(connected: nil)])
-    exit(0)
-}
-listener.stopAfter = args.seconds
-listener.start()
-let arrived = listener.firstSample.wait(timeout: .now() + args.wait) == .success
-if !arrived {
-    listener.stop()
-    let status = listener.status(connected: false)
-    if args.check {
-        say(["status": status])
-        exit(0)
-    }
-    let why = status["authorization"] as? String == "authorized"
-        ? "no headphone motion arrived in \(args.wait) s; put the AirPods in your ears and make them this Mac's audio output"
-        : "no headphone motion arrived in \(args.wait) s and Motion access is \(status["authorization"] ?? "unknown"); allow Motion & Fitness for the app that runs this in System Settings > Privacy & Security"
-    say(["error": why, "status": status])
-    exit(1)
-}
-if args.check {
-    Thread.sleep(forTimeInterval: 1)
-    listener.stop()
-    say(["status": listener.status(connected: true)])
-    exit(0)
-}
-if args.untilStdinCloses {
-    _ = FileHandle.standardInput.readDataToEndOfFile()
-} else if let seconds = args.seconds {
-    _ = listener.enough.wait(timeout: .now() + seconds + 2)
-}
-listener.stop()
-say(["take": listener.take(), "status": listener.status(connected: true)])
+let app = NSApplication.shared
+app.setActivationPolicy(.accessory)
+let reader = Reader(args)
+app.delegate = reader
+app.run()
