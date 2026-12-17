@@ -71,10 +71,13 @@ Play `result.sound`; pass `result.next` as `last` with the next piece.
 ## Devices
 
 Every device is a thin caller of this one tool, given to its project by `tool:add-a-tool-to-a-project`: it ends a
-piece on a pause, gets the file to a computer that runs the tool, and plays the sound it gets back. The iPhone app's
-listener (`PhoneListening.swift`, its `tool:hear-for-a-device` caller) and the Watch's `WatchVoice.swift` already end
-pieces; the iPhone app has no sound playback yet, and playing while locked needs its `UIBackgroundModes` `audio`
-(already in its Info.plist) with an active `AVAudioSession` of category `playback`.
+piece on a pause, gets the file to a computer that runs the tool, and plays the sound it gets back. What the
+devices have today: the iPhone app's listener (`ios/App/Recording/PhoneListening.swift` with `listening.json`) records
+in the background with the screen off (`UIBackgroundModes` `audio`) but cuts fixed pieces of `piece_seconds` (60) and
+keeps those with speech for `tool:hear-for-a-device`; it does not end a piece on a pause, and the app has no sound
+playback yet (playing while locked needs an active `AVAudioSession` of category `playback` beside the same background
+mode). Freefall's push to talk on the Mac already ends a piece when the person lets go. This tool runs where the
+hearing and speech services are reachable (`on-your-computer`); a phone reaches it through a computer that runs it.
 
 ## Later: the AI sees and taps the phone
 
