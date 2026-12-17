@@ -9,6 +9,11 @@
     "_what": "Every picture is masked before it is made smaller or returned, by the one list of secret patterns (imported from tools/read-what-is-on-screen/read-data/secret-patterns.mjs), the same list tool:read-what-is-on-screen removes from text. level: Vision's text reader, fast (p50 45 ms, p95 50 ms at 1280x720 on an M5 Max, Dec 17 2026 6:20 AM CST) or accurate (p50 250 ms, p95 279 ms). pad: pixels painted round each line.",
     "level": "fast",
     "pad": 2,
+    "bands": {
+      "_what": "A frame named with a stream (a display, a window, a camera) is compared on the GPU with that stream's last frame, and only the rows that changed are read again: each run of changed rows grown by margin pixels, and a band whose read finds a line meeting a changed row and touching its inner edge grown past that line by margin and read again, until none does. keep: how many streams' last frames the resident masker holds, the least recently seen dropped first.",
+      "margin": 24,
+      "keep": 8
+    },
     "resident": {
       "_what": "The masker stays loaded between pictures (do-work/resident-masker.mjs): socket_name, in this user's own temporary folder; idle_minutes, how long it waits for another picture before it ends and gives its memory back; start_wait_ms, the longest a first picture waits for it to start.",
       "socket_name": "look-at-screen-masker.sock",

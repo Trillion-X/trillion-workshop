@@ -8,7 +8,7 @@
 // comes for `resident.idle_minutes` (read-data/rules.json) it ends, and its memory is given back.
 //
 //   node resident-masker.mjs serve                 the resident masker itself (started by the first maskPictures)
-//   node resident-masker.mjs mask PICTURE...       mask these pictures now and print what was painted
+//   node resident-masker.mjs mask [--stream NAME] PICTURE...   mask these pictures now and print what was painted
 //
 // Invariants:
 // - Fails closed: a request the masker could not finish rejects, so the caller returns no picture rather than an
@@ -77,9 +77,13 @@ const send = (socket, line) => new Promise((resolve, reject) => {
 
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-/** Paints every secret line of these pictures solid, in place; answers [{ picture, boxes, ms }] in the same order. */
-export async function maskPictures(pictures, { socket = socketPath(), level = RULES.mask.level, pad = RULES.mask.pad } = {}) {
-  const line = JSON.stringify({ pictures: pictures.map(picture => resolve(picture)), patterns: secretPatterns(), level, pad });
+/**
+ * Paints every secret line of these pictures solid, in place; answers [{ picture, boxes, rows_read, ms }] in the same order.
+ * `stream` names the one source these pictures are consecutive frames of (a display, a window, a camera): each is then
+ * compared with that stream's last frame and only the rows that changed are read again (rules.mask.bands).
+ */
+export async function maskPictures(pictures, { socket = socketPath(), level = RULES.mask.level, pad = RULES.mask.pad, stream } = {}) {
+  const line = JSON.stringify({ pictures: pictures.map(picture => resolve(picture)), patterns: secretPatterns(), level, pad, ...(stream ? { stream, bands: RULES.mask.bands } : {}) });
   let answer;
   try { answer = await send(socket, line); } catch (error) {
     if (!['ENOENT', 'ECONNREFUSED'].includes(error.code)) throw error;
@@ -99,8 +103,10 @@ export async function maskPictures(pictures, { socket = socketPath(), level = RU
 }
 
 if (process.argv[1] === HERE) {
-  const [command, ...pictures] = process.argv.slice(2);
+  const [command, ...rest] = process.argv.slice(2);
+  const stream = rest[0] === '--stream' ? rest[1] : undefined;
+  const pictures = stream ? rest.slice(2) : rest;
   if (command === 'serve') serve();
-  else if (command === 'mask') maskPictures(pictures).then(masked => console.log(JSON.stringify(masked)), error => { console.error(error.message); process.exit(1); });
-  else { console.error('node resident-masker.mjs serve | mask PICTURE...'); process.exit(2); }
+  else if (command === 'mask') maskPictures(pictures, { stream }).then(masked => console.log(JSON.stringify(masked)), error => { console.error(error.message); process.exit(1); });
+  else { console.error('node resident-masker.mjs serve | mask [--stream NAME] PICTURE...'); process.exit(2); }
 }
