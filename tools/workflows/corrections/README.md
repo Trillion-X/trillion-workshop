@@ -757,3 +757,14 @@ dropped. Test: `test/consent-stack-refuses-recipe-writes-not-from-what-was-read.
 and its section of `sql/consent-stack.sql` run in each database that keeps `workflow_recipes`.
 
 The run store leaves the wf folders (Dec 17 2026, retire-dot-trillion, coordinator 11:08 AM CST). `move-a-local-folder-sends-with-the-workshop-walker.json` (workflow:move-a-local-folder-into-files, step `send`): the step ran send-a-local-folder.mjs from the copied-tool registry, which the work-lives-in-one-place guard refused at 10:36 AM CST; the program now lives in the Workshop (`tools/live-namespace/do-work/send-a-local-folder.mjs`, PR 1314, 78e8d8ca82) and the step runs it from the installed tree its run names in `workshop_tree.json`, with a `--state` scratch folder. `place-each-allowed-clip-works-in-the-video-editing-projects-scratch.json` (workflow:place-each-allowed-clip-where-the-site-reads-it): nine steps fetched, read back and published clips through `~/.local/state/wf/sessions/clip-placement/clips`; they now use `/Users/brianakhtar/dev/video-editing-projects/.git/scratch/clip-placement/clips`, the video-editing project's declared scratch place. Each applied by `do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`; the applier names the recipe's `kept_at` as the read time and reads the row back.
+
+`release-takes-an-ios-platform.json` (Dec 17 2026, gateway-move-3 run 1797517037-35952493705000 waiting at finish-what-remains):
+`workflow:release-a-mac-app-with-apples-own-tools` released only Mac apps. Its input now takes `platform` (`mac` or `ios`; absent
+is `mac`), and `scheme` and `lane` are required only when `platform` is not `ios` (the engine's JSON Schema check holds `if`/`else`).
+On `ios`, `check-the-mac` and `check-the-mac-again` read the vault names from `ios/app-store/listing.json`
+(`build.identities_held`, `app_store_connect.key_held_name`) and need node and xcodegen; `build` runs the app's own
+`node scripts/ship-apple-app.mjs ios/app-store/listing.json upload` (a pinned origin/main archive, a Keychain made from the vault
+for that one run, App Store Connect, the listing's TestFlight groups) and answers route `uploaded` with the commit, version, build
+number, build id and TestFlight readback from the script's `build.json`; `uploaded` goes to the new return `released-to-testflight`.
+The Mac programs, edges and checks are the original's. Applied by
+`do-work/correct-checks-read-bindings.mjs --correction release-takes-an-ios-platform --database D --by ACTOR`.
