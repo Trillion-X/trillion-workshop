@@ -42,6 +42,13 @@ def gaze_of(face, settings):
     return {"across": across, "down": down, "x": round(x, 3), "y": round(y, 3), "on_screen": across == "centre" and down != "up"}
 
 
+def hand_to_read(gestures, deliberate):
+    """Which of the hands seen is read: the one making a deliberate gesture, else the surest. The other hand may be holding
+    something (a microphone, a cup) and is no reason to miss the gesture. Answers (gesture name, score, hand index)."""
+    top, i = max(((g[0], i) for i, g in enumerate(gestures)), key=lambda pair: (pair[0].category_name in deliberate, pair[0].score))
+    return top.category_name, top.score, i
+
+
 def act_on_screen(request, dry_run):
     """Hands one request to tool:click-on-this-macs-screen on this Mac; answers what it said."""
     line = "import(process.argv[1]).then(m => m.clickOnThisMacsScreen(JSON.parse(process.argv[2]))).then(a => console.log(JSON.stringify(a)))"
@@ -66,7 +73,7 @@ def main():
         if device not in models:
             models[device] = (
                 vision.GestureRecognizer.create_from_options(vision.GestureRecognizerOptions(
-                    base_options=BaseOptions(model_asset_path=gesture_file), running_mode=vision.RunningMode.VIDEO, num_hands=1)),
+                    base_options=BaseOptions(model_asset_path=gesture_file), running_mode=vision.RunningMode.VIDEO, num_hands=settings["hands"])),
                 vision.FaceLandmarker.create_from_options(vision.FaceLandmarkerOptions(
                     base_options=BaseOptions(model_asset_path=face_file), running_mode=vision.RunningMode.VIDEO, num_faces=1)))
         return models[device]
@@ -76,6 +83,8 @@ def main():
     deliberate = {row["gesture"]: row for row in settings["deliberate"]}
     screen = request.get("screen") or settings["screen"]
     held, armed, acted, last = {}, {}, [], {}
+    # What was seen, so a run with no decision says why: each gesture scored min_score or more, and where the eyes were.
+    gestures_seen, gaze_seen = {}, {}
     per_frame, model_ms, peak, frames_seen, hands_seen, faces_seen = [], [], 0.0, 0, 0, 0
     with Devices(request["devices"], fps=request.get("fps", 10)) as devices:
         devices.wait_for_first()
@@ -98,9 +107,13 @@ def main():
                 name, score, tip = None, 0.0, None
                 if hand.gestures:
                     hands_seen += 1
-                    top = hand.gestures[0][0]
-                    name, score = top.category_name, top.score
-                    tip = hand.hand_landmarks[0][settings["fingertip_point"]]
+                    name, score, i = hand_to_read(hand.gestures, deliberate)
+                    tip = hand.hand_landmarks[i][settings["fingertip_point"]]
+                if name and score >= settings["min_score"]:
+                    gestures_seen[name] = gestures_seen.get(name, 0) + 1
+                if gaze:
+                    where = gaze["across"] + "-" + gaze["down"]
+                    gaze_seen[where] = gaze_seen.get(where, 0) + 1
                 device = f["device"]
                 rule = deliberate.get(name)
                 looking = gaze["on_screen"] if gaze else False
@@ -127,6 +140,7 @@ def main():
             if time.monotonic() > end:
                 break
     answer({"frames": frames_seen, "frames_with_a_hand": hands_seen, "frames_with_a_face": faces_seen,
+            "gestures_seen": gestures_seen, "gaze_seen": gaze_seen,
             "deliberate_gestures": len(acted), "per_frame_ms": percentiles(per_frame), "model_ms": percentiles(model_ms),
             "rss_mb": peak, "load_s": load_s, "decisions": [{k: e[k] for k in ("gesture", "ask", "frame_to_decision_ms")} for e in acted]})
 

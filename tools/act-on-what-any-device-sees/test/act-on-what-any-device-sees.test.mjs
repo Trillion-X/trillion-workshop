@@ -46,6 +46,24 @@ print(json.dumps([gaze_of(face(s), SETTINGS["gestures"])["across"] for s in (0.1
   assert.deepEqual(JSON.parse(done.stdout), ['left', 'centre', 'right']);
 });
 
+test('a hand holding a microphone does not hide the other hand\'s deliberate gesture', { skip: !has }, () => {
+  assert.ok(settings.gestures.hands >= 2, 'both hands are watched (settings gestures.hands)');
+  // The recognizer's answer for frame 141 s of the talking-to-camera recording (Dec 17 2026): the microphone hand None 0.91,
+  // the raised hand Pointing_Up 0.78.
+  const script = `import sys, json
+sys.path.insert(0, ${JSON.stringify(doWork)})
+from gestures import hand_to_read
+from common import SETTINGS
+class C:
+    def __init__(s, n, v): s.category_name, s.score = n, v
+deliberate = {row["gesture"]: row for row in SETTINGS["gestures"]["deliberate"]}
+print(json.dumps([hand_to_read([[C("None", 0.91)], [C("Pointing_Up", 0.78)]], deliberate),
+                  hand_to_read([[C("None", 0.91)], [C("Open_Palm", 0.6)]], deliberate)]))`;
+  const done = spawnSync(python, ['-I', '-c', script], { encoding: 'utf8' });
+  assert.equal(done.status, 0, done.stderr);
+  assert.deepEqual(JSON.parse(done.stdout), [['Pointing_Up', 0.78, 1], ['None', 0.91, 0]]);
+});
+
 test('a request with no device rows is refused before any device or model starts', { skip: !has }, () => {
   for (const program of ['classify.py', 'gestures.py', 'steer-a-stream.py', 'teach.py']) {
     const done = spawnSync(python, ['-I', join(doWork, program), '-'], { input: JSON.stringify({ labels: ['a', 'b'] }), encoding: 'utf8', timeout: 60000 });
