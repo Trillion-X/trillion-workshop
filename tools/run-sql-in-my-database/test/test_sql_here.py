@@ -358,8 +358,9 @@ class KeptConnections(WithSettings):
 
 
 class ReadOnlySessions(unittest.TestCase):
-    """A read that asks for read_only runs without BEGIN and COMMIT around it (one round trip, not three), but only on a database
-    that holds no page words, which is decided once for the connection (Dec 10 2026)."""
+    """A read that asks for read_only runs on a kept connection of its own, opened read-only and in autocommit once, so each read
+    is one round trip (Dec 17 2026: switching the one kept connection to a read-only session and back cost two); only on a database
+    that holds no page words, which is decided once for the connection."""
 
     class Conn:
         autocommit = False
@@ -369,42 +370,73 @@ class ReadOnlySessions(unittest.TestCase):
             self.calls = []
             self.info = mock.Mock(transaction_status=0)  # TRANSACTION_STATUS_IDLE
 
-        def set_session(self, **kwargs):
-            self.calls.append(("set_session", kwargs))
-
         def rollback(self):
             self.calls.append(("rollback",))
 
-    def test_a_database_without_page_words_gets_a_read_only_autocommit_session_and_is_asked_once(self):
-        conn = self.Conn()
-        asked = []
+        def close(self):
+            self.calls.append(("close",))
+
+    def test_a_database_without_page_words_reads_on_its_own_read_only_autocommit_connection_asked_once(self):
+        conn, opened, asked = self.Conn(), [], []
+        reader = self.Conn()
         with mock.patch.object(sql_here, "_holds_page_words", side_effect=lambda c: asked.append(1) or False), \
-             mock.patch.object(sql_here, "_set_autocommit", side_effect=lambda c, v: c.calls.append(("autocommit", v))):
-            self.assertTrue(sql_here._read_only_session(conn))
-            sql_here._end_read_only_session(conn)
-            self.assertTrue(sql_here._read_only_session(conn))
-            sql_here._end_read_only_session(conn)
+             mock.patch.object(sql_here, "connect", side_effect=lambda name, **options: opened.append((name, options)) or reader), \
+             mock.patch.object(sql_here, "_set_autocommit", side_effect=lambda c, v: (c.calls.append(("autocommit", v)), setattr(c, "autocommit", v))):
+            self.assertIs(sql_here._reading("made-up-connection", conn), reader)
+            self.assertIs(sql_here._reading("made-up-connection", conn), reader)
         self.assertEqual(len(asked), 1, "whether the database holds page words is decided once for the connection")
-        self.assertEqual([call for call in conn.calls if call[0] != "rollback"],
-                         [("set_session", {"readonly": True}), ("autocommit", True), ("autocommit", False), ("set_session", {"readonly": False})] * 2)
+        self.assertEqual(reader.calls, [("autocommit", True)], "autocommit is set once, on the reading connection, never switched back")
+        self.assertEqual(conn.calls, [("rollback",)], "the kept connection that can write is never put in autocommit or read-only")
+        self.assertEqual({name for name, _ in opened}, {"made-up-connection"})
+        self.assertIn("-c default_transaction_read_only=on", opened[0][1]["options"], "the server itself refuses a write on it")
+        self.assertIn("-c idle_in_transaction_session_timeout=60000", opened[0][1]["options"])
 
     def test_a_database_that_holds_page_words_or_cannot_be_asked_keeps_the_gates_road(self):
         for outcome in (True, RuntimeError("cannot ask")):
             conn = self.Conn()
             with mock.patch.object(sql_here, "_holds_page_words", side_effect=[outcome] if outcome is True else outcome), \
-                 mock.patch.object(sql_here, "_set_autocommit") as autocommit:
-                self.assertFalse(sql_here._read_only_session(conn))
-                self.assertFalse(sql_here._read_only_session(conn), "the answer stays with the connection")
-            autocommit.assert_not_called()
-            self.assertNotIn(("set_session", {"readonly": True}), conn.calls)
+                 mock.patch.object(sql_here, "connect") as opened:
+                self.assertIsNone(sql_here._reading("made-up-connection", conn))
+                self.assertIsNone(sql_here._reading("made-up-connection", conn), "the answer stays with the connection")
+            opened.assert_not_called()
 
     def test_a_connection_already_in_autocommit_or_a_transaction_is_left_as_it_is(self):
         conn = self.Conn()
         conn.autocommit = True
-        self.assertFalse(sql_here._read_only_session(conn))
+        with mock.patch.object(sql_here, "connect") as opened:
+            self.assertIsNone(sql_here._reading("made-up-connection", conn))
+            conn = self.Conn()
+            conn.info = mock.Mock(transaction_status=2)  # in a transaction
+            self.assertIsNone(sql_here._reading("made-up-connection", conn))
+        opened.assert_not_called()
+
+    def test_a_read_only_request_is_answered_from_the_reading_connection_and_hands_both_back(self):
+        conn, reader = self.Conn(), self.Conn()
+        lines = []
+        with mock.patch.object(sql_here, "connect", return_value=conn), \
+             mock.patch.object(sql_here, "_reading", return_value=reader), \
+             mock.patch.object(sql_here, "_columns_and_rows", side_effect=lambda c, sql, params: (["n"], [{"n": 1 if c is reader else 2}], 1)), \
+             mock.patch.object(sql_here, "_line", side_effect=lines.append):
+            self.assertEqual(sql_here.run_request({"credential_name": "made-up-connection", "sql": "select 1", "read_only": True}, whole=True), 0)
+        self.assertEqual(lines, [{"result": {"columns": ["n"], "rows": [{"n": 1}], "row_count": 1}}])
+        self.assertIn(("close",), reader.calls)
+        self.assertIn(("close",), conn.calls)
+
+
+    def test_a_write_keeps_the_gates_road_and_a_failing_statement_keeps_nothing(self):
+        import psycopg2
         conn = self.Conn()
-        conn.info = mock.Mock(transaction_status=2)  # in a transaction
-        self.assertFalse(sql_here._read_only_session(conn))
+        conn.calls_commit = []
+        conn.commit = lambda: conn.calls.append(("commit",))
+        with mock.patch.object(sql_here, "connect", return_value=conn), \
+             mock.patch.object(sql_here, "_reading") as reading, \
+             mock.patch.object(sql_here, "_columns_and_rows", side_effect=psycopg2.Error("refused")), \
+             mock.patch.object(sql_here, "_line"):
+            with self.assertRaises(psycopg2.Error):
+                sql_here.run_request({"credential_name": "made-up-connection", "sql": "update t set a = 1"}, whole=True)
+        reading.assert_not_called()
+        self.assertNotIn(("commit",), conn.calls, "a refused write is never committed")
+        self.assertIn(("close",), conn.calls)
 
 
 class TheSettingsLiveInTheAccountsHome(unittest.TestCase):

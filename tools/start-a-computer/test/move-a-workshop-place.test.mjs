@@ -715,10 +715,27 @@ test('the wake list is read once more before a move is put back, and two failed 
   const answers = [{ status: 1, stdout: '', stderr: 'Trillion has not answered in 120 seconds' }, { status: 0, stdout: `Answered.\n${listed}`, stderr: '' }];
   const calls = [];
   const run = (command, args) => { calls.push([command, ...args]); return answers.shift(); };
-  assert.deepEqual(standingSwitches('trillion', 'pin', { run }), [{ tool: 'tool:fixture', id: 'w', needs_input: [], kind: 'k', wakes_on: JSON.stringify({ kind: 'k', match: null }) }]);
+  const sleep = () => {};
+  assert.deepEqual(standingSwitches('trillion', 'pin', { run, sleep }), [{ tool: 'tool:fixture', id: 'w', needs_input: [], kind: 'k', wakes_on: JSON.stringify({ kind: 'k', match: null }) }]);
   assert.deepEqual(calls, [['trillion', 'list-the-tool-wakes', '--pin', 'pin'], ['trillion', 'list-the-tool-wakes', '--pin', 'pin']]);
   const failing = () => ({ status: null, stdout: '', stderr: '', error: new Error('spawnSync trillion ETIMEDOUT') });
-  assert.throws(() => standingSwitches('trillion', 'pin', { run: failing }), error => error.refused && /could not be read in 2 reads/.test(error.message) && /ETIMEDOUT/.test(error.message));
+  assert.throws(() => standingSwitches('trillion', 'pin', { run: failing, reads: 2, sleep }), error => error.refused && /could not be read in 2 reads/.test(error.message) && /ETIMEDOUT/.test(error.message));
+});
+
+test('a wake list read is given seconds, not minutes, and is asked again while the engine starts again', () => {
+  // place_moves 7593: the Mac app was quit and opened again, and two reads of 300 s each refused the move.
+  const listed = JSON.stringify({ wakes: [] });
+  const asked = [], slept = [];
+  const gone = { status: null, stdout: '', stderr: '', error: new Error('spawnSync trillion ETIMEDOUT') };
+  const answers = [gone, gone, gone, { status: 0, stdout: listed, stderr: '' }];
+  const run = (command, args, options) => { asked.push(options.timeout); return answers.shift(); };
+  assert.deepEqual(standingSwitches('trillion', 'pin', { run, sleep: ms => slept.push(ms) }), []);
+  assert.deepEqual(asked, [30_000, 30_000, 30_000, 30_000], 'each read waits 30 s, about twenty times the slowest read measured');
+  assert.deepEqual(slept, [15_000, 15_000, 15_000], 'and the next is asked 15 s later');
+  const never = () => gone;
+  const waited = [];
+  assert.throws(() => standingSwitches('trillion', 'pin', { run: never, sleep: ms => waited.push(ms) }), error => /could not be read in 8 reads/.test(error.message));
+  assert.ok(waited.reduce((sum, ms) => sum + ms, 0) + 8 * 30_000 >= 300_000, 'a refusal comes only after a whole engine restart could have finished');
 });
 
 test('a switch someone switched off during the move is named as switched off, never as fallen, so the move is not put back for it', () => {

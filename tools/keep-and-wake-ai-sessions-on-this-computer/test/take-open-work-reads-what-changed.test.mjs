@@ -68,7 +68,11 @@ test('with its own SQL reader this computer runs the store\'s SQL itself; withou
   const asked = [];
   const run = sqlHere({ credential_name: 'db-connection' }, async request => { asked.push(request); return { exit_code: 0, result: { rows: [{ id: 'x' }] } }; });
   assert.deepEqual(await run('select 1', []), [{ id: 'x' }]);
-  assert.deepEqual(asked, [{ credential_name: 'db-connection', sql: 'select 1', params: [] }]);
+  assert.deepEqual(asked, [{ credential_name: 'db-connection', sql: 'select 1', params: [], read_only: true }], 'a read says it only reads');
+  await run('  SELECT id from t', []);
+  await run('with guard_0 as (select 1) update calendar_tasks set status = $1', ['Done']);
+  await run('update calendar_tasks set status = $1', ['Done']);
+  assert.deepEqual(asked.slice(1).map(request => request.read_only ?? false), [true, false, false], 'only a statement that starts with select is a read');
   const failing = sqlHere({ credential_name: 'db-connection' }, async () => ({ exit_code: 1, error: 'refused' }));
   await assert.rejects(failing('select 1', []), /on this computer failed: refused/);
 });
