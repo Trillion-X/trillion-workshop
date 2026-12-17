@@ -1,0 +1,19 @@
+{
+  "recipe": "workflow:make-matched-movement-clips",
+  "source_key": "make_matched_movement_clips_reads_under_its_runs_own_label",
+  "version": "1",
+  "why": "Step prepare read Files under a label typed into every run's input (stream_caller 'nxn'). A label is released once and never re-opened, so a shared label binds to one run for good (lead, Dec 17 2026; run 1797522207-90428957748000 was refused with caller_not_released at 9:4x AM CST). The step now declares files_read {prefix 'matched'}: wf releases matched-RUN for each run at its start, hands it in input.files_labels, and make_matched_clips.job_spec reads under it when the input names no stream_caller. The allowance is the 2.27 GB the library input used (stream_read_cap_bytes 2270000000).",
+  "steps": [
+    {
+      "step": "prepare",
+      "original_step_sha256": "0dc6ea0416736a8174970cc9bebed61a633c893090ac5f0488324b44090d1ae4",
+      "corrected_step_sha256": "6c67377307e35714296c9db32f22557e2c2322375274d38d216e3bfb78b8e93c",
+      "changes": [
+        {
+          "path": ["config", "files_read"],
+          "value_after": { "prefix": "matched", "cap_bytes": 2270000000 }
+        }
+      ]
+    }
+  ]
+}
