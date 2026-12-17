@@ -204,7 +204,7 @@ export async function sayHere({ text, voice = null, place = null, out, clone_mod
       const noReference = contract && (delivery?.style || (delivery?.instruct && delivery?.use_reference === false));
       const reference = engine.takes === 'reference' && !noReference ? fileOnThisComputer(row.reference, 'reference recording') : null;
       const answer = await ask({ say: {
-        text: words, model, takes: engine.takes, speaker: row.speaker ?? null, lang_code: (engine.takes === 'speaker' ? row.lang_code : null) ?? engine.lang_code ?? row.lang_code ?? 'a',
+        text: words, model, takes: engine.takes, holds_the_model_slot: engine.holds_the_model_slot !== false, speaker: row.speaker ?? null, lang_code: (engine.takes === 'speaker' ? row.lang_code : null) ?? engine.lang_code ?? row.lang_code ?? 'a',
         reference, reference_text: row.reference_text ?? null, out, loudness: settings.loudness,
         most_chars: engine.most_chars ?? null, sentences_per_call: engine.sentences_per_call ?? null, pause_seconds: engine.pause_seconds ?? 0,
         ...(contract ? { delivery_contract: contract, delivery: delivery ?? {} } : {}),
