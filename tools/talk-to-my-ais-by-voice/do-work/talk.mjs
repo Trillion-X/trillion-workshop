@@ -20,8 +20,12 @@
 //      session here), and the answer is said by a text-to-speech service of the OpenAI speech shape (the person's own
 //      voice server, which says it with tool:generate-speech in a public.voice row's voice). Addresses, programs,
 //      routes and words are DATA (read-data/talk.json) or the request; this file names no AI, voice, host or computer.
-//   2. The AIs are the person's own rows, handed in as `ais`: who goes by which name, which route reaches them, the
-//      values that route needs and the voice they answer in. Adding an AI or a name is adding a row, never code.
+//   2. The AIs are the person's own actor rows: who goes by which name, which route reaches them, the values that route
+//      needs and the voice they answer in (`voice`, a public.voice row id, or null for the speech service's default).
+//      A request may hand them in as `ais`; otherwise they are read from where the rows live, by the program
+//      `actors.argv` of read-data/talk.json, which prints them as one JSON array. Each answer is said in the voice its
+//      own row names at that moment, so a changed row speaks on the next turn. Adding an AI, a name or a voice is
+//      adding or changing a row, never code, and no count of AIs or voices is built in.
 //   3. Who is addressed: a name (or alias) said first, after any call word (\"hey\"), is that AI, and the name is taken
 //      off the words it is given; else the AI the device talked to last (`last.name`); else the row marked default.
 //      None of these is an error that says so; words are never given to a guessed AI.
@@ -123,6 +127,20 @@ async function hear(audio, url, settings) {
   return String(body.text ?? '').trim();
 }
 
+/** The person's actor rows, printed as one JSON array by the program `actors.argv` names (invariant 2); [] when no
+ * program is named. A row needs a name; one without is left out, never guessed. */
+export async function actorRows(settings = SETTINGS) {
+  const argv = settings.actors?.argv;
+  if (!Array.isArray(argv) || !argv.length) return [];
+  const ran = await run(argv, { timeoutMs: settings.actors.timeout_ms, mostBytes: settings.answer_most_bytes })
+    .catch(error => { throw said('actors_failed', { program: argv[0], why: error.message }, settings); });
+  if (ran.code !== 0) throw said('actors_failed', { program: argv[0], why: `ended with ${ran.code}: ${(ran.err || ran.out).trim().slice(-400)}` }, settings);
+  let rows;
+  try { rows = JSON.parse(ran.out); } catch (error) { throw said('actors_failed', { program: argv[0], why: `not JSON: ${error.message}` }, settings); }
+  if (!Array.isArray(rows)) throw said('actors_failed', { program: argv[0], why: 'not a JSON array' }, settings);
+  return rows.filter(row => row && typeof row.name === 'string' && row.name.trim());
+}
+
 /** The answer said in the AI's voice, from a text-to-speech service of the OpenAI speech shape, kept by identity. */
 async function speak(text, voice, url, output, settings) {
   const response = await fetch(url, {
@@ -142,10 +160,11 @@ async function speak(text, voice, url, output, settings) {
 
 /** One turn: hear the piece, give its words to the addressed AI, say the answer (invariants 3 to 7). */
 export async function talk(request, settings = SETTINGS) {
-  const { audio, output, ais, last = null } = request ?? {};
+  const { audio, output, last = null } = request ?? {};
   if (!audio) throw said('no_audio', {}, settings);
   if (!existsSync(audio) || !statSync(audio).isFile()) throw said('audio_missing', { audio }, settings);
   if (!output) throw said('no_output', {}, settings);
+  const ais = request.ais ?? await actorRows(settings);
   if (!Array.isArray(ais) || !ais.length) throw said('no_ais', {}, settings);
   const wait = Number(request.wait_seconds ?? settings.wait_seconds);
   const hearUrl = request.hear_url ?? settings.hear.url;
