@@ -8,6 +8,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { faint, goalComplete, momentsOf, muted, plain, shownBy, showsOf, standing, statusWord, tally, treeOf, when, type Data, type Moment, type Task, type Tree } from '../read-data/task-rows';
 import { Chevron, Detail, Mark, Ring, Word } from './task-marks';
 import { OpenedShows } from './task-shows';
+import { Text } from '../../../ui/show/text/Text.tsx';
 
 const STOP = 36; // the room between two moments' dots on the rail, in pixels
 const SWIPE_PER_MOMENT = 30; // trackpad scroll over the timeline, in pixels, that moves one moment
@@ -163,14 +164,13 @@ export function HistoryView({ data }: { data: Data }) {
           </ol>
           <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-0 h-full w-px -translate-x-1/2" style={{ background: 'var(--color-foreground)' }} />
         </div>
-        <p className="m-0 mx-auto box-border w-full max-w-[784px] truncate px-6 text-center text-[16px] leading-6">
+        <p className="m-0 mx-auto box-border w-full max-w-[784px] break-words px-6 text-center text-[16px] leading-6">
           <span className="font-semibold">{moment.label}:</span> {moment.title}
         </p>
         </div>
         <div className="mx-auto mt-3 box-border flex w-full max-w-[784px] flex-col gap-2 px-6">
           <div className="flex items-center gap-2">
-            <span className="text-[22px] font-semibold leading-7 tabular-nums">{work.done}</span>
-            <span className="text-[15px]" style={{ color: muted }}>of {work.total} work items done</span>
+            <Text as="p" className="sr-only">{`${work.done} of ${work.total} work items done`}</Text>
             <button type="button" className="tl-control ml-auto flex cursor-pointer items-center gap-1.5 rounded-full border bg-transparent px-3 py-1 text-[13px]"
               style={{ borderColor: 'var(--color-border)', color: 'var(--color-foreground)' }} onClick={play} aria-pressed={playing}>
               <svg aria-hidden="true" viewBox="0 0 12 12" width="10" height="10" fill="currentColor">{playing ? <path d="M2.5 1.5h2.5v9H2.5zM7 1.5h2.5v9H7z" /> : <path d="M3 1.5v9l7.5-4.5z" />}</svg>
