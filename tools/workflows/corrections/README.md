@@ -779,3 +779,18 @@ absolute and exists on the computer that checks it, and no pattern of the one se
 (`tools/read-what-is-on-screen/read-data/rules.json` `secret_patterns`, read from the run's own Workshop tree, `WF_WORKSHOP_PLACE`)
 matches it. `compose-text` joins the judged words and the command, verbatim in a code span, where it joined the link. Applied by
 `do-work/correct-checks-read-bindings.mjs --correction question-action-may-be-a-command --database D --by ACTOR`.
+
+`question-action-may-be-done-in-person.json` (Dec 17 2026): run 1797531912-50486211745000 asked the person to sit at the Mac in
+front of its camera; the judge answered `holds` a device in their hand with a one-line `what_only_they_can_do`, the caller named
+no link pattern, and the run ended at `ended-no-verified-link`. An ask done in person opens no page, like a command.
+`check-the-command` and `ended-command-refused` become `check-the-action` and `ended-action-refused`: an ask with a link pattern,
+or that is neither a command nor needs a device in the person's hand, still needs a verified link; a command is checked as
+before; an in-person action is the judge's `what_only_they_can_do`, refused unless it is one line with no match in the one secret
+list. `compose-text` joins the judged words and the action.
+
+`question-voice-shape-refusal-is-not-held.json` (Dec 17 2026): in run 1797531642-92497463983000 an answer to
+`voice/current-copy#review/review` missed its shape (a reason of 27 characters under 30); the refusal surfaced as a failure of
+the `voice` action and `voice` `on_failure` went to `ended-held`, so the run ended completed as if the voice judge had held the
+words. That edge now carries a condition: it is taken only when the failure's words do not say an answer does not fit what it
+asks for, so a shape refusal ends the run failed and names the refused answer. Both applied by
+`do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`, in-person first.
