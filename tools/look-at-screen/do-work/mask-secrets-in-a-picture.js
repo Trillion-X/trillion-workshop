@@ -1,0 +1,77 @@
+// tools/look-at-screen/do-work/mask-secrets-in-a-picture.js
+//
+// Masks secrets in pictures before any model sees them: reads each picture's text lines with Apple Vision, paints every
+// line that matches one of the person's secret patterns solid, and writes the picture back in place. Run by
+// /usr/bin/osascript -l JavaScript (every Mac has it; no developer tools), one process for all the pictures of a look.
+//
+//   osascript -l JavaScript mask-secrets-in-a-picture.js REQUEST.json
+//   REQUEST: { pictures: [path], patterns: [regex], level: "fast" | "accurate", pad }
+//   answers: { masked: [{ picture, boxes: [{ x, y, width, height }], ms }] }
+//
+// Invariants:
+// - Fails closed: a picture that cannot be decoded or drawn, or a pattern that does not compile, ends the program with an
+//   error, so the caller returns no picture rather than an unmasked one.
+// - The whole line holding a match is painted, not only the match, so a secret the reader split or misread in part is
+//   still covered by its line.
+// - A decoded PNG is often non-premultiplied RGBA, which AppKit gives no drawing context for (every fill would silently do
+//   nothing), so each picture is copied once into a premultiplied 8-bit RGBA bitmap before it is painted.
+ObjC.import('Foundation');
+ObjC.import('AppKit');
+ObjC.import('Vision');
+
+const isNil = value => value === null || value === undefined || (typeof value.isNil === 'function' && value.isNil());
+const now = () => $.NSDate.date.timeIntervalSince1970 * 1000;
+const fail = message => { throw new Error(message); };
+// The person's patterns are written for the Mac's regular expressions, which take a leading (?i); JavaScript takes a flag.
+const compile = pattern => {
+  try { return pattern.startsWith('(?i)') ? new RegExp(pattern.slice(4), 'i') : new RegExp(pattern); }
+  catch (error) { return fail('secret pattern does not compile: ' + pattern); }
+};
+
+function drawable(rep) {
+  const width = Number(rep.pixelsWide), height = Number(rep.pixelsHigh);
+  const canvas = $.NSBitmapImageRep.alloc.initWithBitmapDataPlanesPixelsWidePixelsHighBitsPerSampleSamplesPerPixelHasAlphaIsPlanarColorSpaceNameBytesPerRowBitsPerPixel(
+    null, width, height, 8, 4, true, false, $.NSDeviceRGBColorSpace, 0, 0);
+  const context = $.NSGraphicsContext.graphicsContextWithBitmapImageRep(canvas);
+  if (isNil(context)) fail('no drawing context for a ' + width + 'x' + height + ' picture');
+  return { canvas, context, width, height };
+}
+
+function maskOne(path, patterns, level, pad) {
+  const started = now();
+  const rep = $.NSBitmapImageRep.imageRepWithData($.NSData.dataWithContentsOfFile(path));
+  if (isNil(rep) || isNil(rep.CGImage)) fail('could not decode ' + path);
+  const request = $.VNRecognizeTextRequest.alloc.init;
+  request.recognitionLevel = level === 'accurate' ? $.VNRequestTextRecognitionLevelAccurate : $.VNRequestTextRecognitionLevelFast;
+  request.usesLanguageCorrection = false;
+  const handler = $.VNImageRequestHandler.alloc.initWithCGImageOptions(rep.CGImage, $({}));
+  if (!handler.performRequestsError($([request]), Ref())) fail('Vision could not read ' + path);
+  const { canvas, context, width, height } = drawable(rep);
+  const boxes = [];
+  const results = request.results;
+  for (let index = 0; index < Number(results.count); index += 1) {
+    const observation = results.objectAtIndex(index);
+    const candidate = observation.topCandidates(1).firstObject;
+    if (isNil(candidate) || !patterns.some(pattern => pattern.test(candidate.string.js))) continue;
+    const box = observation.boundingBox;
+    boxes.push({ x: Math.max(0, box.origin.x * width - pad), y: Math.max(0, box.origin.y * height - pad),
+      width: box.size.width * width + 2 * pad, height: box.size.height * height + 2 * pad });
+  }
+  $.NSGraphicsContext.saveGraphicsState;
+  $.NSGraphicsContext.setCurrentContext(context);
+  rep.drawInRect($.NSMakeRect(0, 0, width, height));
+  $.NSColor.blackColor.setFill;
+  for (const box of boxes) $.NSRectFill($.NSMakeRect(box.x, box.y, box.width, box.height));
+  $.NSGraphicsContext.restoreGraphicsState;
+  const png = canvas.representationUsingTypeProperties($.NSBitmapImageFileTypePNG, $({}));
+  if (isNil(png) || !png.writeToFileAtomically(path, true)) fail('could not write ' + path);
+  // Boxes are said from the top left, as the picture's other users point at it.
+  return { picture: path, boxes: boxes.map(box => ({ x: Math.round(box.x), y: Math.round(height - box.y - box.height), width: Math.round(box.width), height: Math.round(box.height) })), ms: Math.round(now() - started) };
+}
+
+function run(argv) {
+  const request = JSON.parse($.NSString.stringWithContentsOfFileEncodingError(argv[0], $.NSUTF8StringEncoding, null).js);
+  const patterns = (request.patterns || []).map(compile);
+  if (!patterns.length) fail('no secret patterns were given, so nothing could be masked');
+  return JSON.stringify({ masked: request.pictures.map(path => maskOne(path, patterns, request.level, request.pad ?? 2)) });
+}

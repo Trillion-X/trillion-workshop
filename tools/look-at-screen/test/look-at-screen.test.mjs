@@ -10,13 +10,19 @@ import assert from 'node:assert/strict';
 import { readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { look, lookAtScreen, lookAtWindow, pictureAnAppWindow, rules, systemCommands } from '../do-work/look-at-screen.mjs';
+import { look, lookAtScreen, lookAtWindow, pictureAnAppWindow, rules, secretPatterns, systemCommands } from '../do-work/look-at-screen.mjs';
 
 // Stand-in commands that record what they were asked and make real files, as the system would.
-function standIn({ windowsOf = () => [], displays = 2, allowed = true, captureError, sizes = [{ width: 1600, height: 900 }, { width: 1200, height: 750 }], bytesAt } = {}) {
-  const calls = { capture: [], shrink: [], windows: [], captureWindow: [] };
+function standIn({ windowsOf = () => [], displays = 2, allowed = true, captureError, maskError, sizes = [{ width: 1600, height: 900 }, { width: 1200, height: 750 }], bytesAt } = {}) {
+  const calls = { capture: [], shrink: [], windows: [], captureWindow: [], mask: [], order: [] };
   return {
     calls,
+    mask: files => {
+      calls.mask.push(files); calls.order.push('mask');
+      if (maskError) throw maskError;
+      files.forEach(file => writeFileSync(file, `masked ${file}`));
+      return files.map(picture => ({ picture, boxes: [{ x: 1, y: 2, width: 3, height: 4 }], ms: 1 }));
+    },
     windows: owner => { calls.windows.push(owner); return { allowed, windows: windowsOf(owner) }; },
     captureWindow: (id, file) => {
       calls.captureWindow.push(id);
@@ -29,7 +35,7 @@ function standIn({ windowsOf = () => [], displays = 2, allowed = true, captureEr
       if (captureError) throw captureError;
       files.forEach((file, at) => writeFileSync(file, `display ${at + 1}`));
     },
-    shrink: (from, to, longEdge, format) => { calls.shrink.push({ longEdge, format }); writeFileSync(to, bytesAt ? Buffer.alloc(bytesAt(longEdge), 7) : `small ${from}`); },
+    shrink: (from, to, longEdge, format) => { calls.shrink.push({ longEdge, format }); calls.order.push('shrink'); writeFileSync(to, bytesAt ? Buffer.alloc(bytesAt(longEdge), 7) : `small ${from}`); },
     size: file => sizes[Number(file.match(/small-(\d+)/)[1]) - 1] ?? sizes[0],
   };
 }
@@ -52,6 +58,40 @@ test('every display comes back, the main one first, with its exact pixel size an
     assert.ok(!Number.isNaN(Date.parse(answer.looked_at)));
     assert.deepEqual(commands.calls.capture[0].files.map(file => file.split('/').pop()), ['display-1.png', 'display-2.png']);
   } finally { rmSync(tmp, { recursive: true, force: true }); }
+});
+
+test('every captured picture is masked before it is made smaller, and the answer says how many lines were painted', () => {
+  const tmp = scratch();
+  try {
+    const commands = standIn();
+    const answer = look({}, commands, { tmp });
+    assert.deepEqual(commands.calls.mask[0].map(file => file.split('/').pop()), ['display-1.png', 'display-2.png']);
+    assert.equal(commands.calls.order[0], 'mask');
+    assert.ok(commands.calls.order.slice(1).every(step => step === 'shrink'));
+    assert.deepEqual(answer.pictures.map(picture => picture.masked), [1, 1]);
+    const window = standIn({ windowsOf: () => [{ id: 7, name: 'Notes', layer: 0 }] });
+    const one = lookAtWindow({ owner_name: 'Notes' }, window, { tmp });
+    assert.deepEqual(window.calls.order, ['mask', 'shrink']);
+    assert.equal(one.picture.masked, 1);
+  } finally { rmSync(tmp, { recursive: true, force: true }); }
+});
+
+test('a mask that fails returns no picture, only the error', () => {
+  const tmp = scratch();
+  try {
+    const answer = look({}, standIn({ maskError: new Error('could not decode display-1.png') }), { tmp });
+    assert.equal(answer.pictures, undefined);
+    assert.match(answer.error, /could not decode/);
+    assert.deepEqual(leftIn(tmp), []);
+  } finally { rmSync(tmp, { recursive: true, force: true }); }
+});
+
+test('the secret patterns are the one list tool:read-what-is-on-screen removes from text, and an env-style key name is caught', () => {
+  assert.ok(secretPatterns.length >= 15);
+  const named = secretPatterns.map(pattern => pattern.startsWith('(?i)') ? new RegExp(pattern.slice(4), 'i') : new RegExp(pattern));
+  for (const line of ['OPENAI_API_KEY=sk-proj-Xq7fakeKEYfor@testing9AbCdEfGhIjKl', 'password: hunter2-fake-pass', 'card 4242 4242 4242 4242'])
+    assert.ok(named.some(pattern => pattern.test(line)), line);
+  assert.ok(!named.some(pattern => pattern.test('exp 12/29')));
 });
 
 test('a request may ask for smaller pictures and never larger than the rules allow', () => {
