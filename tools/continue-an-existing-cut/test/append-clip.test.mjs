@@ -210,7 +210,7 @@ test('existing make-a-version consumer records the appended picture on its origi
   const result = await makeVersionFromHead({ request: { database: 'fixture-database', piece: 'fixture-piece', head,
     run: 'fixture-original-run', by: 'fixture-actor', rules_from: ['fixture-database'], merge: false,
     corrections: [{ name: 'pickup', operations: j.input }] }, out: at('version-consumer-output') }, {
-    heldInFiles: () => true, toolCall: ['fixture-uninvoked-tool'],
+    heldInFiles: () => true, toolCall: ['fixture-uninvoked-tool'], openBase: async () => null,
     keeper: { keepBytes: async bytes => { const identity = makeHashCodeHexFromBytes(bytes); keptBytes.set(identity, Buffer.from(bytes)); return identity; } },
     merge: async request => { calls.push(request); return request.op === 'record' ? { status: 'done', version } : { status: 'done' }; },
   });

@@ -1790,7 +1790,7 @@ export function refuseUnrecordedSources(baseEdl, edl, resolveFile, held = filesH
  * would do: its changes and the diff from the prior edit (dryRunDiff: each operation's time range, the fields that differ, and
  * which preview segments would render again). A batch that changes nothing answers an empty diff.
  */
-export function continueByOperations({ operationsFile, out, measureContact: measured, geometryOf, dryRun = false, heldInFiles = filesHoldsHere }) {
+export function continueByOperations({ operationsFile, out, measureContact: measured, geometryOf, dryRun = false, heldInFiles = filesHoldsHere, remote = null }) {
   absoluteFile(operationsFile, 'the operations file');
   absoluteFile(out, 'the output folder');
   const receiptPath = join(out, 'operations-applied.json');
@@ -1824,7 +1824,7 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
   const baseEdl = JSON.parse(baseBytes.toString('utf8')), outExisted = existsSync(out);
   let applied, room_relaid, asked, speech_removed;
   try {
-    applied = applyEditOperations(baseEdl, operations.ops, { out, words: savedWords(operations.words_folder), resolveFile: pathResolver(operations.base.edl, process.cwd()),...(dryRun ? { dryRun: true } : {}), ...(measured ? { measureContact: measured } : {}), ...(geometryOf ? { geometryOf } : {}) });
+    applied = applyEditOperations(baseEdl, operations.ops, { out, words: savedWords(operations.words_folder), resolveFile: pathResolver(operations.base.edl, process.cwd(), remote),...(dryRun ? { dryRun: true } : {}), ...(measured ? { measureContact: measured } : {}), ...(geometryOf ? { geometryOf } : {}) });
     asked = refuseWhatThePersonDidNotAsk(operations.said, operations.ops, applied.changes, { approved: operations.approved, checks: operations.checks, reviews: operations.reviews, base: operations.base });
     // after the operations, the room is laid so none repeats or runs past the end (room_relaid names each row changed, as the operations left it)
     const appendRows = applied.changes.some(change => change.op === 'append-clip') ? identityOfEntry(applied.edl.audio_graph?.narration ?? []) : null;
@@ -1976,8 +1976,30 @@ function mergeOperation(request, toolCall) {
   });
 }
 
+/**
+ * The files of the version a correction is applied to, read through Files, for an apply that reads a source the edit names (the clip
+ * geometry a drawn layer is placed by, a split's or a stack's picture) where this computer does not hold it: the request's head is
+ * opened as the player opens a version (openVersion), under the run's own Files read label, and each name it holds is answered as a
+ * stream address, read as byte ranges and never copied. Null when this computer holds every source the prior edit names, so nothing
+ * is opened. Why (Dec 16 2026): an end card drawn over dec04-forehand-inside-out-release refused because ffprobe could not read
+ * sources/C0224.MP4, which the version holds in Files and this computer does not.
+ */
+export async function baseThroughFiles(request, operationsFile, cache) {
+  const { base } = JSON.parse(readFileSync(operationsFile, 'utf8'));
+  const edit = JSON.parse(readFileSync(base.edl, 'utf8')), here = pathResolver(base.edl, process.cwd());
+  const named = [...(edit.spine?.segments ?? []).flatMap(span => [span.source, ...(span.sources ?? []).map(part => part.source)]),
+    ...(edit.audio_graph?.narration ?? []).map(row => row.artifact), ...(edit.video_overlays ?? []).map(layer => layer.source_path)];
+  if (!named.some(name => typeof name === 'string' && name && !here(name))) return null;
+  const { openVersion } = await import('../../play-an-edit-from-its-recipe/do-work/play-an-edit.mjs');
+  const { stopReading } = await import('../../play-an-edit-from-its-recipe/do-work/head.mjs');
+  const { runFolderOfThisStep, runReadLabel } = await import('../../play-an-edit-from-its-recipe/do-work/files-road.mjs');
+  const opened = await openVersion({ database: request.database, piece: request.thing.split(':').pop(), ref: request.head, cache,
+    filesCaller: runReadLabel(runFolderOfThisStep({ ...process.env, WF_RUN: request.run })) });
+  return { remote: opened.remote, stop: () => { opened.stream?.stop(); stopReading(); } };
+}
+
 /** One correction on its own try ref: branch from the head, apply with no render, keep, record. */
-async function versionOfCorrection(request, correction, out, { keeper, toolCall, merge, heldInFiles }) {
+async function versionOfCorrection(request, correction, out, { keeper, toolCall, merge, heldInFiles, openBase }) {
   const ref = `try/${correction.name}`;
   const folder = join(out, correction.name);
   mkdirSync(folder, { recursive: true });
@@ -1988,7 +2010,10 @@ async function versionOfCorrection(request, correction, out, { keeper, toolCall,
   const job = join(folder, 'operations.json');
   writeFileSync(job, `${JSON.stringify(operations, null, 2)}\n`);
   const applying = Date.now();
-  continueByOperations({ operationsFile: job, out: join(folder, 'applied'), heldInFiles });
+  const base = await openBase(request, job, join(folder, 'base-version'));
+  try {
+    continueByOperations({ operationsFile: job, out: join(folder, 'applied'), heldInFiles, remote: base?.remote ?? null });
+  } finally { base?.stop(); }
   const applySeconds = secondsSince(applying);
   const recording = Date.now();
   const { edit, assets } = recordedEdit(JSON.parse(readFileSync(join(folder, 'applied', 'edit.json'), 'utf8')), identitiesOfOperations(operations),
@@ -2015,13 +2040,13 @@ async function versionOfCorrection(request, correction, out, { keeper, toolCall,
  * receipt, plan_file, timeline} (the last four only for a single correction, whose edit is the merged one).
  */
 export async function makeVersionFromHead({ request: given, out }, {
-  keeper = keptBytesHere(), toolCall = [accountCommandHere(), 'run-a-tool'], merge = mergeOperation, heldInFiles = filesHoldsHere,
+  keeper = keptBytesHere(), toolCall = [accountCommandHere(), 'run-a-tool'], merge = mergeOperation, heldInFiles = filesHoldsHere, openBase = baseThroughFiles,
 } = {}) {
   const request = versionRequest(given);
   absoluteFile(out, 'the output folder');
   if (existsSync(out) && readdirSync(out).length) refuse('The output folder is not empty; give a new folder.');
   const started = Date.now();
-  const made = await Promise.all(request.corrections.map(correction => versionOfCorrection(request, correction, out, { keeper, toolCall, merge, heldInFiles })));
+  const made = await Promise.all(request.corrections.map(correction => versionOfCorrection(request, correction, out, { keeper, toolCall, merge, heldInFiles, openBase })));
   const only = made.length === 1 ? made[0] : null;
   const refs = made.map(correction => correction.ref);
   // An experiment stays on its try ref and main does not move (merge: false): one correction answers its own version on it.
