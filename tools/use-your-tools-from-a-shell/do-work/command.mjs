@@ -192,14 +192,29 @@ export function moveOlderState({ rules = settings, home = homedir(), env = proce
       rmSync(from, { recursive: true, force: true });
     }
   };
+  // Many commands start at once (a mover's readbacks, a task taker, a carrier's announce): each may find the older folder and try
+  // to move it. A rename is atomic, so exactly one moves each thing; for the others the thing is gone (ENOENT) or already there
+  // (EEXIST, ENOTEMPTY), and that is the move done by another run, never a failure (Dec 17 2026 7:29 AM CST: a second run's
+  // readdirSync of the folder the first had just renamed threw, and the Mac's place move was put back).
+  const doneByAnother = error => ['ENOENT', 'EEXIST', 'ENOTEMPTY'].includes(error?.code);
   const rows = [];
   for (const way of rules.support.moved_from) {
     const from = supportWay(way, { home, env });
     if (from === null || named(from) || resolvePath(from) === resolvePath(to) || !folderAt(from)) continue;
     mkdirSync(dirname(to), { recursive: true, mode: 0o700 });
     const left = [];
-    if (!existsSync(to)) move(from, to);
-    else for (const name of readdirSync(from)) { if (existsSync(join(to, name))) left.push(name); else move(join(from, name), join(to, name)); }
+    let whole = false;
+    if (!existsSync(to)) {
+      try { move(from, to); whole = true; } catch (error) { if (!doneByAnother(error)) throw error; }
+    }
+    if (!whole) {
+      let names = [];
+      try { names = readdirSync(from); } catch (error) { if (!doneByAnother(error)) throw error; continue; }
+      for (const name of names) {
+        if (existsSync(join(to, name))) { if (existsSync(join(from, name))) left.push(name); continue; }
+        try { move(join(from, name), join(to, name)); } catch (error) { if (!doneByAnother(error)) throw error; }
+      }
+    }
     for (let folder = from; left.length === 0 && folder !== home && !relative(home, folder).startsWith('..'); folder = dirname(folder)) {
       try { if (existsSync(folder)) rmdirSync(folder); } catch { break; }
     }

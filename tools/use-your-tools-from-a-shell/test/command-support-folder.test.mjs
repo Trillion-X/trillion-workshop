@@ -4,6 +4,7 @@
 // {CLI}_SUPPORT names, else macOS's Library/Application Support/{site_name}, Linux's XDG state folder, Windows' LOCALAPPDATA. The
 // command finds its site there by the site's own name, and an older install's state is moved there once, by rename.
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -127,6 +128,34 @@ test('an older install\'s state moves into the support folder once, by rename, w
   assert.equal(readFileSync(join(to, 'key'), 'utf8'), 'key bytes');
   assert.ok(existsSync(join(to, 'run-untils.json')));
   assert.equal(readFileSync(join(older, 'key'), 'utf8'), 'an older key');
+});
+
+test('many first runs at once: exactly one moves each thing, and none fails', async t => {
+  const person = home(t);
+  const older = join(person, '.acmeco/cli');
+  mkdirSync(join(older, 'program'), { recursive: true });
+  for (let n = 0; n < 200; n += 1) writeFileSync(join(older, `state-${n}.json`), `{"n":${n}}`);
+  writeFileSync(join(older, 'key'), 'key bytes', { mode: 0o600 });
+  // Every run starts its move at the same moment (the next whole 1.5 s), as the mover's readbacks did: with the first version
+  // 5 of 128 such runs died with ENOENT renaming the folder another run had just moved.
+  const script = `const m = await import(${JSON.stringify(new URL('../do-work/command.mjs', import.meta.url).href)});
+const rules = structuredClone((await import(${JSON.stringify(new URL('../do-work/command.json', import.meta.url).href)}, { with: { type: 'json' } })).default);
+m.speakFor({ cli: 'acmeco', site_name: 'Acme Co' }, rules);
+await new Promise(done => setTimeout(done, 1500 - (Date.now() % 1500)));
+process.stdout.write(JSON.stringify(m.moveOlderState({ rules, home: process.argv[1], env: {}, platform: 'darwin' })));`;
+  const runs = await Promise.all(Array.from({ length: 12 }, () => new Promise(done => {
+    const child = spawn(process.execPath, ['--input-type=module', '-e', script, person], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '', err = '';
+    child.stdout.on('data', chunk => { out += chunk; });
+    child.stderr.on('data', chunk => { err += chunk; });
+    child.on('close', status => done({ status, out, err }));
+  })));
+  for (const run of runs) assert.equal(run.status, 0, run.err);
+  const to = expand(filled().state_folder, person, { rules: filled(), env: {}, platform: 'darwin' });
+  assert.equal(readFileSync(join(to, 'key'), 'utf8'), 'key bytes');
+  for (let n = 0; n < 200; n += 1) assert.equal(readFileSync(join(to, `state-${n}.json`), 'utf8'), `{"n":${n}}`);
+  assert.ok(!existsSync(join(person, '.acmeco')), 'the older folder is gone');
+  assert.ok(runs.every(run => JSON.parse(run.out).every(row => !row.left)), 'no run names a thing left behind');
 });
 
 test('a carrier that ran from the moved folder is installed again from the new place, run as the command\'s link', async t => {
