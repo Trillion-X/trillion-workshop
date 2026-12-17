@@ -48,6 +48,16 @@
       "needs": ["address", "at_seconds"],
       "wait_ms": 20000,
       "cannot": "The recording gave no picture. Its address is a Files stream's byte-range address for one identity (tools/live-namespace/do-work/files-stream.mjs), read under a caller label released to the run."
+    },
+    {
+      "kind": "glasses",
+      "sense": "camera",
+      "program": "ffmpeg",
+      "args": ["-hide_banner", "-loglevel", "error", "-rw_timeout", "10000000", "-i", "{stream_address}", "-frames:v", "1", "-y", "{file}"],
+      "stream": { "program": "ffmpeg", "args": ["-hide_banner", "-loglevel", "error", "-rw_timeout", "10000000", "-i", "{stream_address}", "-vf", "fps={fps},scale=1280:-2", "-f", "mjpeg", "-q:v", "5", "-"] },
+      "needs": ["stream_address"],
+      "wait_ms": 20000,
+      "cannot": "The glasses gave no picture. Glasses that send their camera as a stream (RTSP, RTMP, HLS or an http address on this network) are read at the stream_address their app shows; glasses that only record to the phone need that recording read as a recording row instead."
     }
   ]
 }

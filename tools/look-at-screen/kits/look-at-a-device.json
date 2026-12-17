@@ -36,14 +36,14 @@
     },
     {
       "title": "A kind of device with no row yet",
-      "ask": "Show me what my glasses see.",
+      "ask": "Show me what my watch sees.",
       "mcp": {
         "server": "{cli}",
         "tool": "do_one_thing_in_my_account",
-        "input": { "method": "tools:run", "input": { "tool": "tool:look-at-a-device", "input": { "device": { "kind": "glasses" }, "sense": "camera" } } }
+        "input": { "method": "tools:run", "input": { "tool": "tool:look-at-a-device", "input": { "device": { "kind": "watch" }, "sense": "camera" } } }
       },
-      "given": "From the same test: no row in read-data/device-senses.json names kind glasses with sense camera, so nothing runs.",
-      "hands_back": "{device \"glasses\", sense \"camera\", said \"No row says how to take that sense from that kind of device. Add one to read-data/device-senses.json.\"}"
+      "given": "From the same test: no row in read-data/device-senses.json names kind watch with sense camera, so nothing runs.",
+      "hands_back": "{device \"watch\", sense \"camera\", said \"No row says how to take that sense from that kind of device. Add one to read-data/device-senses.json.\"}"
     }
   ]
 }

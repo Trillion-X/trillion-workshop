@@ -61,8 +61,18 @@ test('the phone screen row passes the tunnel address and port from the device ro
 
 test('a kind with no row is said in words and nothing runs', async () => {
   const commands = standIn();
-  const answer = await lookAtDevice({ device: { kind: 'glasses' }, sense: 'camera' }, commands, { tmp: scratch() });
+  const answer = await lookAtDevice({ device: { kind: 'watch' }, sense: 'camera' }, commands, { tmp: scratch() });
   assert.match(answer.said, /No row/); assert.equal(commands.calls.stills.length, 0);
+});
+
+test('the glasses camera row reads the stream address the glasses give, and is masked like every other still', async () => {
+  const commands = standIn();
+  const answer = await lookAtDevice({ device: { kind: 'glasses', stream_address: 'rtsp://192.168.1.20:8554/cam' }, sense: 'camera' }, commands, { tmp: scratch() });
+  assert.equal(answer.device, 'glasses'); assert.equal(answer.picture.masked, 1);
+  assert.equal(commands.calls.stills[0].program, 'ffmpeg');
+  assert.ok(commands.calls.stills[0].args.includes('rtsp://192.168.1.20:8554/cam'));
+  assert.deepEqual(commands.calls.order, ['still', 'mask', 'shrink']);
+  await assert.rejects(lookAtDevice({ device: { kind: 'glasses' }, sense: 'camera' }, standIn(), { tmp: scratch() }), /stream_address/);
 });
 
 test('a missing or flag-like fact is refused before anything runs', async () => {
