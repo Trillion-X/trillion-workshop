@@ -12,10 +12,10 @@
 // Non-negotiable invariants
 //   1. Nothing here names a person, a folder or a project: which folders are watched, which files in them count,
 //      where each lands and which files are left out are the person's DATA (keep-written-files.json beside this file
-//      names where that list lives, ~/.trillion/keep-written-files/folders.json by default).
+//      names where that list lives, folders.json in this tool's folder in the support folder by default).
 //   2. The body under the header is the file exactly as written, except that a value matching one of the secret
 //      patterns is replaced by "[removed " + its label + "]" and the header says so; a key never leaves this computer.
-//   3. The state (~/.trillion/keep-written-files/sent.json) records a file only after Trillion accepted it, keyed by
+//   3. The state (sent.json beside folders.json) records a file only after Trillion accepted it, keyed by
 //      path with the change time sent, so each turn sends only what changed; a resend of the same bytes is only named
 //      again (write_file answers already_kept), never a second copy.
 //   4. It never blocks or slows the turn beyond its time box, prints nothing, and always exits 0. What was not sent in
@@ -36,14 +36,19 @@
 //
 import { mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { accountOrigin, requireAccountKey } from './account-key.mjs';
+import { supportPlaceMovedFrom } from './support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const settings = JSON.parse(readFileSync(join(HERE, 'keep-written-files.json'), 'utf8'));
 
 const expand = path => path.replace(/^~(?=\/|$)/, homedir());
+/** A file of `rules` (folders_file, state_file): as written when absolute, else in this tool's folder in the support folder, which
+ *  takes what an older install kept at `folder_moved_from` the first time it is asked for. */
+export const fileOf = (rules, name) => (isAbsolute(rules[name]) ? rules[name]
+  : join(supportPlaceMovedFrom(rules.folder, rules.folder_moved_from).place, rules[name]));
 const readJson = (path, fallback) => { try { return JSON.parse(readFileSync(path, 'utf8')); } catch { return fallback; } };
 const readLines = path => { try { return readFileSync(path, 'utf8').split('\n').map(line => line.trim()).filter(Boolean); } catch { return []; } };
 const literal = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -121,8 +126,8 @@ function writeState(path, state) {
 /** Sends every due file it can within the time box. Returns { sent, pending, names } and never throws. */
 export async function keepNew({ rules = settings, send = sendToTrillion, key = () => keychainKey(rules.keychain_item), now = Date.now } = {}) {
   const deadline = now() + rules.time_box_ms;
-  const folders = readJson(expand(rules.folders_file), []);
-  const statePath = expand(rules.state_file);
+  const folders = readJson(fileOf(rules, 'folders_file'), []);
+  const statePath = fileOf(rules, 'state_file');
   const sent = readJson(statePath, {});
   const due = dueFiles(Array.isArray(folders) ? folders : [], sent, rules);
   const names = [];

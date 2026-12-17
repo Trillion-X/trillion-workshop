@@ -81,3 +81,20 @@ test('a refused file does not hold up later files', async () => {
   assert.deepEqual(result.failed, ['/knowledge/projects/alpha/research/finding.md']);
   assert.deepEqual(dueFiles(JSON.parse(readFileSync(rules.folders_file, 'utf8')), JSON.parse(readFileSync(rules.state_file, 'utf8')), rules).map(file => file.name), result.failed);
 });
+
+test('the sent list and the folder list live in the support folder, and the first run takes them from the older home folder', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const person = tempFolder(join(tmpdir(), 'keep-written-files-home-'));
+  const support = join(person, 'support');
+  mkdirSync(join(support, 'cli'), { recursive: true });
+  writeFileSync(join(support, 'cli', 'site.json'), JSON.stringify({ cli: 'trillion', site_name: 'Trillion' }));
+  mkdirSync(join(person, '.trillion', 'keep-written-files'), { recursive: true });
+  writeFileSync(join(person, '.trillion', 'keep-written-files', 'sent.json'), '{"/a.md":"2026-12-01"}');
+  const script = `const m = await import(${JSON.stringify(new URL('../harness/keep-written-files.mjs', import.meta.url).href)});
+process.stdout.write(JSON.stringify([m.fileOf(m.settings, 'state_file'), m.fileOf(m.settings, 'folders_file')]));`;
+  const ran = spawnSync(process.execPath, ['--input-type=module', '-e', script], { env: { HOME: person, PATH: process.env.PATH, TRILLION_SUPPORT: support }, encoding: 'utf8' });
+  assert.equal(ran.status, 0, ran.stderr);
+  assert.deepEqual(JSON.parse(ran.stdout), [join(support, 'keep-written-files', 'sent.json'), join(support, 'keep-written-files', 'folders.json')]);
+  assert.equal(readFileSync(join(support, 'keep-written-files', 'sent.json'), 'utf8'), '{"/a.md":"2026-12-01"}', 'the sent list moved, so nothing is sent again');
+  assert.throws(() => readFileSync(join(person, '.trillion', 'keep-written-files', 'sent.json')), { code: 'ENOENT' });
+});
