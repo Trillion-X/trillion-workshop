@@ -78,7 +78,8 @@
 // (the engine would stop that switch standing until someone switches it on again with the new input, which this program cannot
 // know). The cards are read from the repository's objects (--repo, or --cards-repo for a server move). After the move the list
 // is read again, and the summary's `switches_fell` names every switch that stood before and stands no longer, except a switch
-// whose tool the commit no longer declares (a deleted card or workflow recipe): `switches_retired` names those, but only a switch that
+// someone switched off since the first read (the list's `switch_history` names who and when; `switches_switched_off` names those)
+// and a switch whose tool the commit no longer declares (a deleted card or workflow recipe): `switches_retired` names those, but only a switch that
 // wakes on `workflow-chosen` (the row router's fact); a deleted tool's other wake is refused like a changed one (exit 3).
 // A wake that a card of a tool the commit keeps no longer declares is retired by the commit too (`switches_retired`); when the
 // card gives the tool another wake on the same fact, the wake was renamed, and the move is refused (exit 3) with the exact
@@ -542,7 +543,36 @@ export function wakesOn(fact) {
 // A failed read is read once more before the move is put back: on Dec 17 2026 two Mac moves were put back on one failed
 // read each (place_moves 7576, a Node crash at 7:30 AM CST, and 7579, no answer in time at 8:03 AM CST), while the same
 // list read whole at 7:38 AM CST.
-export function standingSwitches(command, pin, { run = spawnSync, reads = 2 } = {}) {
+export function standingSwitches(command, pin, options = {}) {
+  return standingOf(wakeList(command, pin, options));
+}
+
+/** The standing switches of one read of the engine's wake list: switched on, and still standing on what their rows declare. */
+const standingOf = listed => listed.wakes.filter(wake => wake.switched_on && wake.switch_stands)
+  .map(wake => ({ tool: wake.tool, id: wake.id, needs_input: wake.needs_input ?? [], kind: wake.on?.fact?.kind, wakes_on: wakesOn(wake.on?.fact) }));
+
+/**
+ * What became of the switches that stood before a move (`standing`, read at `since_ms`), from one read of the wake list after
+ * it (`listed`): `fell` names each that stands no longer, and `switched_off` each that someone switched off since, by the
+ * engine's own note of that switch (the list's `switch_history`: who, and when), which is a person's choice and never the
+ * move's doing. Dec 17 2026: a lane switched a wake off during the Mac's move and place_moves 7585 was put back for it.
+ */
+export function switchesFell(standing, listed, sinceMs) {
+  const still = new Set(standingOf(listed).map(wake => `${wake.tool} ${wake.id}`));
+  const offSince = new Map();
+  for (const note of listed.switch_history ?? []) {
+    const key = `${note.tool} ${note.id}`;
+    if (note.at_ms >= sinceMs) offSince.set(key, note.on ? null : note);
+  }
+  const gone = standing.filter(wake => !still.has(`${wake.tool} ${wake.id}`));
+  const off = wake => offSince.get(`${wake.tool} ${wake.id}`);
+  return {
+    fell: gone.filter(wake => !off(wake)).map(({ tool, id }) => ({ tool, wake: id })),
+    switched_off: gone.filter(off).map(({ tool, id }) => ({ tool, wake: id, by: off({ tool, id }).by, at_ms: off({ tool, id }).at_ms })),
+  };
+}
+
+function wakeList(command, pin, { run = spawnSync, reads = 2 } = {}) {
   let ran, listed;
   for (let read = 1; read <= reads; read += 1) {
     ran = run(command, ['list-the-tool-wakes', '--pin', pin], { encoding: 'utf8', timeout: 300_000, maxBuffer: 256 * 1024 * 1024 });
@@ -557,8 +587,7 @@ export function standingSwitches(command, pin, { run = spawnSync, reads = 2 } = 
   if (ran.status !== 0 || !Array.isArray(listed?.wakes)) {
     throw refused(`the engine's wake list could not be read in ${reads} reads, so whether a switch would stop standing cannot be told: ${(ran.error?.message ?? String(ran.stderr)).trim().split('\n').pop()}`);
   }
-  return listed.wakes.filter(wake => wake.switched_on && wake.switch_stands)
-    .map(wake => ({ tool: wake.tool, id: wake.id, needs_input: wake.needs_input ?? [], kind: wake.on?.fact?.kind, wakes_on: wakesOn(wake.on?.fact) }));
+  return listed;
 }
 
 /**
@@ -662,6 +691,7 @@ function linkedCheckouts(repo, parent) {
  * by name (exit 3, nothing kept), and after a move it names every switch that stood before and no longer stands.
  */
 function switchesBefore(options) {
+  const sinceMs = Date.now();
   const everything = standingSwitches(options.command, options.pin);
   const { tools, needs, cards } = declarationsOf(options.cardsRepo, options.commit);
   const { retired: ofDeletedTools, entries, standing: ofKeptTools } = switchesRetiredBy(everything, tools);
@@ -675,12 +705,13 @@ function switchesBefore(options) {
       .map(({ tool, wake, missing }) => `${tool} ${wake} needs ${missing.join(', ')}`).join('; ')}. Switch each on again with its new input, or give its work a wake that stays, then move.`),
     { exit: 3, switches_would_fall: falling });
   }
-  return { standing, retired: retired.map(({ tool, id }) => ({ tool, wake: id })) };
+  return { standing, since_ms: sinceMs, retired: retired.map(({ tool, id }) => ({ tool, wake: id })) };
 }
 
-function switchesAfter(options, { standing }) {
-  const still = new Set(standingSwitches(options.command, options.pin).map(wake => `${wake.tool} ${wake.id}`));
-  return standing.filter(wake => !still.has(`${wake.tool} ${wake.id}`)).map(({ tool, id }) => ({ tool, wake: id }));
+/** `switches_fell` and `switches_switched_off` of a move's summary (switchesFell), from the wake list read after it. */
+function switchesAfter(options, { standing, since_ms: sinceMs }) {
+  const { fell, switched_off: switchedOff } = switchesFell(standing, wakeList(options.command, options.pin), sinceMs);
+  return { switches_fell: fell, switches_switched_off: switchedOff };
 }
 
 /**
@@ -739,16 +770,14 @@ export function move(options) {
     const tree = installTree(options);
     const standing = switchesBefore(options);
     const kept = { at: tree.folder };
-    const summary = { commit, tree, place: kept, kept: keep(options, kept, { names: 'folder' }), removed: [] };
-    summary.switches_fell = switchesAfter(options, standing);
+    const summary = { commit, tree, place: kept, kept: keep(options, kept, { names: 'folder' }), removed: [], ...switchesAfter(options, standing) };
     summary.switches_retired = standing.retired;
     return summary;
   }
   if (at !== undefined) {
     const standing = switchesBefore(options);
     const kept = { at };
-    const summary = { commit, place: kept, kept: keep(options, kept), removed: [] };
-    summary.switches_fell = switchesAfter(options, standing);
+    const summary = { commit, place: kept, kept: keep(options, kept), removed: [], ...switchesAfter(options, standing) };
     summary.switches_retired = standing.retired;
     return summary;
   }
@@ -798,7 +827,7 @@ export function move(options) {
   whole(placed, commit);
   checks(placed);
   const summary = { commit, place: { home: `${trees}/${commit}` }, kept, modules: install, placed: { folder: placed, was }, removed: [],
-    switches_fell: switchesAfter(options, standing), switches_retired: standing.retired };
+    ...switchesAfter(options, standing), switches_retired: standing.retired };
   // What no one reads any more goes. Runs that resolved the place the engine kept before may still be copying from it, so it
   // stays; an engine that names no place before leaves nothing this move can tell is unread among the commit folders.
   const real = path => (existsSync(path) ? realpathSync(path) : path);
