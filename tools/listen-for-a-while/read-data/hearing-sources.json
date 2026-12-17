@@ -4,7 +4,7 @@
     { "id": "microphone", "speaker": "Me", "me": true },
     { "id": "system-audio", "speaker": "Others", "me": false }
   ],
-  "session_file": "~/.trillion/hearing/sessions.json",
+  "session_file": "{support}/hearing/sessions.json",
   "most_sessions": 200,
   "words": {
     "needs_sources": "Give sources: [{ source, path }], each a recording of one source.",
