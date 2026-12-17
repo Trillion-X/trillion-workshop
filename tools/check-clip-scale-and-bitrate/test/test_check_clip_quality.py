@@ -47,6 +47,17 @@ class Check(unittest.TestCase):
         out = C.check({'clips': [clip('q', scale=2.0, w=960, h=540, mbps=0.5)]}, RULE)
         self.assertEqual(len(out['failed'][0]['reasons']), 2)
 
+    def test_a_failed_clip_names_the_seconds_of_the_cut_it_fills(self):
+        placed = dict(clip('hook', scale=2.6667), at=0, secs=2.3)
+        later = dict(clip('later', scale=2.0), at=9.8667, secs=0.8333)
+        unplaced = clip('unplaced', scale=2.0)
+        out = C.check({'clips': [placed, later, unplaced, dict(clip('fine'), at=3, secs=1)]}, RULE)
+        self.assertEqual([(f['clip'], f.get('start_s'), f.get('end_s')) for f in out['failed']],
+                         [('hook', 0, 2.3), ('later', 9.867, 10.7), ('unplaced', None, None)])
+        self.assertEqual(C.seconds_of(dict(clip('x'), at=-1, secs=2)), {})
+        self.assertEqual(C.seconds_of(dict(clip('x'), at=1, secs=0)), {})
+        self.assertEqual(C.seconds_of(dict(clip('x'), at=True, secs=2)), {})
+
     def test_the_rule_is_required(self):
         with self.assertRaises(ValueError):
             C.check({'clips': []}, {'max_scale': 1.25})

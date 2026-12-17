@@ -69,6 +69,12 @@ newest gate decision, else `Video`, read through `piece_kinds` as the writers re
 that list, and `checks#checks` / `checks#again#checks` hold "Every required check has a result", so an answer that leaves one
 out is refused with the missing ids and every required check gets a verdict row (measured, judged, or not-run naming what it
 lacks). Test: `test/checks-results-name-every-required-check.test.mjs` (PGlite for the SQL, the engine for the hold).
+`checks-verdicts-write-clip-quality-spans.json` and `checks-reverdicts-write-clip-quality-spans.json` (Dec 17 2026, task
+check-verdicts-write-evidence-spans): run 1797338226 wrote `no-upscaled-low-quality-sources` failed with no `evidence.spans`, because
+only `tool:measure-a-cut-against-its-limits` handed seconds. `check_clip_quality.py` now writes `start_s`/`end_s` on each failed clip
+(from the version's geometry), and both writers read the clip-quality answer (`$9` of `checks#verdicts`, `$7` of `checks#reverdicts`)
+and keep those as the spans of a failed clip-quality verdict; the measured spans and every other field are unchanged. Test:
+`test/checks-verdicts-write-clip-quality-spans.test.mjs`; replayed, rolled back, on ethos_for_who_runs_it with run 1797338226's answers.
 
 `finish-renders-the-accepted-version-in-a-timed-step.json` (Dec 17 2026, task finding-4k-accept-render-has-no-timed-step): the
 full-size render of an accepted version was done inside the `work` ask of Ethos's
