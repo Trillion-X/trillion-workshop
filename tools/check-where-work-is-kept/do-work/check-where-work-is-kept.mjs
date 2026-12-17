@@ -390,11 +390,10 @@ function declared(origin, rules) {
 const realOr = (path) => { try { return realpathSync(path); } catch { return path; } };
 const fromHome = (path, home) => String(path).replace(/^~(?=\/|$)/, home);
 
-// The rows of `source_checkouts_from`: a declaration kept elsewhere (the person's own DATA), read once per process,
-// so a folder declared there holds source with no second list to edit. Each row is { path, name }; a folder that is
-// not a checkout (a pass-through place, a single program file) is skipped. A declaration that cannot be read throws.
+// The folders of `source_checkouts_from`: a declaration kept elsewhere (the person's own DATA), read once per process,
+// so a folder declared there holds source with no second list to edit. A declaration that cannot be read throws.
 const declarations = new Map();
-function checkoutsDeclaredIn(from, home) {
+function foldersDeclaredIn(from, home) {
   const under = fromHome(from.under ?? '~', home).replace(/\/$/, '');
   const file = fromHome(from.file, home);
   const key = `${file}\0${from.list}\0${from.path_field}\0${under}`;
@@ -402,12 +401,26 @@ function checkoutsDeclaredIn(from, home) {
   let rows = JSON.parse(readFileSync(file, 'utf8'));
   for (const step of String(from.list).split('.')) rows = rows?.[step];
   if (!Array.isArray(rows)) throw new Error(`${file} has no list at ${from.list}`);
-  const checkouts = rows.map((row) => String(row?.[from.path_field] ?? '')).filter(Boolean)
-    .map((value) => (value === under || value.startsWith(`${under}/`) ? value : join(under, value)).replace(/\/$/, ''))
-    .filter((folder) => isRepository(join(folder, '.git')))
+  const folders = rows.map((row) => String(row?.[from.path_field] ?? '')).filter(Boolean)
+    .map((value) => (value === under || value.startsWith(`${under}/`) ? value : join(under, value)).replace(/\/$/, ''));
+  declarations.set(key, folders);
+  return folders;
+}
+
+// The declared folders that are checkouts, each { path, name }; a folder that is not a checkout (a pass-through place,
+// a single program file, one not made yet) is skipped.
+function checkoutsDeclaredIn(from, home) {
+  return foldersDeclaredIn(from, home).filter((folder) => isRepository(join(folder, '.git')))
     .map((folder) => ({ path: folder, name: basename(realOr(folder)) }));
-  declarations.set(key, checkouts);
-  return checkouts;
+}
+
+// A declared folder that does not exist yet may be made as itself, which is its first clone. Nothing inside it passes
+// until it is a checkout, so only the clone fills it (Dec 16 2026: the declared root /dev/freefall/ could not be cloned
+// because the home-folder row refused every path that was not already a checkout).
+function declaredFolderNotYetMade(path, rules, home) {
+  if (!rules.source_checkouts_from || existsSync(path)) return undefined;
+  const folder = path.replace(/\/$/, '');
+  return foldersDeclaredIn(rules.source_checkouts_from, home).find((declared) => declared === folder);
 }
 
 // The scratch homes of `scratch_homes_from`: a declaration the person keeps of the work places whose scratch is a folder
@@ -495,6 +508,8 @@ export function placePath(path, rules, { home = homedir() } = {}) {
     if (refused) return { verdict: 'refuse', why: `a new ${refused.why} in ${repository}, which is not its source`, list: refused.list, checkout, repository };
     return { verdict: 'pass', why: `new source of ${repository}`, checkout, repository };
   }
+  const unmade = declaredFolderNotYetMade(path, rules, home);
+  if (unmade) return { verdict: 'pass', why: `the first clone of the declared checkout ${unmade}` };
   const scratchHome = declaredScratchHome(path, rules, home);
   if (scratchHome) return { verdict: 'pass', why: `the declared work place's scratch ${scratchHome}` };
   const pathParts = segments(path);
