@@ -96,12 +96,33 @@ function recordId(value, name, rules) {
 // (workflow:hand-to-an-agent) could not finish it either.
 const STEP_SOURCES = ['workflow-step-answered', 'wf-step-answered'];
 
-/** The submit schema a step task's answer must fit, or null for any other task. */
-export function stepSubmit(task) {
+/** The submit schema a task's answer must fit when its answer is its whole outcome, or null. A step task's always is; any
+ *  other task's is when it carries asks.submit, names no obligations and saves no acceptance but its own (the task itself as
+ *  target, judged by task-moves.json answered_by_its_shape.self_rules: the acceptance the taker's finishWithAnswer plans).
+ *  So whoever answers it, a taker or an AI through finish-a-task ID RESULT, finishes it with RESULT checked against that
+ *  schema. Why (Dec 17 2026): a chat turn handed to an AI by name carried asks.submit, and `finish-a-task ID '{"reply":
+ *  "ready"}'` answered only '"finish" needs check.', so only the taker could ever finish an answer-shaped task. */
+export function stepSubmit(task, { id = null, rules = RULED } = {}) {
   const told = task?.told_as ?? task?.details?.told_as;
   const submit = (task?.asks ?? task?.details?.asks)?.submit;
-  return STEP_SOURCES.includes(told?.source) && submit && typeof submit === 'object' && !Array.isArray(submit) ? submit : null;
+  if (!submit || typeof submit !== 'object' || Array.isArray(submit)) return null;
+  if (STEP_SOURCES.includes(told?.source)) return submit;
+  if ((task.obligations ?? []).length) return null;
+  const saved = task.acceptance;
+  if (saved == null) return submit;
+  const self = saved.target?.type === rules.task_kind && (id === null || saved.target?.id === id)
+    && makeHashCodeHexFromJson(saved.rules) === makeHashCodeHexFromJson(rules.answered_by_its_shape.self_rules);
+  return self ? submit : null;
 }
+
+/** The shape a finish judges its RESULT by: a step task's always; any other answer-shaped task's (stepSubmit) when the finish
+ *  names no check of its own, so a finisher that brings consumer evidence (the taker's finishWithAnswer) keeps it. */
+const finishedByShape = (task, input, { id, rules }) => {
+  const submit = stepSubmit(task, { id, rules });
+  if (!submit) return null;
+  const told = task?.told_as ?? task?.details?.told_as;
+  return STEP_SOURCES.includes(told?.source) || input.check === undefined ? submit : null;
+};
 
 /** A step task's check: its result read as JSON and judged against its step's submit shape; a misfit is refused. */
 export function stepAnswerCheck(task, submit, input, now) {
@@ -263,10 +284,10 @@ export function moveFor(task, action, as, now, rules = RULED, actingFor = null, 
 }
 
 // The whole task after a move: the declared fields cleared, then set, and the status the move goes to.
-export function movedTask(task, edge, as, input, now, rules = RULED, { replaceable = [] } = {}) {
+export function movedTask(task, edge, as, input, now, rules = RULED, { replaceable = [], id = null } = {}) {
   if (edge.needs_any && !edge.needs_any.some(field => Object.hasOwn(input, field))) throw new Error(`"${edge.action}" needs one of ${edge.needs_any.join(', ')}.`);
   const next = { ...task };
-  const submit = edge.action === 'finish' ? stepSubmit(task) : null;
+  const submit = edge.action === 'finish' ? finishedByShape(task, input, { id, rules }) : null;
   for (const field of edge.clear ?? []) delete next[field];
   for (const [field, source] of Object.entries(edge.set ?? {})) {
     if (submit && source.format === 'check') {
@@ -509,14 +530,14 @@ async function moveRead(store, id, before, action, as, input, now, run, rules) {
   // A saved acceptance that can never hold (its unchanging target fails its rules now) may be replaced by this edge.
   const replaceable = edge?.set?.acceptance?.preserve_existing && before.acceptance != null && input.acceptance != null
     && await neverHolding(store, before.acceptance, rules) ? ['acceptance'] : [];
-  const after = edge ? movedTask(before, edge, as, input, now, rules, { replaceable }) : null;
+  const after = edge ? movedTask(before, edge, as, input, now, rules, { replaceable, id }) : null;
   if (action === 'edit' && after.acceptance) acceptanceOf(after.acceptance, after, rules);
   if (after && edge?.set?.acceptance && input.acceptance != null) {
     await acceptancePathsResolve(store, after.acceptance);
     const never = await neverHolding(store, after.acceptance, rules);
     if (never) throw new Error(`acceptance can never hold: its target ${after.acceptance.target.type} ${after.acceptance.target.id} ${never.because}, and its rules fail on it now: ${JSON.stringify(never.findings).slice(0, 2000)}`);
   }
-  const checked = action === 'finish' && !stepSubmit(before) ? await checkedConsumer(store, before, input, now, rules) : null;
+  const checked = action === 'finish' && !finishedByShape(before, input, { id, rules }) ? await checkedConsumer(store, before, input, now, rules) : null;
   if (checked) after.check = checked;
   if (input.continuation) named(store, [input.continuation.owner], 'continuation.owner');
   if (edge?.set?.assignees && Array.isArray(input.assignees)) named(store, input.assignees, 'assignees');

@@ -38080,6 +38080,44 @@
    "at": "/opt/walk-through-an-app-like-its-users"
   },
   {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs",
+    "read-data/identity.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "package": "drive-the-screen",
+   "paths": [
+    "read-data/ask-payload.mjs",
+    "read-data/capture-shield.json",
+    "read-data/capture-shield.mjs",
+    "read-data/doors.json",
+    "read-data/drive-the-screen.mjs",
+    "read-data/hard-deny.mjs",
+    "read-data/measure-doors.mjs",
+    "read-data/native-reader.mjs",
+    "read-data/observation-categories.mjs",
+    "read-data/observation-rules.mjs",
+    "read-data/observe-visual.js",
+    "read-data/observe-visual.mjs",
+    "read-data/run-decision.mjs",
+    "read-data/settings-file.mjs",
+    "read-data/work-places.mjs"
+   ],
+   "at": "/opt/drive-the-screen"
+  },
+  {
+   "package": "formula-engine",
+   "paths": [
+    "built-stored-bytes/formula-engine/formula_engine.js",
+    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
+    "rules/evaluation-guards.json"
+   ],
+   "at": "/opt/formula-engine"
+  },
+  {
    "package": "headless-browser",
    "paths": [
     "admission.json",
@@ -38090,6 +38128,16 @@
    "at": "/opt/headless-browser"
   },
   {
+   "package": "look-at-screen",
+   "paths": [
+    "do-work/look-at-screen.mjs",
+    "do-work/resident-masker.mjs",
+    "read-data/device-senses.json",
+    "read-data/rules.json"
+   ],
+   "at": "/opt/look-at-screen"
+  },
+  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
@@ -38098,11 +38146,25 @@
    "at": "/opt/process-session"
   },
   {
+   "package": "read-what-is-on-screen",
+   "paths": [
+    "read-data/rules.json",
+    "read-data/secret-patterns.mjs"
+   ],
+   "at": "/opt/read-what-is-on-screen"
+  },
+  {
    "package": "running-programs",
    "paths": [
     "read-data/mac-process-inspection.py"
    ],
    "at": "/opt/running-programs"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
   },
   {
    "packages": [
@@ -57445,6 +57507,44 @@
    "at": "/opt/walk-through-an-app-like-its-users"
   },
   {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs",
+    "read-data/identity.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "package": "drive-the-screen",
+   "paths": [
+    "read-data/ask-payload.mjs",
+    "read-data/capture-shield.json",
+    "read-data/capture-shield.mjs",
+    "read-data/doors.json",
+    "read-data/drive-the-screen.mjs",
+    "read-data/hard-deny.mjs",
+    "read-data/measure-doors.mjs",
+    "read-data/native-reader.mjs",
+    "read-data/observation-categories.mjs",
+    "read-data/observation-rules.mjs",
+    "read-data/observe-visual.js",
+    "read-data/observe-visual.mjs",
+    "read-data/run-decision.mjs",
+    "read-data/settings-file.mjs",
+    "read-data/work-places.mjs"
+   ],
+   "at": "/opt/drive-the-screen"
+  },
+  {
+   "package": "formula-engine",
+   "paths": [
+    "built-stored-bytes/formula-engine/formula_engine.js",
+    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
+    "rules/evaluation-guards.json"
+   ],
+   "at": "/opt/formula-engine"
+  },
+  {
    "package": "headless-browser",
    "paths": [
     "admission.json",
@@ -57455,6 +57555,16 @@
    "at": "/opt/headless-browser"
   },
   {
+   "package": "look-at-screen",
+   "paths": [
+    "do-work/look-at-screen.mjs",
+    "do-work/resident-masker.mjs",
+    "read-data/device-senses.json",
+    "read-data/rules.json"
+   ],
+   "at": "/opt/look-at-screen"
+  },
+  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
@@ -57463,11 +57573,25 @@
    "at": "/opt/process-session"
   },
   {
+   "package": "read-what-is-on-screen",
+   "paths": [
+    "read-data/rules.json",
+    "read-data/secret-patterns.mjs"
+   ],
+   "at": "/opt/read-what-is-on-screen"
+  },
+  {
    "package": "running-programs",
    "paths": [
     "read-data/mac-process-inspection.py"
    ],
    "at": "/opt/running-programs"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
   },
   {
    "packages": [
@@ -76985,6 +77109,44 @@
    "at": "/opt/walk-through-an-app-like-its-users"
   },
   {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs",
+    "read-data/identity.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "package": "drive-the-screen",
+   "paths": [
+    "read-data/ask-payload.mjs",
+    "read-data/capture-shield.json",
+    "read-data/capture-shield.mjs",
+    "read-data/doors.json",
+    "read-data/drive-the-screen.mjs",
+    "read-data/hard-deny.mjs",
+    "read-data/measure-doors.mjs",
+    "read-data/native-reader.mjs",
+    "read-data/observation-categories.mjs",
+    "read-data/observation-rules.mjs",
+    "read-data/observe-visual.js",
+    "read-data/observe-visual.mjs",
+    "read-data/run-decision.mjs",
+    "read-data/settings-file.mjs",
+    "read-data/work-places.mjs"
+   ],
+   "at": "/opt/drive-the-screen"
+  },
+  {
+   "package": "formula-engine",
+   "paths": [
+    "built-stored-bytes/formula-engine/formula_engine.js",
+    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
+    "rules/evaluation-guards.json"
+   ],
+   "at": "/opt/formula-engine"
+  },
+  {
    "package": "headless-browser",
    "paths": [
     "admission.json",
@@ -76995,6 +77157,16 @@
    "at": "/opt/headless-browser"
   },
   {
+   "package": "look-at-screen",
+   "paths": [
+    "do-work/look-at-screen.mjs",
+    "do-work/resident-masker.mjs",
+    "read-data/device-senses.json",
+    "read-data/rules.json"
+   ],
+   "at": "/opt/look-at-screen"
+  },
+  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
@@ -77003,11 +77175,25 @@
    "at": "/opt/process-session"
   },
   {
+   "package": "read-what-is-on-screen",
+   "paths": [
+    "read-data/rules.json",
+    "read-data/secret-patterns.mjs"
+   ],
+   "at": "/opt/read-what-is-on-screen"
+  },
+  {
    "package": "running-programs",
    "paths": [
     "read-data/mac-process-inspection.py"
    ],
    "at": "/opt/running-programs"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
   },
   {
    "packages": [

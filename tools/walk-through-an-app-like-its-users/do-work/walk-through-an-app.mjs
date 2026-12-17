@@ -9,7 +9,14 @@ import { observeApp } from './observe.mjs';
 import { mapApp, walkApp } from './walk.mjs';
 
 const conventions = JSON.parse(readFileSync(new URL('./walk-conventions.json', import.meta.url), 'utf8'));
-const jobs = { walk: walkApp, map: mapApp, observe: observeApp };
+// A request that names a running Mac app (`app`) and no `app_url` is read through the cheapest door into that app (API, a
+// page by CDP, a terminal's text, the accessibility tree, pixels last): items, the door that answered, ms and bytes.
+const observeAnyApp = async (request, rules) => {
+  if (typeof request?.app !== 'string' || request.app_url !== undefined) return observeApp(request, rules);
+  const { readNativeApp } = await import('../../drive-the-screen/read-data/measure-doors.mjs');
+  return readNativeApp(request.app);
+};
+const jobs = { walk: walkApp, map: mapApp, observe: observeAnyApp };
 
 try {
   const job = jobs[process.argv[2]];

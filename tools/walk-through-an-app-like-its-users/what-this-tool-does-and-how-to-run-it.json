@@ -196,14 +196,15 @@
         "kind": "ai-tool-descriptor",
         "id": "tool:read-what-a-running-app-shows",
         "label": "Read what a running app really shows",
-        "job": "Drive my running app through some steps and report what is actually on the screen after each: which controls exist, what a click would land on, errors, timing",
+        "job": "Drive my running app through some steps and report what is actually on the screen after each: which controls exist, what a click would land on, errors, timing; or name a running Mac app and read what the person sees in it, through the cheapest door into it, saying which door answered",
         "description": "Opens the app at app_url in a headless Chromium on the person's own computer, does each step's `do` (the same actions as a walk: goto, click, fill, press, upload, wait, on a control named by role and name), then reads what the page holds as the step's `observe` asks: `elements` (for each match of a selector: its box, cursor, stacking, opacity, whether it is disabled, what a pointer aimed at its own centre would land on, and `pointer_is_self`, which tells a control that is missing from one a layer covers), `count`, `attributes` (named attributes and the form value), `text`, `global_path` (whether a dotted name exists on the page and its kind) and `media_ready` (milliseconds until a video or audio can play). It asserts nothing and fails nothing: a step that cannot complete comes back with `completed: false` and `blocked_by`, its readings are still taken, and the run goes on. The page is never intercepted or stubbed; requests reach the real server. Page errors and failed requests are listed. Use tool:walk-through-an-app-like-its-users to check that people can do what they came for, with expectations and a verdict; use this to see why something is not working.",
         "status": "active",
         "input_schema": {
           "type": "object",
-          "required": ["app_url", "steps"],
+          "anyOf": [{ "required": ["app_url", "steps"] }, { "required": ["app"] }],
           "additionalProperties": false,
           "properties": {
+            "app": { "type": "string", "description": "The name of a running Mac app to read instead of a web app (give no app_url and no steps): what the person sees in it as items {role, name, value, frame, actionable}, through the cheapest door that answers (API, a page by CDP, a terminal's text, the accessibility tree, pixels last), with the door, ms and bytes. Runs on this computer only." },
             "app_url": { "type": "string", "description": "The address of the running app: http, https, file or data." },
             "steps": {
               "type": "array",
@@ -231,8 +232,14 @@
         },
         "output_schema": {
           "type": "object",
-          "required": ["kind", "run", "page_errors", "failed_requests", "steps"],
+          "anyOf": [{ "required": ["kind", "run", "page_errors", "failed_requests", "steps"] }, { "required": ["app", "door", "items", "ms", "bytes"] }],
           "properties": {
+            "app": { "type": "string" },
+            "door": { "type": ["string", "null"] },
+            "items": { "type": "array", "items": { "type": "object" } },
+            "ms": { "type": "number" },
+            "bytes": { "type": "number" },
+            "tried": { "type": "array", "items": { "type": "object" } },
             "kind": { "const": "app-observation" },
             "run": { "type": "object" },
             "page_errors": { "type": "array", "items": { "type": "string" } },
