@@ -22,7 +22,7 @@ import { Text } from '../../../ui/show/text/Text';
 import { TitleWithMeta } from '../../../ui/show/title-with-meta/TitleWithMeta';
 
 const INDENT = 22;
-const ROW = 'tl-row min-h-9 py-1.5';
+const ROW = 'tl-row min-h-11 py-1.5';
 const NAMED = /^#task=(.+)$/;
 const namedInAddress = () => { const m = NAMED.exec(location.hash); return m ? decodeURIComponent(m[1]) : null; };
 const namedTone = 'color-mix(in srgb, var(--color-foreground) 6%, transparent)';
