@@ -12,9 +12,9 @@ const settings = askSettings();
 const homeOf = () => { const home = tempFolder(join(tmpdir(), 'ask-home-')); mkdirSync(`${home}/.trillion/capture`, { recursive: true }); return home; };
 const redactOn = home => writeFileSync(`${home}/.trillion/capture/ask-prefs.json`, JSON.stringify({ redact: true }));
 
-test('the patterns replace card numbers, emails, secret keys and id numbers, and count each replacement', () => {
+test('the one secret list replaces card numbers and secret keys, the personal patterns emails and id numbers, and each replacement is counted', () => {
   const redacted = redactText(settings, 'Pay with 4111 1111 1111 1111, mail dana@example.com, key sk_live_abcdefghijklmnop1234');
-  assert.equal(redacted.text, 'Pay with [card number], mail [email], key [secret]');
+  assert.equal(redacted.text, 'Pay with [secret], mail [email], key [secret]');
   assert.equal(redacted.count, 3);
   assert.equal(redactText(settings, 'ssn 123-45-6789').text, 'ssn [id number]');
 });

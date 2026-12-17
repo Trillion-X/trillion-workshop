@@ -13,10 +13,18 @@ And what every command of this tool shares (one JSON request in, one JSON answer
   list:settings as `settings_record` (or inline `settings`), read by the one shared reader, tools/settings.
 - need(request, key): a field, or a refusal naming it. refuse(message): { error } as the last line, exit 2.
 - answer(result): { result } as the last line; with `write_to` the whole answer goes to that file and the line counts it.
+- masked_frames(frames): a copy of each picture with every secret line painted solid by the one resident masker
+  (tools/look-at-screen/do-work/resident-masker.mjs, the one secret list), made before any model is loaded or asked;
+  a mask that fails refuses, so no model ever sees an unmasked frame. The copies are removed when the command ends.
 """
+import atexit
 import json
 import os
+import shutil
+import subprocess
 import sys
+import tempfile
+import time
 from pathlib import Path
 
 FOLDER = "benchmark-small-local-models"
@@ -166,3 +174,27 @@ def sync(dev):
 def mps_gb(dev):
     import torch
     return round(torch.mps.driver_allocated_memory()/1e9, 2) if dev == "mps" else None
+
+
+MASKER = Path(__file__).resolve().parents[2] / "look-at-screen" / "do-work" / "resident-masker.mjs"
+
+
+def masked_frames(frames):
+    """{ frame: its masked copy } for every frame, and { mask_ms, masked_lines }; refuses when the mask fails."""
+    frames = list(dict.fromkeys(str(f) for f in frames))
+    if not frames:
+        return {}, {"mask_ms": 0, "masked_lines": 0}
+    folder = Path(tempfile.mkdtemp(prefix="masked-frames-"))
+    atexit.register(shutil.rmtree, folder, True)
+    copies = {f: folder / f"{at}-{Path(f).stem}.png" for at, f in enumerate(frames)}
+    for frame, copy in copies.items():
+        shutil.copyfile(frame, copy)
+    t0 = time.perf_counter()
+    # SECRET_MASKER names another program that answers `mask PICTURE...` the same way (a test's stand-in); else the one masker.
+    program = [os.environ["SECRET_MASKER"]] if os.environ.get("SECRET_MASKER") else [shutil.which("node") or "node", str(MASKER)]
+    done = subprocess.run([*program, "mask", *map(str, copies.values())], capture_output=True, text=True)
+    if done.returncode:
+        refuse(f"The secret mask failed, so no model was asked: {(done.stderr or done.stdout).strip()[-400:]}")
+    masked = json.loads(done.stdout)
+    return {f: str(c) for f, c in copies.items()}, {"mask_ms": round((time.perf_counter() - t0) * 1000, 3),
+                                                     "masked_lines": sum(len(m["boxes"]) for m in masked)}

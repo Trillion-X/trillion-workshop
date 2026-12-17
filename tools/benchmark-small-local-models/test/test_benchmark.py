@@ -122,7 +122,16 @@ class Library(Case):
         self.assertIn("frame_tool", last["error"])
 
 
-class Labels(Case):
+class FramesAreWords(Case):
+    """Frames here are words that stand in for pictures, so the secret mask is the stand-in that paints nothing
+    (stand-in-programs/secret-masker); the real mask is checked on a real picture in Timing."""
+
+    def setUp(self):
+        super().setUp()
+        self.env["SECRET_MASKER"] = str(PROGRAMS / "secret-masker")
+
+
+class Labels(FramesAreWords):
     def shots(self):
         return [{"frame": self.file("a.png", "wide red"), "reference": {"place": "red room"}, "w": 1920, "h": 1080},
                 {"frame": self.file("b.png", "close blue"), "reference": {"place": "blue sky"}, "w": 1080, "h": 1920},
@@ -287,7 +296,7 @@ class Blanks(Case):
         self.assertIsNotNone(fills["drift"])
 
 
-class Ranks(Case):
+class Ranks(FramesAreWords):
     def slots(self):
         cands = [{"frame": self.file(f"c{k}.png", words), "text": words} for k, words in enumerate(["red lamp", "blue screen person", "wide"])]
         return [{"slot": 1, "desc": "a person at a blue screen", "cands": cands}]
