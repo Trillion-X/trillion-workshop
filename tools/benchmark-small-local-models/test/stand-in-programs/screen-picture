@@ -1,6 +1,18 @@
 #!/usr/bin/env python3
-"""A stand-in device's capture: writes a made-up picture to the path it is given."""
+"""A stand-in device's capture: writes a real, blank 64x32 PNG to the path it is given, so the secret mask that every
+picture passes before a model decodes it as it would a real device's picture."""
+import struct
 import sys
+import zlib
 
+WIDTH, HEIGHT = 64, 32
+
+
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+
+rows = b"".join(b"\x00" + b"\xff\xff\xff" * WIDTH for _ in range(HEIGHT))
 with open(sys.argv[1], "wb") as out:
-    out.write(b"made-up picture")
+    out.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", WIDTH, HEIGHT, 8, 2, 0, 0, 0))
+              + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))

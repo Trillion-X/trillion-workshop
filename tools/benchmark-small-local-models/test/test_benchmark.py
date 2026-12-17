@@ -347,6 +347,8 @@ class Timing(Case):
         tree = r["tiers"]["accessibility-tree"]
         self.assertEqual((tree["hit_rate"], tree["n"], tree["model"]), (1, 3, None))
         self.assertGreater(tree["steps_per_second"], 0)
+        self.assertEqual(r["masked_lines"], 0)  # the picture passed the secret mask before any candidate; a blank one has none
+        self.assertGreaterEqual(r["mask_ms"], 0)
         self.assertEqual(list((self.dir / "scratch").iterdir()), [])  # the picture is removed at the end
 
     def test_a_resident_reader_is_timed_whole_and_changes_only(self):
