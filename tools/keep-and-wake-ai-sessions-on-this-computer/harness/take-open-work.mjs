@@ -2053,10 +2053,14 @@ export function keptOpenRead(map, key, selection) {
 }
 
 /** (sql, params) -> rows for the task store through this computer's own SQL reader (`ask`), or null when it has none. */
+const ONLY_READS = /^\s*select\b/i;
 export function sqlHere(store, ask) {
   if (!ask) return null;
   return async (sql, params) => {
-    const answer = await ask({ credential_name: store.credential_name, sql, params });
+    // A statement that only reads says so (read_only): the reader answers it on its kept read-only connection in one round trip,
+    // where a statement in a transaction costs BEGIN and COMMIT around it (650-830 ms a read against 177-228 ms for the statement
+    // alone to the far server, Dec 17 2026). The server refuses a write on that connection, so a misread statement fails loudly.
+    const answer = await ask({ credential_name: store.credential_name, sql, params, ...(ONLY_READS.test(sql) ? { read_only: true } : {}) });
     if (answer?.exit_code !== 0) throw new Error(`tool:run-sql-in-my-database on this computer failed: ${String(answer?.error ?? 'no answer').slice(0, 300)}`);
     if (!Array.isArray(answer.result?.rows)) throw new Error('tool:run-sql-in-my-database on this computer answered no rows.');
     return answer.result.rows;
