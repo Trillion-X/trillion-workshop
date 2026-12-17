@@ -67,6 +67,13 @@ test('speech while a reply plays stops the reply and is taken as the next piece'
   assert.ok(dataBytes <= (preroll + 20 + endQuiet) * BYTES);
 });
 
+test('exactly one program owns the microphone per device kind: Freefall on macOS, live.mjs on every other kind', () => {
+  const owner = SETTINGS.microphone_owner;
+  assert.equal(owner.by_device_kind.macos.program, 'freefall');
+  assert.equal(owner.otherwise.program, 'do-work/live.mjs');
+  assert.ok(Object.values(owner.by_device_kind).every(entry => typeof entry.program === 'string' && typeof entry.why === 'string'));
+});
+
 test('a turn whose talk() fails says so and the loop listens on', async () => {
   const output = mkdtempSync(join(tmpdir(), 'live-'));
   const { floor_chunks: learn } = SETTINGS.barge_in;
