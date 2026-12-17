@@ -13,7 +13,10 @@ Request (one JSON object, from the file named first or standard input):
   roles        the roles that count as controls (default AXButton, AXTextField, AXCheckBox, AXPopUpButton, AXLink,
                AXMenuButton, AXRadioButton, AXTab)
   targets      how many labelled controls to ask for (default 12, spread over the list)
-  candidates   [{ id, runner: transformers-vl, model, prompt, coordinates: pixels | thousandths, max_pixels }]
+  candidates   [{ id, runner, model, ... }]  runner transformers-vl (a model that writes a point: prompt with {target},
+               coordinates pixels | thousandths, max_pixels) or decision-bbox (one forward pass answers a box for every
+               label, such as Valen-Decision; prompt is the words beside the picture). A decision-bbox row is also asked
+               for every target at once (all_at_once: the pass's ms divided by its targets).
   fovea_px     the side of the foveated crop in screen pixels (default 448)
   scratch      the folder this computer keeps scratch work in (or SCRATCH); the picture is kept there for the run
                and removed at the end.
@@ -84,25 +87,20 @@ def inside(point, f, pad=0):
     return f["x"] - pad <= x <= f["x"] + f["width"] + pad and f["y"] - pad <= y <= f["y"] + f["height"] + pad
 
 
-def one(row, picture, display, targets, fovea_px):
-    """In a child process: one vision candidate over every target, whole frame then fovea."""
+def generating_locator(row):
+    """A vision-language model that writes a point as text, one label per call: locate(image, labels) ->
+    [(said, (x, y) in the image's pixels or None)]."""
     import re
     import torch
-    from PIL import Image
     from transformers import AutoModelForImageTextToText, AutoProcessor
-    t0 = time.perf_counter()
-    folder = str(computer.snapshot(row["model"]))
-    device = computer.device()
+    folder, device = str(computer.snapshot(row["model"])), computer.device()
     model = AutoModelForImageTextToText.from_pretrained(folder, dtype=torch.bfloat16).to(device).eval()
     processor = AutoProcessor.from_pretrained(folder)
     if row.get("max_pixels"):
         processor.image_processor.max_pixels = row["max_pixels"]
         processor.image_processor.size = {"longest_edge": row["max_pixels"], "shortest_edge": 3136}
-    load = ms(t0)
-    shot = Image.open(picture).convert("RGB")
-    scale = shot.width / display["width"]  # picture pixels per screen point
 
-    def ask(image, target):
+    def one_label(image, target):
         messages = [{"role": "user", "content": [{"type": "image", "image": image},
                                                  {"type": "text", "text": row["prompt"].format(target=target)}]}]
         inputs = processor.apply_chat_template(messages, add_generation_prompt=True, tokenize=True, return_dict=True,
@@ -112,21 +110,74 @@ def one(row, picture, display, targets, fovea_px):
                                  stop_strings=row.get("stop", ["}"]), tokenizer=processor.tokenizer)
         text = processor.batch_decode(out[:, inputs["input_ids"].shape[1]:], skip_special_tokens=True)[0]
         nums = [float(n) for n in re.findall(r"-?\d+(?:\.\d+)?", text)[:2]]
-        grid = inputs["image_grid_thw"][0].tolist()  # t, h, w in 14/16 px patches before merging
-        return text, nums, grid
-
-    def to_image_xy(nums, image, grid):
         if len(nums) < 2:
-            return None
+            return text, None
         if row.get("coordinates") == "thousandths":
-            return nums[0] / 1000 * image.width, nums[1] / 1000 * image.height
+            return text, (nums[0] / 1000 * image.width, nums[1] / 1000 * image.height)
+        grid = inputs["image_grid_thw"][0].tolist()  # t, h, w in patches before merging: the resized picture the model saw
         patch = processor.image_processor.patch_size
-        rw, rh = grid[2] * patch, grid[1] * patch  # the resized picture the model saw
-        return nums[0] / rw * image.width, nums[1] / rh * image.height
+        return text, (nums[0] / (grid[2] * patch) * image.width, nums[1] / (grid[1] * patch) * image.height)
+
+    return (lambda image, labels: [one_label(image, label) for label in labels]), False
+
+
+def decision_locator(row):
+    """A single-pass decision model with a box head (Valen-Decision): every label is one bbox question of one forward
+    pass, answered as a box and a point normalised to the picture."""
+    import base64
+    import io
+    import torch
+    from transformers import AutoModel
+    device = computer.device()
+    model = AutoModel.from_pretrained(str(computer.snapshot(row["model"])), trust_remote_code=True, dtype="auto",
+                                      attn_implementation="sdpa").to(device).eval()
+
+    def locate(image, labels):
+        buffer = io.BytesIO()
+        image.save(buffer, format="PNG")
+        url = "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode()
+        body = {"input": [{"role": "user", "content": [{"type": "input_image", "image_url": url},
+                                                       {"type": "input_text", "text": row.get("prompt", "A computer screen.")}]}],
+                "questions": [{"name": f"t{i}", "type": "bbox", "instructions": label} for i, label in enumerate(labels)]}
+        with torch.no_grad():
+            answers = model.predict(body)["answers"]
+        out = []
+        for answer in answers:
+            point = answer.get("point")
+            out.append((json.dumps({k: answer.get(k) for k in ("bbox", "point", "confidence")}),
+                        (point[0] * image.width, point[1] * image.height) if point else None))
+        return out
+
+    return locate, True
+
+
+LOCATORS = {"transformers-vl": generating_locator, "decision-bbox": decision_locator}
+
+
+def one(row, picture, display, targets, fovea_px):
+    """In a child process: one vision candidate over every target, on the whole frame and on a fovea, one label per
+    step; a model that answers many labels in one pass is also asked for all of them at once (all_at_once)."""
+    from PIL import Image
+    make = LOCATORS.get(row.get("runner"))
+    if make is None:
+        computer.refuse(f"runner {row.get('runner')!r} of {row.get('id')} is not one of {', '.join(LOCATORS)}")
+    t0 = time.perf_counter()
+    locate, many_at_once = make(row)
+    load = ms(t0)
+    shot = Image.open(picture).convert("RGB")
+    scale = shot.width / display["width"]  # picture pixels per screen point
+
+    def score(said_points, offsets):
+        hits, said = [], []
+        for t, (text, xy), (ox, oy) in zip(targets, said_points, offsets):
+            point = None if xy is None else ((xy[0] + ox) / scale + display["x"], (xy[1] + oy) / scale + display["y"])
+            hits.append(bool(point and inside(point, t["frame"], pad=4)))
+            said.append({"target": t["label"], "said": text, "point": point})
+        return hits, said
 
     result = {"load_ms": load}
     for mode in ("full", "fovea"):
-        times, hits, said = [], [], []
+        times, answers, offsets = [], [], []
         for i, t in enumerate(targets):
             f = t["frame"]
             if mode == "full":
@@ -138,13 +189,20 @@ def one(row, picture, display, targets, fovea_px):
                 oy = int(min(max(0, cy - fovea_px / 2), shot.height - fovea_px))
                 image = shot.crop((ox, oy, ox + fovea_px, oy + fovea_px))
             t0 = time.perf_counter()
-            text, nums, grid = ask(image, t["label"])
+            answers += locate(image, [t["label"]])
             times.append(ms(t0))
-            xy = to_image_xy(nums, image, grid)
-            point = None if xy is None else ((xy[0] + ox) / scale + display["x"], (xy[1] + oy) / scale + display["y"])
-            hits.append(bool(point and inside(point, f, pad=4)))
-            said.append({"target": t["label"], "said": text, "point": point})
+            offsets.append((ox, oy))
+        hits, said = score(answers, offsets)
         result[mode] = {**stats(times[1:] or times, hits), "cold_ms": times[0], "said": said}
+    if many_at_once:
+        times = []
+        for _ in range(3):
+            t0 = time.perf_counter()
+            answers = locate(shot, [t["label"] for t in targets])
+            times.append(ms(t0))
+        hits, said = score(answers, [(0, 0)] * len(targets))
+        result["all_at_once"] = {**stats([x / len(targets) for x in times], hits), "pass_ms": times,
+                                 "targets_per_pass": len(targets), "said": said}
     result["peak_rss_mb"] = peak_rss_mb()
     print(json.dumps(result))
 

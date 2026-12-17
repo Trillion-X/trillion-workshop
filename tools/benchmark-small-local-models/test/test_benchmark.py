@@ -349,6 +349,12 @@ class Timing(Case):
         self.assertGreater(tree["steps_per_second"], 0)
         self.assertEqual(list((self.dir / "scratch").iterdir()), [])  # the picture is removed at the end
 
+    def test_a_vision_row_with_a_runner_the_step_does_not_know_is_named(self):
+        r = self.ok("time_screen_grounding_models.py", {"device": self.device(), "app": "Notes", "scratch": str(self.dir / "scratch"),
+                                                        "candidates": [{"id": "nope", "runner": "nope", "model": "someone/none"}]}, isolated=True)
+        self.assertIn("is not one of transformers-vl, decision-bbox", r["tiers"]["nope"]["error"])
+        self.assertEqual(r["tiers"]["accessibility-tree"]["hit_rate"], 1)
+
     def test_an_app_with_no_labelled_controls_is_refused(self):
         code, last = self.run_script("time_screen_grounding_models.py", {"device": self.device(), "app": "empty", "candidates": [],
                                                                         "scratch": str(self.dir / "scratch")}, isolated=True)
