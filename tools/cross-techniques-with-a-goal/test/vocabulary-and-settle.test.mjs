@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { unit } from '../do-work/meaning.mjs';
 import { admit, emptyLexicon, findTerm, withoutProvisional } from '../do-work/vocabulary.mjs';
-import { makeSettler, recordedJudge, rowText } from '../do-work/say-why.mjs';
+import { asProposal, makeSettler, recordedJudge, rowText } from '../do-work/say-why.mjs';
 
 const conventions = JSON.parse(readFileSync(new URL('../do-work/technique-conventions.json', import.meta.url), 'utf8'));
 const meaning = { model: 'fixture-meaning', dims: 3, forms: { query: '{text}', document: '{text}' } };
@@ -199,6 +199,23 @@ test('a strict fold reads a reused term with no words as the lexicon\'s own mean
   ]);
   assert.deepEqual(result.rows.map(item => [item.id, item.mechanism]), [['a', ['fixture-loop']], ['b', ['fixture-loop']]]);
   assert.deepEqual(result.waiting, ['c']);
+});
+
+test('a writer answer that leaves out says, lists or medium settles as the schema shape, never crashes', async () => {
+  // Dec 17 2026, 6:17 AM CST: describe-new-library-rows run 1797509626-66487233163000 failed "Cannot read properties of
+  // undefined (reading 'trim')": the writer, told to leave says empty when it reuses a shown term, left the key out.
+  const lexicon = fresh();
+  const recorded = recordedJudge([]);
+  const settle = makeSettler({ lexicon, conventions, embed: tableEmbed({}), judge: recorded.judge, requireJudgment: true });
+  const seeded = await settle([{ id: 'seed', proposed: { mechanism: [{ term: 'fixture-loop', says: 'a question left open holds attention' }], operates_on: [], needs: [], produces: [], from_medium: 'fixture' } }]);
+  assert.deepEqual(seeded.rows.map(item => item.id), ['seed']);
+  const result = await settle([
+    { id: 'no-says', proposed: { mechanism: [{ term: 'fixture-loop' }], operates_on: [], needs: [], produces: [], from_medium: 'fixture' } },
+    { id: 'bare', proposed: { mechanism: [{ term: 'fixture-loop' }, { says: 'an entry with no term' }] } },
+  ]);
+  assert.deepEqual(result.rows.map(item => [item.id, item.mechanism, item.operates_on, item.produces, item.from_medium]),
+    [['no-says', ['fixture-loop'], [], [], 'fixture'], ['bare', ['fixture-loop'], [], [], '']]);
+  assert.deepEqual(asProposal({ mechanism: [{ term: 'x' }], needs: 'not a list' }), { mechanism: [{ term: 'x', says: '' }], operates_on: [], needs: [], produces: [], from_medium: '' });
 });
 
 test('a coinage repeated in many rows is embedded once', async () => {
