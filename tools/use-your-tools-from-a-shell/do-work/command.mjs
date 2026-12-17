@@ -37,7 +37,7 @@
 //
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { chmodSync, closeSync, constants, cpSync, existsSync, fstatSync, openSync, writeSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, rmdirSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, constants, existsSync, fstatSync, openSync, writeSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createServer, request as httpRequest } from 'node:http';
 import { createInterface } from 'node:readline';
 import { homedir, hostname } from 'node:os';
@@ -52,11 +52,13 @@ import { localDoorAddress } from './local-door.mjs';
 import { keptFetch, startKeeper } from './keep-the-connection.mjs';
 import { exchangeLocalState, sqliteHere } from './local-state-transaction.mjs';
 import settings from './command.json' with { type: 'json' };
+import * as support from './packs/tools/use-your-tools-from-a-shell/read-data/support-folder.mjs';
+import supportPlaces from './packs/tools/use-your-tools-from-a-shell/read-data/support-folder.json' with { type: 'json' };
 import taskRules from './packs/tools/plan-tasks-and-todo-lists/task-moves.json' with { type: 'json' };
 import { declaredStates, readFor, runTaskMove, statesFrom, stateOfWord, tasksIn, wordsOfStates } from './packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const fill = (template, values) => template.replace(/\{(\w+)\}/g, (whole, name) => (values[name] === undefined ? whole : String(values[name])));
+const { fill } = support;
 /** The command's own name, from the site row of the site it came from (`speakFor`). */
 export const cliName = () => settings.site?.cli ?? 'command';
 const pause = ms => new Promise(done => setTimeout(done, ms));
@@ -66,171 +68,31 @@ export class CommandError extends Error {
   constructor(message, { status = 1, answer = null, detail = null } = {}) { super(message); this.status = status; this.answer = answer; this.detail = detail; }
 }
 
-/** A path from settings with ~ as the home folder. */
-const homePath = (path, home) => (path === '~' ? home : path.startsWith('~/') ? join(home, path.slice(2)) : path);
+// Every support place is decided by read-data/support-folder.mjs from read-data/support-folder.json, their one source, carried
+// here byte for byte under ./packs (command.json `packs`, pack-from-owners.mjs) so the installed command stands alone. The
+// settings carry that file's places (state_folder, site_file, key_file, support) so speakFor fills them with the site as it fills
+// every other part, and each resolver below is that module's, called with these settings.
+for (const [name, value] of Object.entries(supportPlaces)) if (!name.startsWith('_')) settings[name] = value;
+export const supportFolder = (options = {}) => support.supportFolder({ rules: settings, ...options });
+export const expand = (path, home, options = {}) => support.expand(path, home, { rules: settings, ...options });
+export const installedSites = (options = {}) => support.installedSites({ rules: settings, ...options });
+export const namesOfStateFolder = (folder, options = {}) => support.namesOfStateFolder(folder, { rules: settings, ...options });
 
-/** The folder one way of command.json `support` names, or null when its base is not on this computer: `in` home is the home
- *  folder, `in` variable the absolute path the environment variable `variable` holds (a relative or empty one is no base). */
-const supportWay = (way, { home, env }) => {
-  const held = way.in === 'variable' ? env[way.variable] : undefined;
-  const base = way.in === 'home' ? home : typeof held === 'string' && isAbsolute(held) ? held : null;
-  return base === null ? null : way.path ? join(base, way.path) : base;
-};
-
-/** The ways to this computer's support folder, in order: the variable `support.variable` names, then the platform's own ways. */
-const supportWays = (rules, platform) => [{ in: 'variable', variable: rules.support.variable, path: '' }, ...(rules.support.platforms[platform] ?? rules.support.other)];
-
-/** The one folder on this computer under which this command, and every tool, recipe and service of its site, keeps its state
- *  ({support} in any path of the settings): the first of supportWays that is there. */
-export function supportFolder({ rules = settings, home = homedir(), env = process.env, platform = process.platform } = {}) {
-  for (const way of supportWays(rules, platform)) {
-    const folder = supportWay(way, { home, env });
-    if (folder !== null) return folder;
-  }
-  throw new CommandError(`No support folder: no way of ${platform} in the settings has its base on this computer.`, { status: 2 });
-}
-
-/** A path from settings with {support} as this computer's support folder (supportFolder) and ~ as the home folder. */
-export const expand = (path, home = homedir(), { rules = settings, env = process.env, platform = process.platform } = {}) =>
-  (path === '{support}' || path.startsWith('{support}/') ? join(supportFolder({ rules, home, env, platform }), path.slice('{support}'.length)) : homePath(path, home));
-
-// The names a folder of the settings may be named by, each a named group of one pattern: {cli} a command word, {CLI} the same in
-// capitals, {site_name} words of the site (siteOf's own limits).
-const NAME_PATTERNS = { cli: '[a-z][a-z0-9-]{0,31}', CLI: '[A-Z][A-Z0-9_]{0,31}', site_name: '[^\\/\\\\"`$\\p{C}]{1,64}' };
-const namePattern = template => new RegExp(`^${template.split(/(\{\w+\})/).map(part => {
-  const name = /^\{(\w+)\}$/.exec(part)?.[1];
-  return name && NAME_PATTERNS[name] ? `(?<${name}>${NAME_PATTERNS[name]})` : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}).join('')}$`, 'u');
-const named = text => /\{\w+\}/.test(text);
-
-/** Every folder on this computer that `state_folder` names for some site and that holds a site file, as { folder, cli?, site_name? }
- *  with the names its own path gives. `names` ({ cli, site_name }) fills what is known; a way still named by an unknown name in one
- *  part is found by reading the folder above that part, and the variable way by each environment variable that fits its name. Until
- *  a site's state has moved (moveOlderState), the folders `support.moved_from` names are where it is: they are read when the
- *  support folder holds no site. */
-export function installedSites({ names = {}, rules = settings, home = homedir(), env = process.env, platform = process.platform } = {}) {
-  const capitals = cli => (cli ? { CLI: cli.toUpperCase().replace(/-/g, '_') } : {});
-  const known = { ...names, ...capitals(names.cli) };
-  const found = new Map();
-  /** Keeps each folder `template` (a path under `base`) names that holds a site file; an unknown name is read from the folder above it. */
-  const keepAll = (base, template, given) => {
-    const values = { ...known, ...given, ...capitals(given.cli) };
-    const parts = fill(template, values).split('/').filter(Boolean);
-    const at = parts.findIndex(named);
-    if (at === -1) {
-      const folder = join(base, ...parts);
-      if (existsSync(join(folder, rules.site_file))) found.set(folder, { folder, ...given });
-      return;
-    }
-    const parent = join(base, ...parts.slice(0, at)), child = namePattern(parts[at]);
-    let children;
-    try { children = readdirSync(parent); } catch { return; }
-    for (const name of children) {
-      const match = child.exec(name);
-      if (match) keepAll(join(parent, name), parts.slice(at + 1).join('/'), { ...given, ...match.groups });
-    }
-  };
-  if (!rules.state_folder.startsWith('{support}/')) {
-    const folder = fill(rules.state_folder, known);
-    if (!named(folder)) keepAll(expand(folder, home, { rules, env, platform }), '', names);
-    return [...found.values()];
-  }
-  const rest = rules.state_folder.slice('{support}/'.length);
-  /** Each base a way stands on here, with the names its variable's own name gives ({CLI}_SUPPORT names its command). */
-  const basesOf = way => {
-    if (way.in === 'home') return [{ base: home, given: names }];
-    const variable = namePattern(fill(way.variable, known));
-    return Object.entries(env).flatMap(([key, value]) => {
-      const match = variable.exec(key);
-      if (!match || typeof value !== 'string' || !isAbsolute(value)) return [];
-      return [{ base: value, given: { ...names, ...(match.groups?.CLI ? { cli: match.groups.CLI.toLowerCase().replace(/_/g, '-') } : {}) } }];
-    });
-  };
-  const [override, ...platformWays] = supportWays(rules, platform);
-  // The override is each site's own; of the platform's ways only the first that stands here is read, as supportFolder reads it.
-  const platformWay = platformWays.find(way => basesOf(way).length > 0);
-  for (const way of [override, ...(platformWay ? [platformWay] : [])]) {
-    for (const { base, given } of basesOf(way)) keepAll(base, `${way.path}/${rest}`, given);
-  }
-  if (found.size === 0) for (const way of rules.support.moved_from) for (const { base, given } of basesOf(way)) keepAll(base, way.path, given);
-  return [...found.values()];
-}
-
-/** The names ({ cli?, site_name? }) a state folder's own path gives: the first of this platform's support ways whose shape it has
- *  ({site_name} in Library/Application Support/{site_name}, {cli} in .local/state/{cli}); none when it has no such shape. */
-export function namesOfStateFolder(folder, { rules = settings, home = homedir(), env = process.env, platform = process.platform } = {}) {
-  if (!rules.state_folder.startsWith('{support}/')) return {};
-  const rest = `/${rules.state_folder.slice('{support}/'.length)}`;
-  if (!folder.endsWith(rest)) return {};
-  const support = folder.slice(0, -rest.length);
-  // The folder may be spelled as the file system answers it (a link in the home folder's own path followed).
-  const spellings = base => { try { return [base, realpathSync(base)]; } catch { return [base]; } };
-  for (const way of supportWays(rules, platform).slice(1)) {
-    const base = way.in === 'home' ? home : typeof env[way.variable] === 'string' && isAbsolute(env[way.variable]) ? env[way.variable] : null;
-    for (const spelled of base === null ? [] : spellings(base)) {
-      const match = namePattern(join(spelled, way.path)).exec(support);
-      if (match) return { ...match.groups };
-    }
-  }
-  return {};
-}
-
-/** Moves each folder an older install kept its state in (command.json `support.moved_from`) into `state_folder`, once, by rename, so no
- *  key, sign-in or held task is lost: the whole folder when `state_folder` is not there yet, else each thing in it that `state_folder`
- *  does not hold (a thing both hold stays where it was and is named in the answer's `left`). A folder emptied is removed, and so is each
- *  folder above it inside the home folder that is left empty; the link `install.link`, when it pointed into the old folder, is pointed
- *  at the same file in the new one. Across disks no rename can be made, so the folder is copied (sockets, which mean nothing once
- *  moved, are left) and the old one removed. Answers one row per folder moved. */
+/** Moves an older install's state into `state_folder` (support-folder.mjs moveOlderState), then points the link `install.link`, when it
+ *  pointed into a folder moved, at the same file in the new one. Answers the mover's rows, each with `link` when the link was pointed. */
 export function moveOlderState({ rules = settings, home = homedir(), env = process.env, platform = process.platform } = {}) {
-  const where = { rules, env, platform };
-  const to = expand(rules.state_folder, home, where);
-  const folderAt = path => { try { return lstatSync(path).isDirectory(); } catch { return false; } };
-  const move = (from, into) => {
-    try { renameSync(from, into); } catch (error) {
-      if (error.code !== 'EXDEV') throw error;
-      cpSync(from, into, { recursive: true, preserveTimestamps: true, verbatimSymlinks: true, filter: path => !lstatSync(path).isSocket() });
-      rmSync(from, { recursive: true, force: true });
-    }
-  };
-  // Many commands start at once (a mover's readbacks, a task taker, a carrier's announce): each may find the older folder and try
-  // to move it. A rename is atomic, so exactly one moves each thing; for the others the thing is gone (ENOENT) or already there
-  // (EEXIST, ENOTEMPTY), and that is the move done by another run, never a failure (Dec 17 2026 7:29 AM CST: a second run's
-  // readdirSync of the folder the first had just renamed threw, and the Mac's place move was put back).
-  const doneByAnother = error => ['ENOENT', 'EEXIST', 'ENOTEMPTY'].includes(error?.code);
-  const rows = [];
-  for (const way of rules.support.moved_from) {
-    const from = supportWay(way, { home, env });
-    if (from === null || named(from) || resolvePath(from) === resolvePath(to) || !folderAt(from)) continue;
-    mkdirSync(dirname(to), { recursive: true, mode: 0o700 });
-    const left = [], things = [];
-    let whole = false;
-    if (!existsSync(to)) {
-      try { move(from, to); whole = true; } catch (error) { if (!doneByAnother(error)) throw error; }
-    }
-    if (!whole) {
-      let names = [];
-      try { names = readdirSync(from); } catch (error) { if (!doneByAnother(error)) throw error; continue; }
-      for (const name of names) {
-        if (existsSync(join(to, name))) { if (existsSync(join(from, name))) left.push(name); continue; }
-        try { move(join(from, name), join(to, name)); things.push(name); } catch (error) { if (!doneByAnother(error)) throw error; }
-      }
-    }
-    for (let folder = from; left.length === 0 && folder !== home && !relative(home, folder).startsWith('..'); folder = dirname(folder)) {
-      try { if (existsSync(folder)) rmdirSync(folder); } catch { break; }
-    }
-    // `moved` names what this run moved: the whole folder (`*`), else each thing in it, so a caller acts only on what moved.
-    const row = { from, to, outcome: left.length === 0 ? 'moved' : 'moved_except', moved: whole ? ['*'] : things, ...(left.length ? { left } : {}) };
-    const link = expand(rules.install.link, home, where);
+  const rows = support.moveOlderState({ rules, home, env, platform });
+  const link = expand(rules.install.link, home, { rules, env, platform });
+  for (const row of rows) {
     try {
-      const target = readlinkSync(link), part = relative(from, target);
+      const target = readlinkSync(link), part = relative(row.from, target);
       if (isAbsolute(target) && part !== '' && !part.startsWith('..') && !isAbsolute(part)) {
         rmSync(`${link}.new`, { force: true });
-        symlinkSync(join(to, part), `${link}.new`);
+        symlinkSync(join(row.to, part), `${link}.new`);
         renameSync(`${link}.new`, link);
         row.link = link;
       }
     } catch { /* no link of this command there, or a file this program did not make */ }
-    rows.push(row);
   }
   return rows;
 }
@@ -2033,12 +1895,7 @@ export function siteOf({ invoked = process.argv[1] ?? '', home = homedir(), rule
  *  holds one (installedSites). A tool another program runs as its own file (not through the link install-the-command-and-each-ai-apps-skill
  *  puts on PATH) learns its site here. Null when no site, or more than one, is installed: it never guesses between sites. */
 export function installedCli({ home = homedir(), rules = settings, env = process.env, platform = process.platform } = {}) {
-  const found = installedSites({ rules, home, env, platform });
-  if (found.length !== 1) return null;
-  let site = null;
-  try { site = JSON.parse(readFileSync(join(found[0].folder, rules.site_file), 'utf8')); } catch { return null; }
-  const cli = typeof site?.cli === 'string' && /^[a-z][a-z0-9-]{0,31}$/.test(site.cli) ? site.cli : null;
-  return cli !== null && (found[0].cli ?? cli) === cli ? cli : null;
+  try { return support.installedSite({ rules, home, env, platform }).cli; } catch { return null; }
 }
 
 /** Makes this program speak for the site installed on this computer, once, for a tool that imports this file and runs under its own
