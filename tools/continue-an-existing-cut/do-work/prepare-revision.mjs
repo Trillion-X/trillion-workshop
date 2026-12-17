@@ -405,11 +405,15 @@ function shownFor(start, end, index) {
   if (end !== undefined && end !== null && !(end > start)) refuse(`ops[${index}] would leave an overlay from ${start} s to ${end} s, which is never shown: its end must come after its start.`);
 }
 
-/** Refuse unless the overlay entry plays the file op.was_identity names (read where the edit's files are read). */
+/**
+ * Refuse unless the overlay entry plays the file op.was_identity names: the identity the version holds for that name when it is read
+ * through Files (resolveFile.identityOf), else the bytes where the edit's files are read on this computer.
+ */
 function overlayFileIs(entry, op, index, context) {
   if (!IDENTITY.test(op.was_identity ?? '')) refuse(`ops[${index}].was_identity must be a Files identity.`);
-  const path = entry.source_path && context?.resolveFile && !isAbsolute(entry.source_path) ? context.resolveFile(entry.source_path) : entry.source_path;
-  const seen = typeof path === 'string' && existsSync(path) ? identityOfFile(path) : null;
+  const held = context?.resolveFile?.identityOf?.(entry.source_path) ?? null;
+  const path = held ? null : entry.source_path && context?.resolveFile && !isAbsolute(entry.source_path) ? context.resolveFile(entry.source_path) : entry.source_path;
+  const seen = held ?? (typeof path === 'string' && existsSync(path) ? identityOfFile(path) : null);
   if (seen !== op.was_identity) refuse(`ops[${index}]: overlay ${op.overlay} is ${seen ?? 'a missing file'}, not the ${op.was_identity} the operation names.`);
 }
 

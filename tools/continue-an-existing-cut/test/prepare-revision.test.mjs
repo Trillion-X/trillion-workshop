@@ -915,6 +915,11 @@ test('remove-overlay takes out the overlay whose file it names, keeps every othe
   // an overlay this batch adds is left out by leaving out its add-overlay
   const card = media(at, 'card.mov', 'card');
   assert.throws(() => applyEditOperations(base, [{ op: 'add-overlay', artifact: card.path, artifact_identity: card.identity, start: 3, why: 'A card.' }, { op: 'remove-overlay', overlay: 2, was_identity: card.identity, why: 'x' }]), /added by this batch/);
+  // a version read through Files holds its overlay files by name: the identity it holds is the file's, with no copy on this computer
+  const held = { ...base, video_overlays: [{ source_path: 'assets/kept/captions.mov', start: 0 }, base.video_overlays[1]] };
+  const resolveFile = Object.assign(() => 'http://stream/assets/kept/captions.mov', { identityOf: name => name === 'assets/kept/captions.mov' ? was : null });
+  assert.deepEqual(applyEditOperations(held, [remove], { resolveFile }).edl.video_overlays, [base.video_overlays[1]]);
+  assert.throws(() => applyEditOperations(held, [{ ...remove, was_identity: fresh.identity }], { resolveFile }), /not the 1f:/);
   // an overlay that leaves with no operation naming it is refused
   assert.throws(() => carriedOver(base, { ...base, video_overlays: [base.video_overlays[1]] }, new Set(), new Set()), /different number of video overlays/);
 });
