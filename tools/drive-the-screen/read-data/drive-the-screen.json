@@ -82,6 +82,17 @@
     "arguments": ["-l", "JavaScript"],
     "script": "screen-driver.js"
   },
+  "native_reader": {
+    "_what": "This Mac's long-lived native reader (native/screen-reader.swift, built once by native/build-the-screen-reader.sh into native/built/screen-reader, so nothing starts an interpreter or xcrun at run time). It answers one JSON request per line (read, find, press, set, watch, unwatch, set_app_attribute) and pushes each change an app announces as its own line, with no polling. It is started with this file's path, so it reads app_accessibility below.",
+    "build": "../native/build-the-screen-reader.sh",
+    "program": "../native/built/screen-reader"
+  },
+  "app_accessibility": {
+    "_what": "App-level switches the native reader sets before its first read of an app whose bundle holds bundle_has. Chromium apps (Electron) answer only their menus until AXManualAccessibility is set; measured on T3 Code at 2026-12-17 05:20 CST: 228 elements with no named control before, 3,000 (57 buttons, 71 links) after.",
+    "rows": [
+      { "id": "electron", "bundle_has": "Contents/Frameworks/Electron Framework.framework", "set": { "AXManualAccessibility": true } }
+    ]
+  },
   "coordinates": {
     "space": "global-points-top-left",
     "note": "Points from the main display top left, y downward. Accessibility positions and Quartz pointer events already use this space. OCR boxes (normalized, y upward) are converted with the measured image size."

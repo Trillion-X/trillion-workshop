@@ -10,7 +10,11 @@ Request (one JSON object, from the file named first or standard input):
                and `displays`; `capture` writes a PNG of the main display to {path}. Any device that can give these
                (this Mac, a phone, another computer through the engine) is measured the same way. With `tree_serve`
                (argv of a reader answering one JSON request per line) and optional `tree_request` (its request JSON,
-               {app} filled), the tree is also timed from one long-lived reader, whole and changes only.
+               {app} filled), the tree is also timed from one long-lived reader, whole and changes only. With
+               `element_request` (a request JSON with {app}, {role} and {name}), that reader is also timed reading
+               one control by role and name, first and again. With `push` ({ watch: request JSON, changes: [request] },
+               such as tools/drive-the-screen/native/screen-reader set on a stand-in app), it is timed from each change
+               the app took (done_at_ms) to the change being pushed, with nobody asking.
   app          the app whose tree is read (its name or bundle id, passed to `tree` as {app})
   roles        the roles that count as controls (default AXButton, AXTextField, AXCheckBox, AXPopUpButton, AXLink,
                AXMenuButton, AXRadioButton, AXTab)
@@ -28,10 +32,12 @@ ms_per_step p50/p95, steps_per_second, hit_rate, peak_rss_mb, load_ms. Each cand
 """
 import json
 import os
+import queue
 import resource
 import statistics
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -77,12 +83,29 @@ def resident_tree_tier(device, app, targets, roles):
     reader = subprocess.Popen(fill(device["tree_serve"], app=app), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
     request = json.loads(device.get("tree_request", "{}").replace("{app}", app)) if device.get("tree_request") else {"command": "read", "app": app}
 
-    def ask(extra):
+    # A reader that pushes changes writes them as their own lines ({"pushed": ...}), at any time. One thread takes every
+    # line as it comes: a push is kept with when it arrived, any other line is the answer to the request in flight.
+    answers, pushes = queue.Queue(), []
+
+    def take_lines():
+        for line in reader.stdout:
+            got = json.loads(line)
+            if "pushed" in got:
+                pushes.append({**got["pushed"], "arrived_at_ms": time.time() * 1000})
+            else:
+                answers.put((got, line))
+        answers.put(None)
+
+    threading.Thread(target=take_lines, daemon=True).start()
+
+    def ask(extra, whole=None):
         t0 = time.perf_counter()
-        reader.stdin.write(json.dumps({**request, **extra}) + "\n")
+        reader.stdin.write(json.dumps(whole if whole is not None else {**request, **extra}) + "\n")
         reader.stdin.flush()
-        line = reader.stdout.readline()
-        return json.loads(line), ms(t0), len(line)
+        got = answers.get(timeout=60)
+        if got is None:
+            computer.refuse("the device's tree_serve reader ended without an answer")
+        return got[0], ms(t0), len(got[1])
 
     try:
         ask({})  # the program's own start, paid once and not counted
@@ -97,13 +120,66 @@ def resident_tree_tier(device, app, targets, roles):
             _, took, size = ask({"changes": True})
             change_times.append(took)
             change_sizes.append(size)
+        tier = {**stats(times, hits), "model": None, "changes_only_ms_p50": round(statistics.median(change_times), 3),
+                "full_answer_bytes_p50": statistics.median(full_sizes), "changes_answer_bytes_p50": statistics.median(change_sizes),
+                "approx_tokens_full": round(statistics.median(full_sizes) / 4), "approx_tokens_changes": round(statistics.median(change_sizes) / 4),
+                "note": "one reader process for every step; tokens are answer bytes / 4"}
+        if device.get("element_request"):
+            tier["one_element"] = one_element_reads(device["element_request"], app, targets, ask)
+        if device.get("push"):
+            tier["pushed_changes"] = pushed_changes(device["push"], app, ask, pushes)
+        return tier
     finally:
         reader.stdin.close()
         reader.wait(timeout=30)
-    return {**stats(times, hits), "model": None, "changes_only_ms_p50": round(statistics.median(change_times), 3),
-            "full_answer_bytes_p50": statistics.median(full_sizes), "changes_answer_bytes_p50": statistics.median(change_sizes),
-            "approx_tokens_full": round(statistics.median(full_sizes) / 4), "approx_tokens_changes": round(statistics.median(change_sizes) / 4),
-            "note": "one reader process for every step; tokens are answer bytes / 4"}
+
+
+def template(text, **values):
+    for key, value in values.items():
+        text = text.replace("{" + key + "}", json.dumps(value)[1:-1])
+    return json.loads(text)
+
+
+def one_element_reads(element_request, app, targets, ask):
+    """One control read by its role and name (`element_request`, a request JSON with {app}, {role} and {name} filled),
+    asked twice per target: the first answer searches the tree, the second is the repeat a loop makes."""
+    first, again, hits = [], [], []
+    for t in targets:
+        for times in (first, again):
+            got, took, _ = ask(None, template(element_request, app=app, role=t["role"], name=t["label"]))
+            times.append(took)
+        f = (got.get("found") or {}).get("frame")
+        hits.append(bool(f and inside((f["x"] + f["width"] / 2, f["y"] + f["height"] / 2), t["frame"])))
+    return {"first_ms_p50": round(statistics.median(first), 3), "first_ms_p95": round(sorted(first)[max(0, int(len(first) * 0.95) - 1)], 3),
+            "repeat_ms_p50": round(statistics.median(again), 3), "repeat_ms_p95": round(sorted(again)[max(0, int(len(again) * 0.95) - 1)], 3),
+            "hit_rate": round(sum(hits) / len(hits), 3), "n": len(hits)}
+
+
+def pushed_changes(push, app, ask, pushes, wait_s=2.0):
+    """How soon a change reaches the caller with nobody asking: `push.watch` (a request JSON, {app} filled) starts the
+    reader's watcher; each of `push.changes` (request JSONs) makes one change and answers `done_at_ms`, the moment the
+    app took it. pushed_ms is the app's notification time less done_at_ms; arrived_ms is when the line reached here."""
+    got, _, _ = ask(None, template(push["watch"], app=app))
+    if got.get("error"):
+        return {"error": got["error"]}
+    took, arrived, missed = [], [], 0
+    for change in push["changes"]:
+        pushes.clear()
+        done, _, _ = ask(None, template(json.dumps(change), app=app))
+        if done.get("error") or "done_at_ms" not in done:
+            return {"error": done.get("error") or "the change answered no done_at_ms", "change": change}
+        deadline = time.time() + wait_s
+        while not pushes and time.time() < deadline:
+            time.sleep(0.001)  # this caller waits; the reader itself polls nothing, the app calls it back
+        if not pushes:
+            missed += 1
+            continue
+        took.append(round(pushes[0]["at_ms"] - done["done_at_ms"], 3))
+        arrived.append(round(pushes[0]["arrived_at_ms"] - done["done_at_ms"], 3))
+    if not took:
+        return {"error": "no change was pushed", "missed": missed}
+    return {"pushed_ms_p50": statistics.median(took), "pushed_ms_max": max(took), "arrived_ms_p50": statistics.median(arrived),
+            "arrived_ms_max": max(arrived), "n": len(took), "missed": missed, "polling": False}
 
 
 def label(e):

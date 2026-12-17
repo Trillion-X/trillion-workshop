@@ -1,16 +1,38 @@
 #!/usr/bin/env python3
 """A stand-in long-lived tree reader: one JSON request per line in, one JSON line out, the same tree as screen-tree;
-a read with changes: true after a first read answers no changed elements."""
+a read with changes: true after a first read answers no changed elements. find answers the control with that role and
+name (searched the first time, remembered after); after watch, each set answers done_at_ms and then pushes the change
+as its own line, as tools/drive-the-screen/native/screen-reader does."""
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path
 
-seen = False
+seen, remembered, watching = False, set(), False
 for line in sys.stdin:
     request = json.loads(line)
+    command = request.get("command", "read")
+    if command == "watch":
+        watching = True
+        print(json.dumps({"watching": ["AXValueChanged"]}), flush=True)
+        continue
+    if command == "set":
+        done = time.time() * 1000
+        print(json.dumps({"done": "AXValue", "done_at_ms": done}), flush=True)
+        if watching:
+            print(json.dumps({"pushed": {"notification": "AXValueChanged", "value": request.get("value"), "at_ms": done + 0.1}}), flush=True)
+        continue
     tree = json.loads(subprocess.run([str(Path(__file__).with_name("screen-tree")), request.get("app", "")],
                                      capture_output=True, text=True).stdout)
+    if command == "find":
+        key = (request.get("role"), request.get("name"))
+        found = next((e for e in tree["elements"] if e.get("role") == key[0]
+                      and key[1] in (e.get("title"), e.get("description"), e.get("value"))), None)
+        print(json.dumps({"found": found, "from": "remembered" if key in remembered else "search"} if found else
+                         {"error": f"No {key[0]} called {key[1]}"}), flush=True)
+        remembered.add(key)
+        continue
     if request.get("changes") and seen:
         tree = {**tree, "changes": True, "unchanged": len(tree["elements"]), "elements": [], "removed": []}
     seen = True

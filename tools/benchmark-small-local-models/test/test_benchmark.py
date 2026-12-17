@@ -357,6 +357,19 @@ class Timing(Case):
         self.assertEqual((resident["hit_rate"], resident["n"], resident["model"]), (1, 3, None))
         self.assertLess(resident["changes_answer_bytes_p50"], resident["full_answer_bytes_p50"])
 
+    def test_one_control_and_a_pushed_change_are_timed_from_the_resident_reader(self):
+        device = {**self.device(), "tree_serve": [str(PROGRAMS / "screen-tree-serve")],
+                  "element_request": '{"command":"find","app":"{app}","role":"{role}","name":"{name}"}',
+                  "push": {"watch": '{"command":"watch","app":"{app}"}',
+                           "changes": [{"command": "set", "value": "one"}, {"command": "set", "value": "two"}]}}
+        r = self.ok("time_screen_grounding_models.py", {"device": device, "app": "Notes", "candidates": [],
+                                                        "scratch": str(self.dir / "scratch")}, isolated=True)
+        resident = r["tiers"]["accessibility-tree-resident"]
+        self.assertEqual((resident["one_element"]["hit_rate"], resident["one_element"]["n"]), (1, 3))
+        pushed = resident["pushed_changes"]
+        self.assertEqual((pushed["n"], pushed["missed"], pushed["polling"]), (2, 0, False))
+        self.assertAlmostEqual(pushed["pushed_ms_p50"], 0.1, places=3)
+
     def test_a_vision_row_with_a_runner_the_step_does_not_know_is_named(self):
         r = self.ok("time_screen_grounding_models.py", {"device": self.device(), "app": "Notes", "scratch": str(self.dir / "scratch"),
                                                         "candidates": [{"id": "nope", "runner": "nope", "model": "someone/none"}]}, isolated=True)

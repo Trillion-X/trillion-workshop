@@ -61,6 +61,7 @@ import { makePlaces } from './work-places.mjs';
 import { decisionSettings, refreshControls, requireAllowed, requireHooks, ruleTools } from './run-decision.mjs';
 import { hardDenyList, requestRefusal, targetRefusal } from './hard-deny.mjs';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
+import { nativeReader } from './native-reader.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const screenSettings = () => JSON.parse(readFileSync(join(HERE, 'drive-the-screen.json'), 'utf8'));
@@ -423,9 +424,18 @@ export function masked(value, secrets, mask) {
 
 // ------------------------------------------------------------------------------------------------------- the driver
 
+/** The program behind every request: reads go to this Mac's long-lived native reader when it has been built here
+ *  (settings.native_reader, one process for every read, a one-element read under 20 ms), everything else and every read
+ *  on a Mac without it to the driver script osascript runs. */
+export function driverProgram(settings) {
+  const viaScript = request => run(settings.driver.program, [...(settings.driver.arguments ?? []), join(HERE, settings.driver.script)], { input: JSON.stringify(request), timeout: settings.limits.program_timeout_ms }).then(value => JSON.parse(value));
+  const native = settings.native_reader ? nativeReader(join(HERE, settings.native_reader.program), join(HERE, 'drive-the-screen.json'), { timeoutMs: settings.limits.program_timeout_ms }) : null;
+  return native ? request => (request.command === 'read' ? native.ask(request) : viaScript(request)) : viaScript;
+}
+
 /** The tools, over the programs that touch the Mac, so tests hold a pretend one. */
 export function makeScreenDriver({ settings = screenSettings(), home = homedir(), now = () => Date.now(),
-  program = request => run(settings.driver.program, [...(settings.driver.arguments ?? []), join(HERE, settings.driver.script)], { input: JSON.stringify(request), timeout: settings.limits.program_timeout_ms }).then(value => JSON.parse(value)),
+  program = driverProgram(settings),
   capture = async () => {
     const folder = await mkdtemp(join(tmpdir(), 'trillion-screen-'));
     try {
