@@ -8,6 +8,10 @@
       "address": "package::read-silently-mouthed-words-from-headphone-motion::tool::read-silently-mouthed-words-from-headphone-motion",
       "path": ["current-item", "published-record"],
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/content-identity",
+          "trillion-workshop/workflows"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:read-silently-mouthed-words-from-headphone-motion",
         "status": "active",
@@ -105,8 +109,7 @@
         "placements": ["placement:small-container", "placement:your-computer"],
         "provenance": {
           "source": "silent-speech (https://github.com/Spiro-12/silent-speech, commit 5c0c849555, MIT): web/src/ml preprocessing, DTW and nearest-takes reader; subvox (https://github.com/joeblau/subvox, commit 591d028385, MIT): the label-shuffle test. Notices: do-work/third-party-licences.txt."
-        },
-        "uses_tools": ["trillion-workshop/workflows"]
+        }
       }
     },
     {
@@ -114,6 +117,10 @@
       "address": "package::read-silently-mouthed-words-from-headphone-motion::tool::record-headphone-motion-on-this-mac",
       "path": ["current-item", "published-record"],
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/content-identity",
+          "trillion-workshop/workflows"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:record-headphone-motion-on-this-mac",
         "status": "active",
@@ -156,8 +163,7 @@
         "placements": ["placement:your-computer"],
         "provenance": {
           "source": "CoreMotion reading after silent-speech's mac/SilentSpeechBridge/MotionStreamer.swift (https://github.com/Spiro-12/silent-speech, commit 5c0c849555, MIT). Notices: do-work/third-party-licences.txt."
-        },
-        "uses_tools": ["trillion-workshop/content-identity", "trillion-workshop/workflows"]
+        }
       }
     }
   ]
