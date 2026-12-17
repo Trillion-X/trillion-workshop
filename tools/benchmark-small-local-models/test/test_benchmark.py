@@ -422,6 +422,18 @@ class Timing(Case):
         self.assertEqual(speech.wer("Dish it out, like there's competition", "dish it out like theres competition"), (1, 6))
         self.assertEqual(speech.wer("a b c", ""), (3, 3))
 
+    def test_dictation_is_scored_by_windows_needing_no_edit_and_characters_to_fix(self):
+        sys.path.insert(0, str(WORK))
+        sys.path.insert(0, str(READ))
+        import time_speech_to_text_models as speech
+        said = ["Call Jyoti on WhatsApp.", "Dish it out, like there's competition.", "Hi"]
+        heard = ["Call Jyoti on  WhatsApp.", "dish it out like theres competition", "Hi"]
+        s = speech.scored(said, heard)
+        self.assertEqual(s["zero_edit_rate"], 0.667)  # a doubled space is not an edit; only the second window needs fixing
+        self.assertEqual(s["chars_to_fix"], 4)  # its capital D, comma, apostrophe and full stop
+        self.assertEqual(s["chars_to_fix_per_100"], round(100 * 4 / sum(map(len, said)), 2))
+        self.assertEqual((s["wer"], s["windows"]), (0.091, 3))  # one word wrong (theres) of the eleven said
+
 
 class Settings(Case):
     """The person's own paths, models and words come from their list:settings row, read by the shared reader
