@@ -168,7 +168,7 @@ Measures (the field each reads):
                        a recording graded in one span showed ungraded after the cut
   text_on_screen       how many words on screen break the check's patterns: forbid [regex] (never shown), label {when, must}
                        (a part label reads only "Part N"), opening {within_s, max_words} (no title card before the piece
-                       starts), allow [regex]; the words are the overlay spec's and the cut's own frames read by tesseract (so a
+                       starts), allow [regex]; the words are the overlay spec's and the cut's own frames read by tesseract or, with reader vision, by the computer's Vision text recognition (so a
                        marker burned into a source clip is found). on_screen_text.py. Why (the same cut): a 0.5x speed label
                        burned into a matched comparison was published
 
@@ -235,7 +235,7 @@ FIELDS = {
     'span_picture': (('limits',), ('boxes', 'samples', 'edge_s', 'person_reader')),
     'same_recording_framing': ((), ('tolerance',)),
     'same_recording_look': (('tolerance',), ('boxes', 'samples', 'edge_s', 'min_s')),
-    'text_on_screen': ((), ('forbid', 'label', 'opening', 'allow', 'read', 'every_s', 'min_conf')),
+    'text_on_screen': ((), ('forbid', 'label', 'opening', 'allow', 'read', 'every_s', 'min_conf', 'reader')),
     'render_seconds_per_second': ((), ('phase', 'step')),
     'grade_files_not_held_by_identity': (('identity',), ()),
     'edit_opens_as_tracks': ((), ('export', 'source_metadata')),
