@@ -78,8 +78,27 @@ test('the caption layer is the one its request draws, whatever graphic is laid b
     assert.equal(asked.out, join(folder, `${name}.overlay-drawn`), `${name}: the captions are drawn`);
     assert.equal(made.overlay, join(folder, `${name}.overlay-drawn`, 'overlay.mov'));
   }
-  const none = overlayOfEdit({ encode: ENCODE, video_overlays: [ring] }, join(folder, 'none.overlay-spec.json'), () => assert.fail('nothing to draw'), savedRequest());
-  assert.match(none.overlay_not_made, /no overlay of the edit is the layer its caption request draws/);
+  // a request that draws a layer the edit places nowhere is not what the version shows: the layer the edit places is measured, at its span
+  const placed = join(folder, 'ring.mov');
+  writeFileSync(placed, 'r');
+  const shown = overlayOfEdit({ encode: ENCODE, video_overlays: [ring] }, join(folder, 'none.overlay-spec.json'), () => assert.fail('nothing to draw'), savedRequest(),
+    null, name => (name === ring.source_path ? placed : null));
+  assert.deepEqual(shown, { overlay: placed, overlay_span: { start: 0, end: 2 } });
+  const gone = overlayOfEdit({ encode: ENCODE, video_overlays: [ring] }, join(folder, 'gone.overlay-spec.json'), () => assert.fail('nothing to draw'), savedRequest(),
+    null, () => join(folder, 'not-here.mov'));
+  assert.match(gone.overlay_not_made, /is placed by the edit and is not on this computer/);
+});
+
+test('a layer the edit places to start after it ends is captions never shown, a failure named at gather, never a layer drawn or skipped', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'version-parts-'));
+  // version 1f:af532c83 (Dec 17 2026): its captions placed from 20.833333 s to 18.5 s, while its request drew caption-layer/overlay.mov
+  const backwards = { source_path: 'assets/kept/dec04-inside-out-captions-centred.mov', start: 20.833333, end: 18.5 };
+  for (const edit of [{ encode: ENCODE, video_overlays: [backwards] }, captionEdit(backwards)]) {
+    const made = overlayOfEdit(edit, join(folder, 'v.overlay-spec.json'), () => assert.fail('never drawn'), savedRequest(), null, () => assert.fail('never read'));
+    assert.match(made.overlay_not_made, /^captions never shown: assets\/kept\/dec04-inside-out-captions-centred\.mov is placed from 20\.833333 s to 18\.5 s$/);
+    assert.deepEqual(made.overlay_never_shown, [backwards]);
+    assert.equal(made.overlay, undefined);
+  }
 });
 
 test('a caption request a little longer than its layer is fitted to it; one longer by more than a frame a second is named not made', () => {

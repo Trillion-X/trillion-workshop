@@ -74,27 +74,44 @@ export function wordsOfEdit(preview, out, hear = hearWords) {
  * (`<preview>.overlay-drawn/`), so the checks measure the captions the person sees; one with no request is named not made, never skipped
  * (Dec 11 2026: Part 3's captions sat 64 px left of centre and the caption-centering check never saw its layer, named
  * caption-layer/overlay.mov, so it measured nothing and passed). Nothing is copied or sent to Files: a derived layer is recorded by its
- * recipe (its made-from record beside it).
+ * recipe (its made-from record beside it). Only a layer the edit places is measured, with its span (`overlay_span`): a caption request whose
+ * layer the edit places nowhere is not what the version shows, so the placed layer is read from its file (`resolveFile`), and a layer placed
+ * to start after it ends is `captions never shown` (`overlay_never_shown`), which the checks gather raises as a failure.
  */
-export function overlayOfEdit(edit, specOut, drawOverlay = drawOverlayFromRequest, versionRequest = null, geometry = null) {
+export function overlayOfEdit(edit, specOut, drawOverlay = drawOverlayFromRequest, versionRequest = null, geometry = null, resolveFile = null) {
   const keptRequest = specOut.replace(/\.overlay-spec\.json$/, '.overlay-request.json');
-  // the caption layer the version's request draws (captionLayerOf), whatever other overlays the edit holds; else the edit's first layer
+  // What the version shows is what its own edit places: a layer placed to start after it ends is never on screen, whatever its file holds.
+  // That is a failure of the version, never a part left out (Dec 17 2026: version 1f:af532c83 placed
+  // assets/kept/dec04-inside-out-captions-centred.mov from 20.833333 s to 18.5 s, and its captions were never shown).
+  const neverShown = (edit.video_overlays ?? []).filter(layer => Number.isFinite(layer?.start) && Number.isFinite(layer?.end) && layer.start > layer.end)
+    .map(({ source_path, start, end }) => ({ source_path, start, end }));
+  if (neverShown.length) {
+    return { overlay_not_made: `captions never shown: ${neverShown.map(layer => `${layer.source_path} is placed from ${layer.start} s to ${layer.end} s`).join('; ')}`,
+      overlay_never_shown: neverShown };
+  }
+  // the caption layer the version's request draws (captionLayerOf), drawn from that request; when the request draws a layer the edit
+  // places nowhere, the request is not what the version shows, so the layers the edit places are measured, each from its own file
   const captionLayer = versionRequest?.spec?.events ? captionLayerOf(edit, versionRequest) : null;
-  if (versionRequest?.spec?.events && !captionLayer) return { overlay_not_made: 'no overlay of the edit is the layer its caption request draws' };
+  const fromRequest = captionLayer ? versionRequest : null;
   for (const layer of captionLayer ? [captionLayer] : edit.video_overlays ?? []) {
     const named = layer?.source_path;
     if (typeof named !== 'string') continue;
-    const file = named.startsWith('/') ? named : versionRequest?.spec?.events ? join(specOut.replace(/\.overlay-spec\.json$/, '.overlay-drawn'), 'overlay.mov') : null;
+    const file = named.startsWith('/') ? named : fromRequest ? join(specOut.replace(/\.overlay-spec\.json$/, '.overlay-drawn'), 'overlay.mov') : resolveFile?.(named) ?? null;
     if (!file) return { overlay_not_made: `${named} is named by a Files name and the version holds no caption request to draw it from` };
+    const span = Number.isFinite(layer.start) && Number.isFinite(layer.end) ? { overlay_span: { start: layer.start, end: layer.end } } : {};
+    if (!fromRequest && !named.startsWith('/')) {
+      if (!existsSync(file)) return { overlay_not_made: `${named} is placed by the edit and is not on this computer at ${file}` };
+      return { overlay: file, ...span };
+    }
     // The version's own saved request (src/rebuild/timeline/caption-request.json, kept by the edit step's keeper) is read first, before any
     // path on disk: it is the layer's recipe. It draws into the folder the edit names the layer in.
-    if (versionRequest?.spec?.events) {
+    if (fromRequest) {
       mkdirSync(dirname(file), { recursive: true });
       // drawn with the version's clip geometry, so each caption box is placed by the framing of the shot under it, and fitted to its layer
       let fitted;
-      try { fitted = captionSpecForLayer(versionRequest.spec, layer, edit.encode); } catch (error) { return { overlay_not_made: error.message }; }
+      try { fitted = captionSpecForLayer(fromRequest.spec, layer, edit.encode); } catch (error) { return { overlay_not_made: error.message }; }
       const spec = { ...fitted, ...(geometry ? { geometry, geometry_at_s: layer.start ?? 0 } : {}) };
-      const request = { assets: dirname(file), ...versionRequest, spec, out: dirname(file) };
+      const request = { assets: dirname(file), ...fromRequest, spec, out: dirname(file) };
       writeFileSync(keptRequest, `${JSON.stringify(request)}\n`);
     }
     // the request the renderer drew the layer from sits beside its output folder and names that folder as its `out`: it is the layer's
@@ -102,7 +119,7 @@ export function overlayOfEdit(edit, specOut, drawOverlay = drawOverlayFromReques
     // is gone from this computer, the way the preview itself is rendered again from its recipe.
     const beside = join(dirname(dirname(file)), 'overlay-request.json');
     let request = null;
-    for (const candidate of versionRequest?.spec?.events ? [keptRequest] : [beside, keptRequest]) {
+    for (const candidate of fromRequest ? [keptRequest] : [beside, keptRequest]) {
       try {
         const asked = JSON.parse(readFileSync(candidate, 'utf8'));
         if (asked.out === dirname(file) && asked.spec?.events) { request = asked; if (candidate === beside) writeFileSync(keptRequest, `${JSON.stringify(asked)}\n`); break; }
@@ -117,7 +134,7 @@ export function overlayOfEdit(edit, specOut, drawOverlay = drawOverlayFromReques
     }
     const timeline = join(dirname(file), 'timeline.json');
     if (request) writeFileSync(specOut, `${JSON.stringify(request.spec)}\n`);
-    return { overlay: file, ...(existsSync(timeline) ? { overlay_timeline: timeline } : {}), ...(request ? { overlay_spec: specOut } : {}), ...(drawn ? { overlay_drawn_again: true } : {}) };
+    return { overlay: file, ...span, ...(existsSync(timeline) ? { overlay_timeline: timeline } : {}), ...(request ? { overlay_spec: specOut } : {}), ...(drawn ? { overlay_drawn_again: true } : {}) };
   }
   return {};
 }
