@@ -8,7 +8,7 @@
     "prompt": "a photo of {label}"
   },
   "gestures": {
-    "_what": "Hands and eyes as an input. `models`: MediaPipe's gesture recognizer and face landmarker (Apache-2.0, Google). A gesture acts only when it is one of `deliberate` (the gesture's own name and the action of tool:click-on-this-macs-screen it asks), scored `min_score` or more, held `hold_frames` frames running and, with `look_at_screen`, made while the eyes are on the screen; it acts again only after the hand drops it. Gaze: the iris centre between each eye's corners (`eye_points`, face landmarker indices), and a place nearer than `gaze_edge` to a corner reads as looking that way. The index fingertip (`fingertip_point`) mapped onto `screen` (mirrored for a camera facing the person) is where it acts.",
+    "_what": "Hands and eyes as an input. `models`: MediaPipe's gesture recognizer and face landmarker (Apache-2.0, Google). A gesture acts only when it is one of `deliberate` (the gesture's own name and the action of tool:click-on-this-macs-screen it asks), scored `min_score` or more, held `hold_frames` frames running and, with `look_at_screen`, made while the eyes are on the screen; it acts again only after the hand drops it. Gaze: the iris centre between each eye's corners (`eye_points`, face landmarker indices), and a place nearer than `gaze_edge` to a corner reads as looking that way. The index fingertip (`fingertip_point`) mapped onto `screen` (mirrored for a camera facing the person) is where it acts. `hands` hands are watched and the one making a deliberate gesture is read: with one, a hand holding a microphone hid the other hand's Pointing_Up (Dec 17 2026, a talking-to-camera recording, 0.60 to 0.82 unseen).",
     "models": {
       "gesture": { "file": "gesture_recognizer.task", "url": "https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task", "blake3": "e757a3d89fc4014bff7b102d72276ad085d8911bec853df2f3981691e9b385cd" },
       "face": { "file": "face_landmarker.task", "url": "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task", "blake3": "e16f5fdaf47967c80661eb18eea54484bc0394fa28201097e5d64a08772c0587" }
@@ -16,6 +16,7 @@
     "deliberate": [
       { "gesture": "Pointing_Up", "action": "click" }
     ],
+    "hands": 2,
     "min_score": 0.7,
     "hold_frames": 4,
     "look_at_screen": true,

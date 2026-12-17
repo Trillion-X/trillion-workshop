@@ -13,7 +13,8 @@ address tool:plan-the-address-a-live-camera-streams-to planned), started on "sta
     python3 -I steer-a-stream.py REQUEST.json
 REQUEST: { devices: [picture rows], listen: <sound row>, watch: "<device id>", turns: { left: id, right: id },
            to: "<file or address>", seconds: 30, start_on: "now" | "word" }
-Each line: { at_ms, command, by: "words" | "head", heard?, showing, decided_ms, changed_ms, command_to_change_ms }
+Each line: { at_ms, command, by: "words" | "head", heard?, seen_ms? (the head turn's frame), showing, decided_ms, changed_ms,
+             command_to_change_ms }
 """
 import json
 import math
@@ -152,7 +153,7 @@ def main():
                         held[s] = held[s] + 1 if s == side else 0
                     if side and held[side] == settings["hold_frames"] and request.get("turns", {}).get(side):
                         pending.append({"command": "switch", "device": request["turns"][side], "by": "head",
-                                        "turn_degrees": round(turn, 1), "decided_ms": round(time.time() * 1000)})
+                                        "turn_degrees": round(turn, 1), "seen_ms": last, "decided_ms": round(time.time() * 1000)})
             for c in pending:
                 if c["command"] == "start":
                     live = True
@@ -171,7 +172,8 @@ def main():
             now = round(time.time() * 1000)
             for c in pending:
                 c["changed_ms"] = now
-                c["command_to_change_ms"] = now - c.get("sound_ended_ms", c["decided_ms"])
+                # From the end of the words, or from the taking of the frame that completed a head turn, to the stream changing.
+                c["command_to_change_ms"] = now - c.get("sound_ended_ms", c.get("seen_ms", c["decided_ms"]))
                 events.append(c)
                 print(json.dumps(c), flush=True)
             pending = []
