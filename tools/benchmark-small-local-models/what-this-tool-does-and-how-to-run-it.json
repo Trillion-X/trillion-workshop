@@ -597,6 +597,96 @@
           "source": "Ported from a private film repository's small-model experiments; each script is the experiment's own, its fixed paths, models and words made request fields"
         }
       }
+    },
+    {
+      "id": "package::benchmark-small-local-models::tool::time-speech-to-text-models-on-my-recordings",
+      "address": "package::benchmark-small-local-models::tool::time-speech-to-text-models-on-my-recordings",
+      "path": ["current-item", "published-record"],
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:time-speech-to-text-models-on-my-recordings",
+        "label": "Time speech-to-text models on my own recordings, on my computer (runs on your computer)",
+        "status": "active",
+        "job": "Time which speech-to-text model turns my own recordings into words fastest and best on my computer, including one that gives the words while I am still speaking, and how much memory each holds",
+        "description": "Give candidates (one row per model: id, runner earlybird | faster-whisper | mlx-whisper | parakeet-mlx, model), recordings ([{identity, windows: [[start_s, seconds]]}] read as byte ranges through files_reader, or [{path}]), a reference candidate id and scratch. Each model runs in its own process: load, cold and warm p50/p95 ms, real-time factor, peak memory, word error against the reference, and for a streaming row the ms of each live update and when the first word shows.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "candidates": {"type": "array"},
+            "recordings": {"type": "array"},
+            "files_reader": {"type": "array", "description": "argv printing one byte range as {byte_slice: {base64, total}}; items may hold {identity}, {offset}, {length}"},
+            "span_bytes": {"type": "integer"},
+            "reference": {"type": "string"},
+            "warm": {"type": "integer"},
+            "scratch": {"type": "string"},
+            "settings_record": {"type": ["object", "array", "string"], "description": "The person's list:settings rows for this folder as records:read gave them, or a file of them"},
+            "scopes": {"type": "array", "description": "[[scope_kind, scope_id]], most specific first"},
+            "settings": {"type": "object", "description": "The same settings inline, for a sample"},
+            "write_to": {"type": "string", "description": "Also write the whole answer to this file; the last line counts it"}
+          }
+        },
+        "output_schema": {"type": "object"},
+        "invoke": {
+          "kind": "on-your-computer",
+          "get_it": [
+            "python3 -m pip install av numpy torch transformers faster-whisper mlx-whisper parakeet-mlx (the runners the request names)",
+            "hf download <model> (each model the request names)"
+          ],
+          "run": "python3 do-work/time_speech_to_text_models.py {input}",
+          "needs": ["python", "av", "the models in the Hugging Face cache"],
+          "say": "This runs on the person's own computer, from this tool's folder. Write the request to a file and run `run` with it as {input}; the script's header names its fields. Read the last line: { result } or { error } saying what to change. Tell the person each model's warm milliseconds, word error and memory, and the live-update milliseconds of a streaming model beside the standing speed targets."
+        },
+        "result_selector": "$.result",
+        "licence_class": "licence:maker-own",
+        "placements": ["placement:your-computer"],
+        "maker": "maker:benchmark-small-local-models",
+        "provenance": {"source": "Written for the open-Skydive study, Dec 17 2026; runners as Freefall's scripts/bench_hot_path.py runs them, plus earlybird (huggingface.co/sahilmahendrakar/Earlybird-29M, MIT) and faster-whisper"}
+      }
+    },
+    {
+      "id": "package::benchmark-small-local-models::tool::time-finding-a-control-on-a-devices-screen",
+      "address": "package::benchmark-small-local-models::tool::time-finding-a-control-on-a-devices-screen",
+      "path": ["current-item", "published-record"],
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:time-finding-a-control-on-a-devices-screen",
+        "label": "Time each way of finding a named button or field on a device's screen, cheapest first (runs on your computer)",
+        "status": "active",
+        "job": "Time how fast and how often each way of finding a named button or field on one of my devices' screens gets it right: its accessibility tree with no model first, then small screen-reading models on the whole picture and on a small region, and how much memory each holds",
+        "description": "Give device ({id, tree: argv printing the accessibility tree as JSON, capture: argv writing a PNG to {path}}), app, candidates (vision rows: id, runner transformers-vl, model, prompt with {target}, coordinates pixels | thousandths, max_pixels) and scratch. The tree's own frames are the truth. Each tier answers ms per step p50/p95, steps per second, hit rate and peak memory; each model runs on the whole picture and on a fovea_px square.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "device": {"type": "object"},
+            "app": {"type": "string"},
+            "roles": {"type": "array"},
+            "targets": {"type": "integer"},
+            "candidates": {"type": "array"},
+            "fovea_px": {"type": "integer"},
+            "scratch": {"type": "string"},
+            "settings_record": {"type": ["object", "array", "string"], "description": "The person's list:settings rows for this folder as records:read gave them, or a file of them"},
+            "scopes": {"type": "array", "description": "[[scope_kind, scope_id]], most specific first"},
+            "settings": {"type": "object", "description": "The same settings inline, for a sample"},
+            "write_to": {"type": "string", "description": "Also write the whole answer to this file; the last line counts it"}
+          }
+        },
+        "output_schema": {"type": "object"},
+        "invoke": {
+          "kind": "on-your-computer",
+          "get_it": [
+            "python3 -m pip install torch transformers pillow (for the vision rows)",
+            "hf download <model> (each vision model the request names)"
+          ],
+          "run": "python3 do-work/time_screen_grounding_models.py {input}",
+          "needs": ["python", "a device whose tree and capture commands the request names", "the vision models in the Hugging Face cache"],
+          "say": "This runs on the computer that holds the models, from this tool's folder; the device is whatever the request's tree and capture commands reach (on a Mac, tools/drive-the-screen/read-data/screen-driver.js read and /usr/sbin/screencapture). It only reads the screen: nothing is clicked or typed. Write the request to a file and run `run` with it as {input}. Tell the person each tier's milliseconds per step, steps per second, hits and memory beside the standing speed targets."
+        },
+        "result_selector": "$.result",
+        "licence_class": "licence:maker-own",
+        "placements": ["placement:your-computer"],
+        "maker": "maker:benchmark-small-local-models",
+        "provenance": {"source": "Written for the open-Skydive study, Dec 17 2026; vision rows such as huggingface.co/Hcompany/Holo-3.1-0.8B (Apache-2.0)"}
+      }
     }
   ]
 }

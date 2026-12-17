@@ -1,0 +1,61 @@
+{
+  "drafted_from": "tool row in tools/benchmark-small-local-models/what-this-tool-does-and-how-to-run-it.json, do-work/time_screen_grounding_models.py and test/test_benchmark.py (Timing)",
+  "start_here": "Say to your AI: \"On my Mac's screen, time how fast the accessibility tree and Holo-3.1-0.8B each find the buttons in Arc, and how often each is right.\"",
+  "lists": [
+    {
+      "list": "list:settings",
+      "label": "Settings",
+      "row_type": "record:setting",
+      "holds": "One row per tool and scope (a person, a film, a piece or the whole account): the settings that tool reads when it runs, as JSON.",
+      "fields": [
+        {"id": "name", "kind": "text", "label": "Setting", "alike": ["title", "key", "label"]},
+        {"id": "tool", "kind": "text", "label": "Tool", "alike": ["tool id", "owner"]},
+        {"id": "scope_kind", "kind": "text", "label": "For a", "alike": ["scope", "applies to"]},
+        {"id": "scope_id", "kind": "text", "label": "For", "alike": ["scope id", "target"]},
+        {"id": "settings", "kind": "long-text", "label": "Settings (JSON)", "alike": ["values", "config", "options"]},
+        {"id": "from", "kind": "text", "label": "From", "alike": ["source", "origin"]},
+        {"id": "status", "kind": "text", "label": "Status", "alike": ["state", "on or off"]}
+      ],
+      "example_rows": [
+        {"id": "person-sample-person", "values": {"name": "benchmark-small-local-models defaults", "tool": "tool:benchmark-small-local-models", "scope_kind": "person", "scope_id": "sample-person", "settings": "{\"commands\":{\"time_screen_grounding_models\":{\"targets\":12,\"fovea_px\":448}}}", "from": "the person", "status": "active"}},
+        {"id": "computer-sample-mac", "values": {"name": "benchmark-small-local-models on one computer", "tool": "tool:benchmark-small-local-models", "scope_kind": "computer", "scope_id": "sample-mac", "settings": "{\"commands\":{\"time_screen_grounding_models\":{\"scratch\":\"/path/to/this/computers/scratch\"}}}", "from": "the person", "status": "active"}}
+      ],
+      "alike": ["an app's settings screen", "a config file per tool", "a spreadsheet of options"]
+    }
+  ],
+  "workflows": [],
+  "tools": [
+    "tool:time-finding-a-control-on-a-devices-screen",
+    "tool:read-a-tool-setting",
+    "tool:pour-example-rows-into-my-list"
+  ],
+  "pour": {
+    "tool": "tool:pour-example-rows-into-my-list",
+    "least_coverage": 0.8,
+    "how": "Name the list you already keep for the same job and read its fields and row type from your own store. Run tool:pour-example-rows-into-my-list with that list as into and this kit list as kit_list: it matches each kit field to one of yours (your map, the same id, the same label, or a name in alike), pours nothing under 80% and names the fields with no home, and otherwise answers the example rows to keep beside your own.",
+    "example": {"kit_list": "list:settings", "into": {"list": "list:my-tool-options", "row_type": "record:tool-option", "fields": [{"id": "title", "label": "Title"}, {"id": "owner", "label": "Owner"}, {"id": "scope", "label": "Scope"}, {"id": "target", "label": "Target"}, {"id": "config", "label": "Config"}, {"id": "source", "label": "Source"}, {"id": "state", "label": "State"}]}, "field_map": {}}
+  },
+  "instructions": [
+    "1. Name the device by its two commands: tree (prints the accessibility tree as JSON; on a Mac, tools/drive-the-screen/read-data/screen-driver.js with {\"command\":\"read\",\"app\":\"{app}\"} on standard input) and capture (writes a PNG to {path}; on a Mac, /usr/sbin/screencapture -x -D1 -tpng {path}).",
+    "2. Your AI reads this tool's row with tools:list {tool: \"tool:time-finding-a-control-on-a-devices-screen\"} and gets its run command.",
+    "3. It writes request.json (device, app, candidates, fovea_px, scratch) and runs the row's run command (do-work/time_screen_grounding_models.py in this tool's folder) with request.json. It only reads the screen: nothing is clicked or typed.",
+    "4. It reads the last line: {\"result\": ...} or {\"error\": \"what to change\"} (exit code 2).",
+    "5. Tell the person each tier's milliseconds per step, steps per second, hits and memory beside the standing speed targets."
+  ],
+  "worked_examples": [
+    {
+      "title": "The tree and one small vision model on Arc",
+      "ask": "How fast can my AIs find a button on my screen?",
+      "mcp": {"server": "{cli}", "tool": "do_one_thing_in_my_account", "input": {"method": "tools:list", "input": {"tool": "tool:time-finding-a-control-on-a-devices-screen"}}},
+      "given": "Measured on an Apple M5 Max at 2026-12-17 04:07 CST: device this Mac (screen-driver.js read, screencapture), app Arc, 12 labelled controls, candidate Hcompany/Holo-3.1-0.8B (coordinates thousandths, max_pixels 1003520), fovea_px 448.",
+      "hands_back": "accessibility tree 214.8 ms per step, 4.66 steps/s, 12/12, no model; Holo-3.1-0.8B fovea 1261.5 ms, 0.79 steps/s, 6/12; whole frame 1900.4 ms, 0.53 steps/s, 2/12; peak memory 1837.5 MB."
+    },
+    {
+      "title": "A stand-in device with three labelled controls",
+      "ask": "Check the tree tier on a made-up device.",
+      "mcp": {"server": "{cli}", "tool": "do_one_thing_in_my_account", "input": {"method": "tools:list", "input": {"tool": "tool:time-finding-a-control-on-a-devices-screen"}}},
+      "given": "From test/test_benchmark.py (Timing.test_the_accessibility_tree_tier_finds_every_labelled_control_with_no_model): device tree test/stand-in-programs/screen-tree, capture screen-picture, candidates [].",
+      "hands_back": "targets [Save, Share, Search]; accessibility-tree hit_rate 1, n 3, model null. With app empty the last line is {\"error\":\"empty on stand-in shows no labelled controls in its accessibility tree\"} and the exit code is 2."
+    }
+  ]
+}

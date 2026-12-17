@@ -1,0 +1,62 @@
+{
+  "drafted_from": "tool row in tools/benchmark-small-local-models/what-this-tool-does-and-how-to-run-it.json, do-work/time_speech_to_text_models.py and test/test_benchmark.py (Timing)",
+  "start_here": "Say to your AI: \"Time Earlybird, Parakeet and faster-whisper on five windows of my voice memo and tell me which is fastest, which is most accurate and which gives words while I am still talking.\"",
+  "lists": [
+    {
+      "list": "list:settings",
+      "label": "Settings",
+      "row_type": "record:setting",
+      "holds": "One row per tool and scope (a person, a film, a piece or the whole account): the settings that tool reads when it runs, as JSON.",
+      "fields": [
+        {"id": "name", "kind": "text", "label": "Setting", "alike": ["title", "key", "label"]},
+        {"id": "tool", "kind": "text", "label": "Tool", "alike": ["tool id", "owner"]},
+        {"id": "scope_kind", "kind": "text", "label": "For a", "alike": ["scope", "applies to"]},
+        {"id": "scope_id", "kind": "text", "label": "For", "alike": ["scope id", "target"]},
+        {"id": "settings", "kind": "long-text", "label": "Settings (JSON)", "alike": ["values", "config", "options"]},
+        {"id": "from", "kind": "text", "label": "From", "alike": ["source", "origin"]},
+        {"id": "status", "kind": "text", "label": "Status", "alike": ["state", "on or off"]}
+      ],
+      "example_rows": [
+        {"id": "person-sample-person", "values": {"name": "benchmark-small-local-models defaults", "tool": "tool:benchmark-small-local-models", "scope_kind": "person", "scope_id": "sample-person", "settings": "{\"commands\":{\"time_speech_to_text_models\":{\"reference\":\"whisper-large-v3-turbo\",\"warm\":3,\"span_bytes\":524288}}}", "from": "the person", "status": "active"}},
+        {"id": "computer-sample-mac", "values": {"name": "benchmark-small-local-models on one computer", "tool": "tool:benchmark-small-local-models", "scope_kind": "computer", "scope_id": "sample-mac", "settings": "{\"commands\":{\"time_speech_to_text_models\":{\"scratch\":\"/path/to/this/computers/scratch\"}}}", "from": "the person", "status": "active"}}
+      ],
+      "alike": ["an app's settings screen", "a config file per tool", "a spreadsheet of options"]
+    }
+  ],
+  "workflows": [],
+  "tools": [
+    "tool:time-speech-to-text-models-on-my-recordings",
+    "tool:your-files",
+    "tool:read-a-tool-setting",
+    "tool:pour-example-rows-into-my-list"
+  ],
+  "pour": {
+    "tool": "tool:pour-example-rows-into-my-list",
+    "least_coverage": 0.8,
+    "how": "Name the list you already keep for the same job and read its fields and row type from your own store. Run tool:pour-example-rows-into-my-list with that list as into and this kit list as kit_list: it matches each kit field to one of yours (your map, the same id, the same label, or a name in alike), pours nothing under 80% and names the fields with no home, and otherwise answers the example rows to keep beside your own.",
+    "example": {"kit_list": "list:settings", "into": {"list": "list:my-tool-options", "row_type": "record:tool-option", "fields": [{"id": "title", "label": "Title"}, {"id": "owner", "label": "Owner"}, {"id": "scope", "label": "Scope"}, {"id": "target", "label": "Target"}, {"id": "config", "label": "Config"}, {"id": "source", "label": "Source"}, {"id": "state", "label": "State"}]}, "field_map": {}}
+  },
+  "instructions": [
+    "1. Find the recording in your files (tool:your-files search_files) and note its identity.",
+    "2. Your AI reads this tool's row with tools:list {tool: \"tool:time-speech-to-text-models-on-my-recordings\"} and gets its run command.",
+    "3. It writes request.json: candidates (one row per model), recordings [{identity, windows}], files_reader (the command that reads one byte range of a file in your files), reference and scratch, and runs the row's run command (do-work/time_speech_to_text_models.py in this tool's folder) with request.json.",
+    "4. It reads the last line: {\"result\": ...} or {\"error\": \"what to change\"} (exit code 2). A model it cannot run is named with its own error and the others still run.",
+    "5. Tell the person each model's warm milliseconds, word error and memory, and a streaming model's milliseconds per live update, beside the standing speed targets."
+  ],
+  "worked_examples": [
+    {
+      "title": "Five models on five 6 s windows of a voice memo",
+      "ask": "Which speech model is fastest on my own voice?",
+      "mcp": {"server": "{cli}", "tool": "do_one_thing_in_my_account", "input": {"method": "tools:list", "input": {"tool": "tool:time-speech-to-text-models-on-my-recordings"}}},
+      "given": "Measured on an Apple M5 Max at 2026-12-17 04:01 CST: candidates whisper-large-v3-turbo (mlx-whisper), earlybird-29m (earlybird, stream_ms 80), faster-whisper-tiny, faster-whisper-base, parakeet-tdt-0.6b-v3 (parakeet-mlx); five 6 s windows of one voice memo read as 512 KB byte ranges; reference whisper-large-v3-turbo.",
+      "hands_back": "warm p50: parakeet 59.4 ms (7.1% word error), earlybird 67.8 ms (11.8%, live update 17.6 ms p50, first word after 0.24 s of audio), faster-whisper tiny 181.1 ms (8.2%), whisper-large-v3-turbo 208.0 ms, faster-whisper base 333.7 ms (10.6%); peak memory 773 to 1770 MB."
+    },
+    {
+      "title": "A model with a runner the step does not know",
+      "ask": "Try a model the tool cannot run.",
+      "mcp": {"server": "{cli}", "tool": "do_one_thing_in_my_account", "input": {"method": "tools:list", "input": {"tool": "tool:time-speech-to-text-models-on-my-recordings"}}},
+      "given": "From test/test_benchmark.py (Timing.test_a_recording_is_read_in_byte_ranges_and_a_wrong_runner_is_named): a 1 s made-up recording read through the stand-in files-span in 8192-byte ranges, candidate {id: nope, runner: nope}.",
+      "hands_back": "{\"result\":{\"windows\":[{\"seconds\":0.5},{\"seconds\":0.5}],\"candidates\":{\"nope\":{\"error\":\"runner 'nope' of nope is not one of earlybird, faster-whisper, mlx-whisper, parakeet-mlx\"}}}}"
+    }
+  ]
+}
