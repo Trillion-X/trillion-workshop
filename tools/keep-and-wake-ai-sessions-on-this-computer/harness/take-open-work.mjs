@@ -700,13 +700,18 @@ export async function finishTurn(call, settings, { job, read, out, outPath, logP
  */
 // The workflow a task is a step of: the one its told_as names, else the task's own workflow field. Null for other work.
 const workflowOf = item => item?.told_as?.payload?.workflow ?? item?.workflow ?? null;
-/** The taking order with the settings' workflow order (tasks.workflow_order.first, DATA, first listed first): the person's
- * own words still come first, then the steps of the listed workflows in their listed order, then everything else; within
- * each, takingOrder (priority, then age). Dec 14 2026: content steps waited behind older work of every other kind. */
-export function takingOrderOf(settings) {
+/** Whether the giver of this task waits on it now: its giver_waits_until (kept by the tasks owner from a give with --wait)
+ * is still ahead of `now` (ISO). Such a task is taken on its own lane (tasks.giver_waits, DATA). Pure. */
+export const giverWaits = (item, now) => typeof item?.giver_waits_until === 'string' && Date.parse(item.giver_waits_until) > Date.parse(now);
+/** The taking order with the settings' workflow order (tasks.workflow_order.first, DATA, first listed first): a task whose
+ * giver waits on it now comes first (giverWaits), then the person's own words, then the steps of the listed workflows in
+ * their listed order, then everything else; within each, takingOrder (priority, then age). Dec 14 2026: content steps
+ * waited behind older work of every other kind. Dec 17 2026: a spoken turn waited behind 428 correction steps. */
+export function takingOrderOf(settings, now = new Date().toISOString()) {
   const first = settings.tasks?.workflow_order?.first ?? [];
   const place = item => { const at = first.indexOf(workflowOf(item)); return at < 0 ? first.length : at; };
-  return (a, b) => (Number(isOwnWork(b)) - Number(isOwnWork(a))) || (place(a) - place(b)) || takingOrder(a, b);
+  return (a, b) => (Number(giverWaits(b, now)) - Number(giverWaits(a, now))) || (Number(isOwnWork(b)) - Number(isOwnWork(a)))
+    || (place(a) - place(b)) || takingOrder(a, b);
 }
 /** Whether a task is a step of a workflow whose steps only the chat that started it takes (tasks.workflow_order.
  * only_its_own_chat, DATA): such a step is taken here only when it names this worker itself, never acting for another
@@ -722,8 +727,10 @@ export function plan({ open, agents, settings, started, headroom, chats, agent_i
   if (cap !== Infinity && (!Number.isInteger(cap) || cap < 0)) throw new Error('max_concurrent must be a nonnegative integer.');
   // Started receipts outlive the helper. Recovery has already marked dead workers ended, so a still-open receipt
   // reserves its slot even after this coordinator restarts. One start per pass alone is not a concurrency cap.
-  const running = [...started.values()].filter(record => !record.ended_at).length;
+  // A run started for a waiting giver (giver_waits) is on its own lane and holds no batch slot.
+  const running = [...started.values()].filter(record => !record.ended_at && !record.giver_waits).length;
   const room = hasRoom && running < cap ? 1 : 0;
+  const waitedRoom = hasRoom ? settings.tasks?.giver_waits?.most_per_pass ?? 0 : 0;
   const sourceOwners = new Map(agents.filter(card => card.takes_work && card.source_id).map(card => [card.source_id, card.agent_id]));
   const busyChats = new Set([...started.values()].filter(record => (record.mode === 'chat' || record.mode === 'turn') && record.source_id && !record.ended_at).map(record => record.source_id));
   // The AI that takes unnamed work now: the first chosen AI whose program is installed (null when none is).
@@ -731,7 +738,7 @@ export function plan({ open, agents, settings, started, headroom, chats, agent_i
   const left = {};
   const leave = reason => { left[reason] = (left[reason] ?? 0) + 1; };
   const ready = [];
-  const ordered = [...open].sort(takingOrderOf(settings));
+  const ordered = [...open].sort(takingOrderOf(settings, now));
   for (const item of ordered) {
     if (item.state === 'finished') continue;
     const why = notTakeable(item, now, settings.trillion_marks_as);
@@ -846,13 +853,18 @@ export function plan({ open, agents, settings, started, headroom, chats, agent_i
       if (recovery) { job.recovery = recovery; job.acting_for = recovery.acting_for; }
       if (continuing) { job.continuing = continuing; job.acting_for = continuing.acting_for; delete job.recovery; }
     }
+    if (item.task && giverWaits(item, now)) job.giver_waits = true;
     ready.push(job);
     if (job.mode === 'chat') busyChats.add(source_id);
     if (job.mode === 'turn' && !job.fresh) busyChats.add(job.source_id);
   }
-  ready.slice(room).forEach(() => leave(room ? 'one run starts per pass'
+  // Two lanes: the tasks a giver waits on now start together (up to tasks.giver_waits.most_per_pass), beside the one batch run.
+  const waited = ready.filter(job => job.giver_waits);
+  const batch = ready.filter(job => !job.giver_waits);
+  waited.slice(waitedRoom).forEach(() => leave(!hasRoom ? 'the computer has no headroom now' : 'more waited-on tasks than one pass starts'));
+  batch.slice(room).forEach(() => leave(room ? 'one run starts per pass'
     : !hasRoom ? 'the computer has no headroom now' : 'this computer is already running its allowed tasks'));
-  return { start: ready.slice(0, room), ready, left };
+  return { start: [...waited.slice(0, waitedRoom), ...batch.slice(0, room)], ready, left };
 }
 
 /** What the triage step sorted here: Map handoff_id → { outcome, then, reason } (harness/triage-open-work.mjs writes it). */
@@ -1573,7 +1585,7 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
     // goes stale (Nov 22 2026, 5:45 AM CST: one such login stayed locked with no run for its whole stale time).
     const actingFor = job.acting_for ?? null;
     const claimPending = call.tasks && (job.mode === 'claim' || job.mode === 'turn');
-    if (!records.claim({ handoff_id: job.handoff_id, mode: job.mode, source_id: job.fresh ? null : job.source_id ?? null, agent_id: job.agent_id, started_at: nowIso, attempt: attempts.get(job.handoff_id) ?? 1, request_key: randomUUID(), ...(claimPending ? { claim_pending: true } : {}), ...(actingFor ? { acting_for: actingFor } : {}), ...(job.recovery ? { recovery: job.recovery } : {}), ...(job.continuing ? { continuing: job.continuing } : {}), ...(job.worker_finishes ? { worker_finishes: true } : {}), ...(job.job_contract ? { job_contract: job.job_contract } : {}), executor_starts: job.executor_starts })) { log({ did: 'already started here', handoff_id: job.handoff_id }); endLogin(auth, job, log, records); continue; }
+    if (!records.claim({ handoff_id: job.handoff_id, mode: job.mode, source_id: job.fresh ? null : job.source_id ?? null, agent_id: job.agent_id, started_at: nowIso, attempt: attempts.get(job.handoff_id) ?? 1, request_key: randomUUID(), ...(claimPending ? { claim_pending: true } : {}), ...(actingFor ? { acting_for: actingFor } : {}), ...(job.recovery ? { recovery: job.recovery } : {}), ...(job.continuing ? { continuing: job.continuing } : {}), ...(job.worker_finishes ? { worker_finishes: true } : {}), ...(job.job_contract ? { job_contract: job.job_contract } : {}), ...(job.giver_waits ? { giver_waits: true } : {}), executor_starts: job.executor_starts })) { log({ did: 'already started here', handoff_id: job.handoff_id }); endLogin(auth, job, log, records); continue; }
     // A claim and a turn are taken by this computer before they run; a chat's handed work is taken by the chat itself.
     if (job.mode === 'claim' || job.mode === 'turn') {
       let taken;

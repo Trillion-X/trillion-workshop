@@ -668,6 +668,19 @@ test('a task given with the shape of its answer (asks) finishes with that answer
   } finally { await fake.close(); }
 });
 
+test('a giver that waits on its task keeps when that wait ends (giver_waits_until, from the owner clock); a wait out of bounds is refused', async () => {
+  const { fake, store } = await account();
+  try {
+    await give({ input: { as: 'ai:east', description: 'Answer while I wait.', giver_waits_seconds: 400, key: 'waited-1' } }, { store: store(), now: at(0) });
+    assert.equal(task(fake, `${TASK}waited-1`).giver_waits_until, new Date(at(0)().getTime() + 400_000).toISOString());
+    await give({ input: { as: 'ai:east', description: 'Nobody waits on this.', key: 'unwaited-1' } }, { store: store(), now: at(0) });
+    assert.equal(task(fake, `${TASK}unwaited-1`).giver_waits_until, undefined, 'a task nobody waits on carries no wait');
+    for (const seconds of [0, -5, 1.5, '400', RULES.limits.giver_waits_most_seconds + 1]) {
+      await assert.rejects(give({ input: { as: 'ai:east', description: 'x', giver_waits_seconds: seconds, key: `bad-wait-${String(seconds).replace(/[^0-9a-z]/g, '_')}` } }, { store: store(), now: at(0) }), /giver_waits_seconds/);
+    }
+  } finally { await fake.close(); }
+});
+
 test('a person gives a task to an AI, the AI takes it and hands it on to a person, and the person takes and finishes it', async () => {
   const { fake, store } = await account([...AIS, { id: 'person:someone', type: 'person', value: { label: 'Someone' } }]);
   const id = `${TASK}invoice`;

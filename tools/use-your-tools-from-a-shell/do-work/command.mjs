@@ -2323,12 +2323,14 @@ async function taskCommand(client, context, { command, call, flags, requestKey, 
       call.input.source ??= { kind: settings.tasks.turn_source_kind, ref: said.in };
       if (!call.input.assignees && typeof said.to === 'string') { call.input.assignees = [said.to]; call.read.ids.push(recordRef(said.to)); }
     }
+    const seconds = call.wait === undefined ? null : Number(call.wait);
+    if (seconds !== null && (!Number.isFinite(seconds) || seconds <= 0)) throw new CommandError('--wait is a number of seconds.', { status: 2 });
+    // A giver that waits says so on the task (giver_waits_seconds), so a taker takes it at once, apart from work nobody waits on.
+    if (seconds !== null) call.input.giver_waits_seconds = Math.min(Math.ceil(seconds), settings.tasks.giver_waits_most_seconds);
     const answer = await runTaskMove(resource, { tool: tools.give, input: call.input, key: requestKey, read: call.read });
     if (!answer.kept) throw new CommandError(settings.words.not_written, { status: 4 });
     const given = withoutKeep(answer.result);
-    if (call.wait === undefined) return print(command, { ...given, note: giveNote(given.task) });
-    const seconds = Number(call.wait);
-    if (!Number.isFinite(seconds) || seconds <= 0) throw new CommandError('--wait is a number of seconds.', { status: 2 });
+    if (seconds === null) return print(command, { ...given, note: giveNote(given.task) });
     const done = await waitFor(async () => {
       const seen = await readOne(given.task_id);
       return seen && finishedStates.includes(seen.status) ? seen : null;
