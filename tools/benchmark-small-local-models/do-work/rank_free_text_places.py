@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"read-data")); import
 R = computer.request(); F = computer.need(R, "field")
 DEV = computer.device()
 S = computer.shots_of(R); idx = [i for i, s in enumerate(S) if "frame" in s]
+MASKED, MASK = computer.masked_frames(S[i]["frame"] for i in idx)  # before any model is loaded or asked
 places = sorted({S[i]["reference"][F] for i in idx if S[i]["reference"][F] not in ("", "unknown")})
 if not places: computer.refuse(f"no sampled shot has a reference {F}: check `field`")
 from sentence_transformers import SentenceTransformer
@@ -45,9 +46,9 @@ if hasattr(tok, "tokenizer") and not hasattr(type(tok.tokenizer), "batch_encode_
 model = model.to(DEV).eval()
 with torch.no_grad():
     T = torch.nn.functional.normalize(model.encode_text(tok([f"a photo of {p}" for p in places]).to(DEV)), dim=-1)
-    IE = {i: torch.nn.functional.normalize(model.encode_image(pre(Image.open(S[i]["frame"]).convert("RGB")).unsqueeze(0).to(DEV)), dim=-1)[0] for i in idx}
+    IE = {i: torch.nn.functional.normalize(model.encode_image(pre(Image.open(MASKED[S[i]["frame"]]).convert("RGB")).unsqueeze(0).to(DEV)), dim=-1)[0] for i in idx}
 r_s = score(lambda i: [places[j] for j in torch.argsort(T @ IE[i], descending=True).tolist()])
 name = lambda m: str(m).rstrip("/").split("/")[-1]
 out = {"distinct_places": len(places), "chance_top1": round(1/len(places), 3), "chance_top5": round(5/len(places), 3),
-       f"{PH.get('meta', {}).get('model', 'phrases')}_phrase+{name(R['embedder'])}": r_q, f"{name(M)}_image": r_s}
+       f"{PH.get('meta', {}).get('model', 'phrases')}_phrase+{name(R['embedder'])}": r_q, f"{name(M)}_image": r_s, **MASK}
 print(out); computer.answer(out)

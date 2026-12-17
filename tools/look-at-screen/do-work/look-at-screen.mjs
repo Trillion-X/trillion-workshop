@@ -17,16 +17,16 @@
 //   pictures, never larger, and the pictures are made smaller until the answer fits what a run may return.
 // - Every picture is masked before it is made smaller or returned: each text line matching one of the person's secret
 //   patterns (the one list, tools/read-what-is-on-screen/read-data/rules.json secret_patterns) is painted solid on this
-//   Mac by do-work/mask-secrets-in-a-picture.js. A mask that fails ends the look with an error and no picture.
+//   Mac by do-work/resident-masker.mjs, the one masker kept loaded for every caller and every kind of frame. A mask that
+//   fails ends the look with an error and no picture.
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { maskPictures, secretPatterns as readSecretPatterns } from './resident-masker.mjs';
 
 export const rules = JSON.parse(readFileSync(new URL('../read-data/rules.json', import.meta.url), 'utf8'));
-export const secretPatterns = JSON.parse(readFileSync(new URL(`../${rules.mask.secret_patterns_from}`, import.meta.url), 'utf8')).secret_patterns;
-const MASKER = fileURLToPath(new URL('./mask-secrets-in-a-picture.js', import.meta.url));
+export const secretPatterns = readSecretPatterns();
 
 // The system's screen-capture preflight and its display count, from one call into AppKit and CoreGraphics.
 const ASK_THE_SYSTEM = 'ObjC.import("AppKit"); ObjC.import("CoreGraphics"); ObjC.bindFunction("CGPreflightScreenCaptureAccess", ["bool", []]); '
@@ -48,12 +48,8 @@ export const systemCommands = {
   windows: owner => JSON.parse(execFileSync('/usr/bin/osascript', ['-l', 'JavaScript', '-e', LIST_WINDOWS, owner], { encoding: 'utf8' })),
   // -l: only the window with this id, as it is drawn now, even when another window covers it; -o: without its shadow.
   captureWindow: (id, file) => { execFileSync('/usr/sbin/screencapture', ['-x', '-o', '-l', String(id), file]); },
-  // Paints every secret line of these pictures solid, in place, in one process; answers what it painted.
-  mask: (files, folder) => {
-    const request = join(folder, 'mask-request.json');
-    writeFileSync(request, JSON.stringify({ pictures: files, patterns: secretPatterns, level: rules.mask.level, pad: rules.mask.pad }));
-    return JSON.parse(execFileSync('/usr/bin/osascript', ['-l', 'JavaScript', MASKER, request], { encoding: 'utf8' })).masked;
-  },
+  // Paints every secret line of these pictures solid, in place, through the one resident masker; answers what it painted.
+  mask: files => maskPictures(files),
   shrink: (from, to, longEdge, format) => { execFileSync('/usr/bin/sips', ['-Z', String(longEdge), '-s', 'format', format === 'jpg' ? 'jpeg' : format, from, '--out', to], { stdio: 'ignore' }); },
   size: file => {
     const said = execFileSync('/usr/bin/sips', ['-g', 'pixelWidth', '-g', 'pixelHeight', file], { encoding: 'utf8' });
@@ -92,10 +88,10 @@ function fitted(names, longEdge, commands, folder) {
 }
 
 // Runs `work` in a folder of this call, removed before it returns whatever happened; a refusal by the system is said in words.
-function inAFolder(tmp, work) {
+async function inAFolder(tmp, work) {
   const folder = mkdtempSync(join(tmp, 'look-at-screen-'));
   try {
-    return work(folder);
+    return await work(folder);
   } catch (error) {
     if (REFUSED.test(String(error.stderr ?? error.message))) return { needs_access: 'screen-recording', said: rules.words.needs_access };
     return { error: String(error.message).slice(0, 400) };
@@ -104,14 +100,14 @@ function inAFolder(tmp, work) {
   }
 }
 
-export function look(input, commands, { tmp = tmpdir() } = {}) {
+export async function look(input, commands, { tmp = tmpdir() } = {}) {
   const longEdge = askedEdge(input);
-  return inAFolder(tmp, folder => {
+  return inAFolder(tmp, async folder => {
     const { displays, allowed } = commands.screens();
     if (!allowed) return { needs_access: 'screen-recording', said: rules.words.needs_access };
     const names = Array.from({ length: Math.max(1, displays) }, (_, at) => join(folder, `display-${at + 1}.png`));
     commands.capture(names, input?.cursor === true);
-    const masked = commands.mask(names, folder);
+    const masked = await commands.mask(names);
     const pictures = fitted(names, longEdge, commands, folder);
     if (!pictures) return { error: rules.words.too_many_displays };
     return { looked_at: new Date().toISOString(), pictures: pictures.map((picture, at) => ({ display: at + 1, main: at === 0, masked: masked[at].boxes.length, ...picture })), said: rules.words.done };
@@ -120,18 +116,18 @@ export function look(input, commands, { tmp = tmpdir() } = {}) {
 
 // The frontmost on-screen window of the app named `owner_name` (the name the window server lists for its process), captured by
 // the window's own id. An app with no ordinary window on screen is said in words, and nothing is captured.
-export function lookAtWindow(input, commands, { tmp = tmpdir() } = {}) {
+export async function lookAtWindow(input, commands, { tmp = tmpdir() } = {}) {
   const longEdge = askedEdge(input);
   const owner = input?.owner_name;
   if (typeof owner !== 'string' || !owner.trim()) throw new Error('owner_name is the name of the app whose window is pictured, as this Mac lists it.');
-  return inAFolder(tmp, folder => {
+  return inAFolder(tmp, async folder => {
     const { allowed, windows } = commands.windows(owner);
     if (!allowed) return { needs_access: 'screen-recording', said: rules.words.needs_access };
     const front = windows.find(window => window.layer === 0);
     if (!front) return { no_window: owner, said: rules.words.no_window };
     const file = join(folder, 'window.png');
     commands.captureWindow(front.id, file);
-    const [masked] = commands.mask([file], folder);
+    const [masked] = await commands.mask([file]);
     const [picture] = fitted([file], longEdge, commands, folder) ?? [];
     if (!picture) return { error: rules.words.too_large };
     return { looked_at: new Date().toISOString(), window: { id: front.id, name: front.name, owner }, picture: { masked: masked.boxes.length, ...picture }, said: rules.words.window_done };

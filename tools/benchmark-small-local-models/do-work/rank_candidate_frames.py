@@ -15,6 +15,8 @@ H = Path(__file__).parent; sys.path.insert(0, str(H.parent/"read-data")); import
 S = computer.json_of(computer.need(R, "slots"), "slots"); S = S["slots"] if isinstance(S, dict) else S; M = computer.need(R, "method"); MODEL = computer.need(R, "model")
 ORIG = {s["slot"]: [c.get("frame") for c in s["cands"]] for s in S}  # c<index> names a candidate by its place before frameless ones go
 for s in S: s["cands"] = [c for c in s["cands"] if "frame" in c]
+# The methods that show a model the picture mask it first, before any model is loaded or asked; the text methods read none.
+MASKED, MASK = computer.masked_frames(c["frame"] for s in S for c in s["cands"] if M in ("siglip", "decider-vision", "qwen3vl"))
 t0 = time.time(); scores = {}; n = 0; tt = 0
 if M == "siglip":
     import torch, open_clip
@@ -27,7 +29,7 @@ if M == "siglip":
         for s in S:
             te = torch.nn.functional.normalize(model.encode_text(tok([s["desc"]]).to(DEV)), dim=-1)
             for c in s["cands"]:
-                t = time.time(); ie = torch.nn.functional.normalize(model.encode_image(pre(Image.open(c["frame"]).convert("RGB")).unsqueeze(0).to(DEV)), dim=-1)
+                t = time.time(); ie = torch.nn.functional.normalize(model.encode_image(pre(Image.open(MASKED[c["frame"]]).convert("RGB")).unsqueeze(0).to(DEV)), dim=-1)
                 scores[c["frame"]] = float((ie @ te.T)[0, 0]); tt += time.time() - t; n += 1
 elif M == "decider-vision":
     import torch
@@ -39,7 +41,7 @@ elif M == "decider-vision":
     for s in S:
         ex = Example(f"An editor needs a clip for this slot of a launch video: {s['desc']}", [Q("Does this frame fit the slot?", ["no", "yes"], 0)])
         for c in s["cands"]:
-            im = Image.open(c["frame"]).convert("RGB"); im.thumbnail((448, 448))
+            im = Image.open(MASKED[c["frame"]]).convert("RGB"); im.thumbnail((448, 448))
             t = time.time()
             with torch.no_grad(): lg = m.slot_logits(m.prepare([(im, ex)]))
             scores[c["frame"]] = torch.softmax(lg[0, :2], -1)[1].item(); tt += time.time() - t; n += 1
@@ -63,11 +65,11 @@ elif M == "qwen3vl":
     for s in S:
         prompt = apply_chat_template(proc, model.config, f"An editor needs a clip for this slot of a launch video: {s['desc']}\nHow well does this frame fit the slot, from 0 (not at all) to 10 (exactly)? Answer with the number only.", num_images=1)
         for c in s["cands"]:
-            t = time.time(); r = generate(model, proc, prompt, [c["frame"]], max_tokens=4, temperature=0.0, verbose=False); tt += time.time() - t; n += 1
+            t = time.time(); r = generate(model, proc, prompt, [MASKED[c["frame"]]], max_tokens=4, temperature=0.0, verbose=False); tt += time.time() - t; n += 1
             m_ = re.search(r"\d+", r.text if hasattr(r, "text") else str(r)); scores[c["frame"]] = float(m_.group(0)) if m_ else -1
 else: computer.refuse(f"method {M!r} is not siglip, decider-vision, decider-text, bge-text or qwen3vl")
 rank = {s["slot"]: [c["frame"] for c in sorted(s["cands"], key=lambda c: -scores[c["frame"]])] for s in S}
-meta = {"method": M, "model": MODEL, "ms_per_candidate": round(1000*tt/max(n,1)), "n": n, "maxrss_GB": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1e9,2), "wall_s": round(time.time()-t0)}
+meta = {"method": M, "model": MODEL, **MASK, "ms_per_candidate": round(1000*tt/max(n,1)), "n": n, "maxrss_GB": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1e9,2), "wall_s": round(time.time()-t0)}
 print(meta)
 result = {"meta": meta, "scores": scores, "rank": rank}
 if R.get("reference"):

@@ -47,27 +47,6 @@ import computer  # noqa: E402
 ROLES = ["AXButton", "AXTextField", "AXCheckBox", "AXPopUpButton", "AXLink", "AXMenuButton", "AXRadioButton", "AXTab"]
 
 
-# Every picture of a device's screen is masked on this computer before any model sees it, by the one masker
-# (tools/look-at-screen) with the one secret list (tools/read-what-is-on-screen secret_patterns). A mask that fails
-# raises, so no candidate is asked about an unmasked picture.
-TOOLS = Path(__file__).resolve().parents[2]
-MASKER = TOOLS / "look-at-screen" / "do-work" / "mask-secrets-in-a-picture.js"
-MASK_RULES = json.loads((TOOLS / "look-at-screen" / "read-data" / "rules.json").read_text())["mask"]
-SECRET_PATTERNS = json.loads((TOOLS / "look-at-screen" / MASK_RULES["secret_patterns_from"]).read_text())["secret_patterns"]
-
-
-def mask_secrets(picture, scratch):
-    request = scratch / "mask-request.json"
-    request.write_text(json.dumps({"pictures": [str(picture)], "patterns": SECRET_PATTERNS,
-                                   "level": MASK_RULES["level"], "pad": MASK_RULES["pad"]}))
-    try:
-        done = subprocess.run(["/usr/bin/osascript", "-l", "JavaScript", str(MASKER), str(request)],
-                              capture_output=True, text=True, timeout=60, check=True)
-    finally:
-        request.unlink(missing_ok=True)
-    return json.loads(done.stdout)["masked"][0]
-
-
 def ms(t0):
     return round((time.perf_counter() - t0) * 1000, 3)
 
@@ -377,12 +356,13 @@ def main():
     t0 = time.perf_counter()
     subprocess.run(fill(device["capture"], path=str(picture)), check=True, timeout=60)
     capture_ms = ms(t0)
-    t0 = time.perf_counter()
-    masked = mask_secrets(picture, scratch)
-    mask_ms = ms(t0)
+    # Every picture of a device's screen is masked on this computer before any model sees it (computer.masked_frames,
+    # the one resident masker and the one secret list); a mask that fails refuses, so no candidate sees an unmasked picture.
+    copies, mask = computer.masked_frames([picture])
+    seen = copies[str(picture)]
     try:
         for row in computer.need(r, "candidates"):
-            job.write_text(json.dumps({"row": row, "picture": str(picture), "display": display, "targets": targets,
+            job.write_text(json.dumps({"row": row, "picture": seen, "display": display, "targets": targets,
                                        "fovea_px": r.get("fovea_px", 448)}))
             done = subprocess.run([sys.executable, "-I", __file__, "--one", str(job)], capture_output=True, text=True)
             try:
@@ -396,7 +376,7 @@ def main():
         job.unlink(missing_ok=True)
     computer.answer({"device": device.get("id"), "app": app, "measured_at": time.strftime("%Y-%m-%d %H:%M %Z"),
                      "load_average": round(os.getloadavg()[0], 2), "capture_ms": capture_ms,
-                     "mask_ms": mask_ms, "masked_lines": len(masked["boxes"]),
+                     **mask,
                      "controls_in_tree": len(found), "targets": [t["label"] for t in targets], "tiers": tiers})
 
 

@@ -5,6 +5,7 @@
 // /usr/bin/osascript -l JavaScript (every Mac has it; no developer tools), one process for all the pictures of a look.
 //
 //   osascript -l JavaScript mask-secrets-in-a-picture.js REQUEST.json
+//   osascript -l JavaScript mask-secrets-in-a-picture.js serve      (one REQUEST per line of standard input, one answer per line)
 //   REQUEST: { pictures: [path], patterns: [regex], level: "fast" | "accurate", pad }
 //   answers: { masked: [{ picture, boxes: [{ x, y, width, height }], ms }] }
 //
@@ -69,9 +70,39 @@ function maskOne(path, patterns, level, pad) {
   return { picture: path, boxes: boxes.map(box => ({ x: Math.round(box.x), y: Math.round(height - box.y - box.height), width: Math.round(box.width), height: Math.round(box.height) })), ms: Math.round(now() - started) };
 }
 
-function run(argv) {
-  const request = JSON.parse($.NSString.stringWithContentsOfFileEncodingError(argv[0], $.NSUTF8StringEncoding, null).js);
+function answerTo(request) {
   const patterns = (request.patterns || []).map(compile);
   if (!patterns.length) fail('no secret patterns were given, so nothing could be masked');
-  return JSON.stringify({ masked: request.pictures.map(path => maskOne(path, patterns, request.level, request.pad ?? 2)) });
+  return { masked: request.pictures.map(path => maskOne(path, patterns, request.level, request.pad ?? 2)) };
+}
+
+const say = (handle, text) => handle.writeData($(text).dataUsingEncoding($.NSUTF8StringEncoding));
+
+// `serve`: one long-lived masker answers one REQUEST per line of standard input with one JSON line, until the input
+// ends, so Vision's text reader is loaded once and every later picture pays only its reading and painting (the same
+// shape as tools/drive-the-screen/read-data/screen-driver.js serve). A request that fails is that line's { error },
+// which the caller turns into no picture.
+function serve() {
+  const input = $.NSFileHandle.fileHandleWithStandardInput;
+  const output = $.NSFileHandle.fileHandleWithStandardOutput;
+  let pending = '';
+  for (;;) {
+    const data = input.availableData;
+    if (isNil(data) || Number(data.length) === 0) break;
+    pending += $.NSString.alloc.initWithDataEncoding(data, $.NSUTF8StringEncoding).js;
+    let end;
+    while ((end = pending.indexOf('\n')) >= 0) {
+      const line = pending.slice(0, end).trim();
+      pending = pending.slice(end + 1);
+      if (!line) continue;
+      let answer;
+      try { answer = answerTo(JSON.parse(line)); } catch (error) { answer = { error: String(error.message || error) }; }
+      say(output, JSON.stringify(answer) + '\n');
+    }
+  }
+}
+
+function run(argv) {
+  if (argv[0] === 'serve') { serve(); return ''; }
+  return JSON.stringify(answerTo(JSON.parse($.NSString.stringWithContentsOfFileEncodingError(argv[0], $.NSUTF8StringEncoding, null).js)));
 }
