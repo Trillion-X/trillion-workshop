@@ -114,7 +114,281 @@
           "role": "answerer",
           "quality": "not measured: its kept_local_model row says 15.27 GB but 790 MB was on disk at 10:22 PM CST; downloading"
         }
+      ],
+      "hot_path": {
+        "measured_at": "2026-12-17 12:00-12:45 AM CST on this Mac (Apple silicon, 18 cores; output device AirPods Pro), Freefall scripts/bench_hot_path.py with benchmarks/hot-path-candidates.json, each candidate in a process of its own",
+        "target": "10x OpenAI Skydive (Jibran, Dec 16 2026 11:45 PM CST): <= 27.6 ms to the first response, <= 17.8 ms for the fastest; an OSWorld-class task <= 12 s",
+        "lines": "30 of Jibran's typed lines from public.seeds (Dec 2026, 11 actors, at most 3 each, each actor with 5 earlier lines), labelled by came_from.actor; spoken for the turn and hearing stages by the voice server's default Kokoro voice, the cut case ending after the middle word with the quiet after it",
+        "about": [
+          {
+            "model": "words (tf-idf, no model)",
+            "warm_ms": [
+              0.262,
+              0.668
+            ],
+            "top1": "5/30",
+            "top3": "12/30"
+          },
+          {
+            "model": "minishlab/potion-base-8M",
+            "warm_ms": [
+              0.011,
+              0.014
+            ],
+            "cold_ms": 0.072,
+            "top1": "7/30",
+            "top3": "9/30"
+          },
+          {
+            "model": "minishlab/potion-retrieval-32M",
+            "warm_ms": [
+              0.015,
+              0.05
+            ],
+            "cold_ms": 0.095,
+            "top1": "6/30",
+            "top3": "12/30"
+          },
+          {
+            "model": "BAAI/bge-small-en-v1.5",
+            "warm_ms": [
+              4.836,
+              18.641
+            ],
+            "cold_ms": 8.171,
+            "index_of_505_ms": 26092,
+            "top1": "5/30",
+            "top3": "6/30"
+          },
+          {
+            "model": "the actor his previous line went to (no model)",
+            "top1": "13/30",
+            "top3_of_last_3": "27/30"
+          },
+          {
+            "model": "minishlab/potion-retrieval-32M among the 3 he last spoke to",
+            "warm_ms": [
+              0.014,
+              0.026
+            ],
+            "cold_ms": 0.091,
+            "top1": "19/30",
+            "top3": "27/30",
+            "chosen": true
+          },
+          {
+            "model": "minishlab/potion-base-8M among the 3 he last spoke to",
+            "warm_ms": [
+              0.012,
+              0.031
+            ],
+            "top1": "17/30",
+            "top3": "27/30"
+          },
+          {
+            "model": "words among the 3 he last spoke to",
+            "warm_ms": [
+              0.332,
+              0.821
+            ],
+            "top1": "17/30",
+            "top3": "27/30"
+          }
+        ],
+        "turn": [
+          {
+            "model": "energy VAD, 800 ms hangover (today)",
+            "waits_ms": 800,
+            "right": "cannot tell a pause from an end"
+          },
+          {
+            "model": "onnx-community/silero-vad",
+            "warm_ms": [
+              0.065,
+              0.106
+            ],
+            "right": "speech or not per 32 ms frame; cannot tell a pause from an end"
+          },
+          {
+            "model": "pipecat-ai/smart-turn-v3 v3.2 cpu, 1 thread, after 200 ms quiet",
+            "warm_ms": [
+              30.983,
+              34.513
+            ],
+            "right": "47/60"
+          },
+          {
+            "model": "pipecat-ai/smart-turn-v3 v3.2 cpu, after 200 ms quiet",
+            "warm_ms": [
+              11.303,
+              12.929
+            ],
+            "cold_ms": 15.411,
+            "right": "47/60",
+            "cut_called_finished": "6/30"
+          },
+          {
+            "model": "pipecat-ai/smart-turn-v3 v3.2 cpu, after 100 ms quiet",
+            "warm_ms": [
+              12.868,
+              14.181
+            ],
+            "right": "46/60",
+            "cut_called_finished": "3/30"
+          },
+          {
+            "model": "pipecat-ai/smart-turn-v3 v3.2 cpu, after 50 ms quiet",
+            "warm_ms": [
+              14.149,
+              15.712
+            ],
+            "right": "46/60",
+            "cut_called_finished": "4/30"
+          },
+          {
+            "model": "pipecat-ai/smart-turn-v3 v3.2 cpu, after 20 ms quiet",
+            "warm_ms": [
+              13.49,
+              38.979
+            ],
+            "right": "44/60",
+            "cut_called_finished": "3/30"
+          },
+          {
+            "model": "pipecat-ai/smart-turn-v3 v3.2 cpu, after 0 ms quiet",
+            "warm_ms": [
+              20.438,
+              26.674
+            ],
+            "right": "44/60",
+            "finished_called_finished": "16/30",
+            "cut_called_finished": "2/30",
+            "chosen": true
+          },
+          {
+            "model": "livekit/turn-detector (words)",
+            "warm_ms": [
+              7.925,
+              18.945
+            ],
+            "right": "41/60",
+            "finished_called_finished": "13/30"
+          },
+          {
+            "model": "Mapika/decider-2b (127.0.0.1:8099)",
+            "warm_ms": [
+              57.315,
+              93.082
+            ],
+            "cold_ms": 493.778,
+            "right": "29/60 (chance)"
+          }
+        ],
+        "hearing": [
+          {
+            "model": "whisper-large-v3-turbo through 127.0.0.1:8178 (today)",
+            "warm_ms": [
+              315.483,
+              546.363
+            ],
+            "cold_ms": 2002.362,
+            "error": 0.347
+          },
+          {
+            "model": "mlx-community/whisper-large-v3-turbo in process",
+            "warm_ms": [
+              176.005,
+              295.111
+            ],
+            "error": 0.375
+          },
+          {
+            "model": "mlx-community/whisper-small-mlx",
+            "warm_ms": [
+              106.16,
+              319.63
+            ],
+            "error": 0.341
+          },
+          {
+            "model": "mlx-community/parakeet-tdt-0.6b-v3 whole line",
+            "warm_ms": [
+              49.848,
+              155.047
+            ],
+            "cold_ms": 437.799,
+            "error": 0.407,
+            "chosen": true
+          },
+          {
+            "model": "mlx-community/parakeet-tdt-0.6b-v3 streaming, 160 ms pieces",
+            "tail_ms": [
+              105.826,
+              219.749
+            ],
+            "error": 0.475
+          }
+        ],
+        "hearing_note": "lines of 5.3 s at the median; error is word error against his typed words (typos and ids included), so it compares models, not truth",
+        "first_sound": [
+          {
+            "model": "Kokoro through 127.0.0.1:8179 (today), first bytes of a short reply",
+            "warm_ms": [
+              49.571,
+              78.559
+            ],
+            "cold_ms": 72.926
+          },
+          {
+            "model": "kept sound into an open stream, 16 kHz, 128-sample blocks",
+            "warm_ms": [
+              28.304,
+              33.636
+            ],
+            "device_latency_ms": 23.0
+          },
+          {
+            "model": "kept sound into an open stream, 48 kHz, 64-sample blocks",
+            "warm_ms": [
+              28.692,
+              28.952
+            ],
+            "device_latency_ms": 13.0,
+            "chosen": true
+          }
+        ]
+      }
+    },
+    "turn": {
+      "_what": "Whether the person has finished speaking, judged from the sound of the last 8 s. Asked at each quiet point after speech (ms of quiet); the first 'finished' ends the line. The talk mode's end_on_silence_ms stays as the end when it never says finished.",
+      "model": "pipecat-ai/smart-turn-v3",
+      "file": "smart-turn-v3.2-cpu.onnx",
+      "revision": "f766f81d3cfdf7737ac64aad813d91bbfd56bf93",
+      "rate": 16000,
+      "seconds": 8,
+      "finished_above": 0.5,
+      "ask_after_quiet_ms": [
+        0,
+        20,
+        50,
+        100,
+        200
       ]
+    },
+    "about": {
+      "_what": "Which actors a line is about: rank only the actors the person last spoke to (talking_with, newest first) by meaning, with each actor's description embedded once when it changes. A name said still wins (hearing.py addressee).",
+      "model": "minishlab/potion-retrieval-32M",
+      "kind": "static-embedding",
+      "talking_with": 3
+    },
+    "hearing": {
+      "_what": "Speech to text of the whole line, started at the first quiet point (audio/early.py), so its words are ready about when the turn is judged over.",
+      "model": "mlx-community/parakeet-tdt-0.6b-v3",
+      "runner": "parakeet-mlx"
+    },
+    "first_sound": {
+      "_what": "The first sound of a reply is a short acknowledgement already made in the answering actor's voice, played from memory into an output stream that stays open; the model's sentences follow it.",
+      "kind": "kept-sound"
     }
   }
 }
