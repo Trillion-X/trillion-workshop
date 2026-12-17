@@ -71,7 +71,7 @@ import { consumerProgress, moveFor, requestedOutcome, seeWhoCanTakeWork, taskHas
 import { answerIssue, uncheckable, UnsupportedSchema } from './answer-shape.mjs';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { acquireAiAuth, loginsOf, restingLogins } from './ai-auth.mjs';
-import { keptReader, sqlReader } from '../../run-sql-in-my-database/do-work/sql-reader.mjs';
+import { keptReader, pooledReaders, sqlReader } from '../../run-sql-in-my-database/do-work/sql-reader.mjs';
 
 const fill = (template, values) => String(template ?? '').replace(/\{(\w+)\}/g, (whole, name) => (Object.hasOwn(values, name) ? String(values[name]) : whole));
 // The value at a dotted path of a task ('told_as.source', 'asks.submit'), or undefined.
@@ -1624,14 +1624,17 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
     return { handoff_id: job.handoff_id, code: null, finished: false, started: false, released };
   };
   let connectionChecked = null;
-  for (const job of planned.start) {
+  // The planned starts are claimed at once, each by its own async run of the steps below, so a pass takes the time of one
+  // claim, not one claim after another (Dec 17 2026: 186 planned starts were claimed about 15 s apart). Each start still
+  // reads the headroom first (startHeldBy), and its login is taken in one synchronous step, so two never take the same one.
+  await Promise.all(planned.start.map(async job => {
     // The headroom is read again before each start, as runs started this pass may have raised it (startHeldBy): at a memory
     // pressure the settings do not start at (headroom.start_at_memory_pressure), or a 1-minute load at most_load_per_core,
     // or free memory under least_free_memory_bytes, this start waits, the runs going finish, and the log says which held
     // it, never a silent skip. A later pass starts it once the computer has room again.
     const measuredNow = measure();
     const heldNow = startHeldBy(measuredNow, settings.headroom);
-    if (heldNow) { log({ did: 'start held back', because: heldNow, headroom: measuredNow, ai: job.ai_id, handoff_id: job.handoff_id }); continue; }
+    if (heldNow) { log({ did: 'start held back', because: heldNow, headroom: measuredNow, ai: job.ai_id, handoff_id: job.handoff_id }); return; }
     job.attempt = attempts.get(job.handoff_id) ?? 1;
     job.executor_starts = executions.get(job.handoff_id) ?? 0;
     // A later attempt may need a larger context/model for the same exact chat.
@@ -1645,7 +1648,7 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
     if (!program) {
       const what = programMissingWords(job.command[0]); trouble(job.ai_id, what); await republish();
       log({ did: 'AI could not start', ai: job.ai_id, handoff_id: job.handoff_id, error: what, released: true });
-      continue;
+      return;
     }
     // One successful initialize proves the exact bridge all runs in this pass receive. This happens before the local
     // record and before /handoffs/take, so an authentication failure cannot consume a slot or hold a task.
@@ -1656,21 +1659,21 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
         const what = fill(settings.words.mcp_unavailable_trouble, { error: error?.message ?? error });
         trouble(job.ai_id, what); await republish();
         log({ did: 'Trillion MCP unavailable before claim', ai: job.ai_id, handoff_id: job.handoff_id, error: String(error?.message ?? error) });
-        continue;
+        return;
       }
     }
     if (attempts.has(job.handoff_id) && records.all().has(job.handoff_id)) {
-      try { records.rearm(job.handoff_id); } catch { log({ did: 'already starting here', handoff_id: job.handoff_id }); continue; }
+      try { records.rearm(job.handoff_id); } catch { log({ did: 'already starting here', handoff_id: job.handoff_id }); return; }
     }
     // The AI's login (ai_auth) is taken before the claim, so a run that finds every login in use leaves the task untaken.
     let auth;
     try { auth = acquireAiAuth(settings.ai_auth?.[job.ai_id], { folder, runId: randomUUID(), vault: settings.vault, staleMs: Number.isFinite(settings.run_timeout_minutes) && settings.run_timeout_minutes > 0 ? settings.run_timeout_minutes * 2 * 60000 : Infinity, resting: settings.resting, now: nowIso }); }
-    catch (error) { log({ did: 'AI login unavailable', ai: job.ai_id, handoff_id: job.handoff_id, error: String(error?.message ?? error) }); continue; }
+    catch (error) { log({ did: 'AI login unavailable', ai: job.ai_id, handoff_id: job.handoff_id, error: String(error?.message ?? error) }); return; }
     if (!auth) {
       // Not taken: every login rests (it waits for the earliest reset) or every free one is held by another run.
       const pool = restingLogins(settings.ai_auth?.[job.ai_id], settings.resting, nowIso);
       log(pool.all ? { did: 'every login rests', ai: job.ai_id, handoff_id: job.handoff_id, until: pool.earliest } : { did: 'waiting for a free login', ai: job.ai_id, handoff_id: job.handoff_id });
-      continue;
+      return;
     }
     // The login a limit rests is the one this run used; an AI on its own sign-in rests under its own id.
     job.rests_as = auth.login ?? job.ai_id;
@@ -1678,7 +1681,7 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
     // goes stale (Nov 22 2026, 5:45 AM CST: one such login stayed locked with no run for its whole stale time).
     const actingFor = job.acting_for ?? null;
     const claimPending = call.tasks && (job.mode === 'claim' || job.mode === 'turn');
-    if (!records.claim({ handoff_id: job.handoff_id, mode: job.mode, source_id: job.fresh ? null : job.source_id ?? null, agent_id: job.agent_id, started_at: nowIso, attempt: attempts.get(job.handoff_id) ?? 1, request_key: randomUUID(), ...(claimPending ? { claim_pending: true } : {}), ...(actingFor ? { acting_for: actingFor } : {}), ...(job.recovery ? { recovery: job.recovery } : {}), ...(job.continuing ? { continuing: job.continuing } : {}), ...(job.worker_finishes ? { worker_finishes: true } : {}), ...(job.job_contract ? { job_contract: job.job_contract } : {}), ...(job.giver_waits ? { giver_waits: true } : {}), executor_starts: job.executor_starts })) { log({ did: 'already started here', handoff_id: job.handoff_id }); endLogin(auth, job, log, records); continue; }
+    if (!records.claim({ handoff_id: job.handoff_id, mode: job.mode, source_id: job.fresh ? null : job.source_id ?? null, agent_id: job.agent_id, started_at: nowIso, attempt: attempts.get(job.handoff_id) ?? 1, request_key: randomUUID(), ...(claimPending ? { claim_pending: true } : {}), ...(actingFor ? { acting_for: actingFor } : {}), ...(job.recovery ? { recovery: job.recovery } : {}), ...(job.continuing ? { continuing: job.continuing } : {}), ...(job.worker_finishes ? { worker_finishes: true } : {}), ...(job.job_contract ? { job_contract: job.job_contract } : {}), ...(job.giver_waits ? { giver_waits: true } : {}), executor_starts: job.executor_starts })) { log({ did: 'already started here', handoff_id: job.handoff_id }); endLogin(auth, job, log, records); return; }
     // A claim and a turn are taken by this computer before they run; a chat's handed work is taken by the chat itself.
     if (job.mode === 'claim' || job.mode === 'turn') {
       let taken;
@@ -1687,9 +1690,9 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
         records.update(job.handoff_id, { ended_at: nowIso, refused: error.message, ...(call.tasks ? { claim_pending: !error.refused } : {}) });
         log({ did: 'not taken', handoff_id: job.handoff_id, note: error.message });
         endLogin(auth, job, log, records);
-        continue;
+        return;
       }
-      if (!taken.handoff) { records.update(job.handoff_id, { ended_at: nowIso, refused: taken.note ?? 'not taken', ...(call.tasks ? { claim_pending: false } : {}) }); log({ did: 'not taken', handoff_id: job.handoff_id, note: taken.note }); endLogin(auth, job, log, records); continue; }
+      if (!taken.handoff) { records.update(job.handoff_id, { ended_at: nowIso, refused: taken.note ?? 'not taken', ...(call.tasks ? { claim_pending: false } : {}) }); log({ did: 'not taken', handoff_id: job.handoff_id, note: taken.note }); endLogin(auth, job, log, records); return; }
       if (call.tasks) {
         job.taken_at = taken.handoff.taken_at;
         // The shared take may legitimately return a newer original than this pass planned. Never launch the old
@@ -1705,7 +1708,7 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
           endLogin(auth, job, log, records);
           log({ did: 'original changed before execution', handoff_id: job.handoff_id, released });
           runs.push(Promise.resolve({ handoff_id: job.handoff_id, code: null, finished: false, started: false, released }));
-          continue;
+          return;
         }
         // A step its run no longer waits on cannot be answered: no AI starts, and it is parked with the run's own words.
         const unwaited = job.mode === 'claim' ? await stepNoLongerWaited(taken.handoff, settings) : null;
@@ -1718,7 +1721,7 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
           endLogin(auth, job, log, records);
           log({ did: 'its run no longer waits on this step', handoff_id: job.handoff_id, released });
           runs.push(Promise.resolve({ handoff_id: job.handoff_id, code: null, finished: false, started: false, released }));
-          continue;
+          return;
         }
         const earlierPrompt = job.prompt;
         job.prompt = fill(job.prompt, { taken_at: job.taken_at });
@@ -1739,7 +1742,7 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
     const logPath = join(folder, 'runs', `${call.tasks ? encodeURIComponent(job.handoff_id) : job.handoff_id}.log`);
     mkdirSync(join(folder, 'runs'), { recursive: true });
     try { job.command = withWorkMcp(job, job.command, settings, folder); }
-    catch (error) { endLogin(auth, job, log, records); runs.push(failedToStart(job, error)); continue; }
+    catch (error) { endLogin(auth, job, log, records); runs.push(failedToStart(job, error)); return; }
     if (call.tasks) { mkdirSync(join(folder, 'results'), { recursive: true }); try { unlinkSync(resultFileOf(settings, job.handoff_id)); } catch { /* none from an earlier run */ } }
     if (call.tasks && job.worker_finishes) {
       try {
@@ -1770,7 +1773,7 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
       if (replyPath) closeSync(replyOut);
       endLogin(auth, job, log, records);
       runs.push(failedToStart(job, error));
-      continue;
+      return;
     }
     closeSync(out);
     if (replyPath) closeSync(replyOut);
@@ -1935,7 +1938,7 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
       log({ did: finished ? 'finished' : 'ended unfinished', handoff_id: job.handoff_id, code, summary: read?.summary ?? null });
       return { handoff_id: job.handoff_id, code, finished, ...(!finished ? { released } : {}) };
     }));
-  }
+  }));
   return { agent_id, started: begun, left: planned.left, runs };
 }
 
@@ -2003,13 +2006,40 @@ export function readSettings() {
 // 2026): every statement of this taker went door -> engine -> SQL tool, about 10.8 s a page of open work whose statement
 // ran in 0.49 s, so a pass read its 543 open tasks in 107.6 s and each start waited about 10 s for its claim write.
 // The reader is the computer's setting, read into settings.local_sql_reader by readSettings, never chosen by a caller.
+// One reader answers one request at a time, so a pass whose claims run at once keeps several (pooledReaders, the SQL owner's
+// pool): as many as the database's free connections allow, decided once, when the first request names the store
+// (readersFor), each holding up to two connections (its writing one and its reading one).
 const keptSqlReaders = new Map();
-const localSqlReader = argv => {
+const localSqlReader = (argv, pool = takerData.sql_readers) => {
   if (!Array.isArray(argv) || !argv.length) return null;
   const key = JSON.stringify(argv);
-  if (!keptSqlReaders.has(key)) keptSqlReaders.set(key, keptReader(argv));
+  if (!keptSqlReaders.has(key)) {
+    let readers = null;
+    // A pool that could not be sized (the database did not answer) is sized again at the next request.
+    keptSqlReaders.set(key, async request => (await (readers ??= readersFor(argv, request.credential_name, pool).catch(error => { readers = null; throw error; })))(request));
+  }
   return keptSqlReaders.get(key);
 };
+
+/** How many readers the database's free connections hold (pool), from its own count: the server's free connections less
+ * pool.leave_free_connections (for every other computer and the superuser reserve), and this computer's direct-connection
+ * slots (tools/run-sql-in-my-database read-data/sql-here.json most_from_this_computer) less pool.leave_free_slots, each
+ * reader counted at connections_per_reader; never fewer than one. Pure. */
+export function readersHeld({ server_free, this_computer_most }, pool) {
+  const by = room => Math.floor(room / pool.connections_per_reader);
+  return Math.max(1, Math.min(by(server_free - pool.leave_free_connections), by(this_computer_most - pool.leave_free_slots)));
+}
+
+const SQL_HERE_RULES = JSON.parse(readFileSync(new URL('../../run-sql-in-my-database/read-data/sql-here.json', import.meta.url), 'utf8'));
+async function readersFor(argv, credential_name, pool) {
+  const probe = keptReader(argv);
+  let server_free = 0;
+  try {
+    const answer = await probe({ credential_name, sql: pool.free_connections_sql, read_only: true });
+    server_free = Number(answer?.result?.rows?.[0]?.free ?? 0);
+  } finally { await probe.close().catch(() => {}); }
+  return pooledReaders(argv, readersHeld({ server_free, this_computer_most: SQL_HERE_RULES.direct_connections.most_from_this_computer }, pool));
+}
 /** What the helper keeps of its open-work reads, one per store and worker, for its life (taskCaller is made again each pass). */
 const openRead = new Map();
 /**
@@ -2070,7 +2100,7 @@ export function sqlHere(store, ask) {
 // The task tools this computer runs itself (run-a-task-move.mjs toolsHere), read once from their rows.
 const taskToolsHere = toolsHere();
 
-export function taskCaller(call, settings, { now = () => new Date(), computer = computerName(), localSql = localSqlReader(settings.local_sql_reader), here = taskToolsHere } = {}) {
+export function taskCaller(call, settings, { now = () => new Date(), computer = computerName(), localSql = localSqlReader(settings.local_sql_reader, settings.sql_readers), here = taskToolsHere } = {}) {
   const rules = settings.tasks;
   if (!rules) return call;
   if (typeof call.resource !== 'function') throw new Error('The task worker needs the addressed resource transport.');
