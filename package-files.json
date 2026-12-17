@@ -5379,7 +5379,8 @@
   {
    "packages": [
     "yunet-face-model",
-    "sface-face-model"
+    "sface-face-model",
+    "yolo11n-person-model"
    ],
    "at": "/opt/models/faces"
   },
@@ -5552,7 +5553,8 @@
   {
    "packages": [
     "yunet-face-model",
-    "sface-face-model"
+    "sface-face-model",
+    "yolo11n-person-model"
    ],
    "at": "/opt/models/faces"
   },
