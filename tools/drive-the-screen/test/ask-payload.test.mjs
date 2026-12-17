@@ -19,6 +19,14 @@ test('the patterns replace card numbers, emails, secret keys and id numbers, and
   assert.equal(redactText(settings, 'ssn 123-45-6789').text, 'ssn [id number]');
 });
 
+test('the secrets are the one list tool:read-what-is-on-screen and tool:look-at-screen use, applied after the person\'s own words', () => {
+  const redacted = redactText(settings, 'OPENAI_API_KEY=sk-proj-Xq7fakeKEYfor0testing9AbCdEfGhIjKl and jwt eyJabcdefgh.ijklmnop.qrstuvwx');
+  assert.equal(redacted.text.includes('sk-proj'), false);
+  assert.equal(redacted.text.includes('eyJ'), false);
+  assert.ok(settings.patterns.some(row => row.flags === 'i'));
+  assert.equal(redactText(settings, 'card 4242 4242 4242 4242').text, 'card [card number]');
+});
+
 test('what the AI reads off the screen is redacted by the same patterns once the person turns that on', async () => {
   const home = homeOf();
   const display = { index: 0, main: true, x: 0, y: 0, width: 1000, height: 500, scale: 2 };

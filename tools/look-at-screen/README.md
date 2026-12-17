@@ -17,6 +17,8 @@ Takes a picture of every display on the person's Mac, or of one app's frontmost 
 ## How a run goes
 
 - Every picture is masked before it is made smaller or returned (`mask` in `read-data/rules.json`). The patterns are the one list `secret_patterns` in `tools/read-what-is-on-screen/read-data/rules.json`, the same list that tool removes from text, so a pattern added there covers words and pictures at once. Each answer says how many lines were painted (`masked` on each picture). Measured Dec 17 2026 6:20 AM CST on an Apple M5 Max at 1280x720, with a real screen frame holding a fake key, card number and password: Vision fast p50 45 ms, p95 50 ms over 30 passes, 377 MB peak for the process; accurate p50 250 ms, p95 279 ms. A cold single picture through `systemCommands.mask` took 144 ms inside the program and 203 ms with its start. The whole line holding a match is painted, so a secret the reader split or misread in part (it read `0` as `@` in the test key) is still covered when its line names a key (`OPENAI_API_KEY=`).
+- The masker starts once per look, so one cold picture pays its start (203 ms measured above) where a running masker pays the 45 ms steady state. `tools/benchmark-small-local-models/read-data/mask_secrets.py` runs the same masker with the same list on every picture that tool hands a model (a device's captured screen and every cut video frame).
+- The masker reads text with Apple Vision. Blink-4.3M (huggingface.co/Igorblinkk/Blink-4.3M, a trained pixel model, licence "proprietary", gated by manual review that sends the account's email to its author) is kept as a kept_local_model row in the owner's things, state refused-access: this Mac's Hugging Face login was refused on Dec 17 2026 6:12 AM CST ("Access denied. This repository requires approval."). Its author claims 720p at 30 fps with p95 under 30 ms on an M5 Pro.
 - `needs_access: "screen-recording"` with the words in `rules.words.needs_access` comes back when the system's preflight says no, or when the capture itself is refused. A blank desktop picture is never returned in its place.
 - A request's `long_edge` may be smaller than the rules' `long_edge`, never larger.
 - A run's answer may be at most 262144 bytes (`max_output_bytes` in the engine's `product/tool-runs.json`). The pictures are remade at `shrink_by` of the last edge until the answer fits `max_answer_bytes`, down to `least_long_edge`; if even that does not fit (many displays) the answer is an error in words, not a cut-off picture.
@@ -25,9 +27,6 @@ Takes a picture of every display on the person's Mac, or of one app's frontmost 
 - A window is pictured by its id, so another window covering it is not in the picture and nothing is raised to take it. Listing windows and capturing one by id need nothing beyond `see-the-screen` (measured 2026-11-21 under the engine's sandbox, crates/computer-sandbox-sbpl/computer-capabilities.json in trillion-rust).
 
 ## Not yet
-
-- The masker is started once per look; a long-lived masker (as `tools/drive-the-screen/read-data/screen-driver.js serve` is for reads) would pay the 45 ms steady state instead of a cold start.
-- A trained pixel model is not yet one of the maskers. Blink-4.3M (huggingface.co/Igorblinkk/Blink-4.3M, four ONNX parts, licence "proprietary", gated by manual review that sends the account's email to its author) was refused to this Mac's Hugging Face login on Dec 17 2026 6:12 AM CST ("Access denied. This repository requires approval."); its author claims 720p at 30 fps with p95 under 30 ms on an M5 Pro.
 
 - `tool:look-at-screen` has not been proved end to end on the engine; the tests above do not take a real picture of anyone's screen.
 

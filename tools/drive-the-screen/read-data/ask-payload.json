@@ -5,10 +5,13 @@
   "patterns": [
     { "id": "card-number", "regex": "\\b(?:\\d[ -]?){13,19}\\b", "replace": "[card number]" },
     { "id": "email", "regex": "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}", "replace": "[email]" },
-    { "id": "secret-key", "regex": "\\b(?:sk|pk|rk|ghp|gho|xox[abp])[-_][A-Za-z0-9_-]{16,}\\b", "replace": "[secret]" },
-    { "id": "jwt", "regex": "\\beyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\b", "replace": "[token]" },
     { "id": "us-ssn", "regex": "\\b\\d{3}-\\d{2}-\\d{4}\\b", "replace": "[id number]" }
   ],
+  "secrets": {
+    "_what": "After the rows above, every pattern of the one secret list is applied: secret_patterns in that file (relative to this folder), the same list tool:read-what-is-on-screen removes from text and tool:look-at-screen paints out of pictures. A leading (?i) in a pattern is read as the i flag.",
+    "patterns_from": "../../read-what-is-on-screen/read-data/rules.json",
+    "replace": "[secret]"
+  },
   "words": {
     "bad_pattern": "The pattern {id} is not a valid expression."
   }

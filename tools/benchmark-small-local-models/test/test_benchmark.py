@@ -16,6 +16,8 @@ HERE = Path(__file__).resolve().parent
 WORK = HERE.parent / "do-work"
 READ = HERE.parent / "read-data"
 PROGRAMS = HERE / "stand-in-programs"
+sys.path.insert(0, str(PROGRAMS))
+from blank_png import png_size  # noqa: E402
 
 
 class Case(unittest.TestCase):
@@ -109,7 +111,8 @@ class Library(Case):
         r = self.ok("cut_sample_frames.py", {"shots": shots, "library": str(self.dir / "library"),
                                              "frame_tool": str(PROGRAMS / "hf-media"), "out_dir": str(out)}, isolated=True)
         self.assertEqual(r["frames"], 2)
-        self.assertEqual(Path(r["shots"][1]["frame"]).read_text(), "v1 at 2.5")
+        self.assertEqual(png_size(r["shots"][1]["frame"]), (64, 25))  # the frame of 2.5 s, as the stand-in drew it
+        self.assertEqual(r["masked_lines"], 0)  # every frame passed the secret mask; blank frames hold none
         slots = [{"slot": 4, "cands": [{"video": "v1", "t_mid": 1.0}, {"video": "v1", "t_mid": 9.0}]}]
         r = self.ok("cut_candidate_frames.py", {"slots": {"slots": slots}, "library": str(self.dir / "library"),
                                                 "frame_tool": str(PROGRAMS / "hf-media"), "out_dir": str(out)}, isolated=True)

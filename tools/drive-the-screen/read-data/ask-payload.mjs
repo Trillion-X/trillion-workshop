@@ -16,7 +16,16 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const expand = (place, home = os.homedir()) => String(place).replace(/^~(?=\/|$)/, home);
 const fill = (template, values) => String(template ?? '').replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
-export const askSettings = () => JSON.parse(readFileSync(path.join(HERE, 'ask-payload.json'), 'utf8'));
+// The person's own rows first (their words, such as [card number]), then every pattern of the one secret list
+// (tools/read-what-is-on-screen secret_patterns), each replaced with the secrets row's word.
+export const askSettings = () => {
+  const settings = JSON.parse(readFileSync(path.join(HERE, 'ask-payload.json'), 'utf8'));
+  const { secret_patterns } = JSON.parse(readFileSync(path.join(HERE, settings.secrets.patterns_from), 'utf8'));
+  const secretRows = secret_patterns.map((pattern, at) => pattern.startsWith('(?i)')
+    ? { id: `secret-${at}`, regex: pattern.slice(4), flags: 'i', replace: settings.secrets.replace }
+    : { id: `secret-${at}`, regex: pattern, replace: settings.secrets.replace });
+  return { ...settings, patterns: [...settings.patterns, ...secretRows] };
+};
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 const readJson = file => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return null; } };
 
@@ -27,7 +36,7 @@ export function redactText(settings, text) {
   let count = 0; let out = String(text);
   for (const row of settings.patterns) {
     let expression;
-    try { expression = new RegExp(row.regex, 'g'); } catch { throw fail(fill(settings.words.bad_pattern, { id: row.id }), 500); }
+    try { expression = new RegExp(row.regex, `g${row.flags ?? ''}`); } catch { throw fail(fill(settings.words.bad_pattern, { id: row.id }), 500); }
     out = out.replace(expression, () => { count += 1; return row.replace; });
   }
   return { text: out, count };
