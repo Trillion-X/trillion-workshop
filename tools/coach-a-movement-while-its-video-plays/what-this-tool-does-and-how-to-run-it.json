@@ -6,21 +6,24 @@
     {
       "payload": {
         "uses_tools": [
-          "trillion-workshop/track-and-compare-movement"
+          "trillion-workshop/track-and-compare-movement",
+          "trillion-workshop/look-at-screen",
+          "trillion-workshop/generate-speech",
+          "trillion-workshop/content-identity"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:coach-a-movement-while-its-video-plays",
         "label": "Coach a movement out loud while its video plays, and time each cue from contact (runs on your computer)",
         "job": "Watch my swing video as it plays and say a coaching cue in my own voice right after each swing, and tell me how many milliseconds after contact it spoke",
-        "description": "Plays a video at its own pace and reads each person's pose frame by frame with the live coach's pose model. Each frame adds one salience value read from a short trailing slice of the pose log (the live coach's own salience signal), and a peak the next frames stay below is a swing; its contact is read by the live coach's contact finder from the frames up to now, measured with its court measures, and its fault chosen by its fault rules. Before the clock starts, every cue the coach can say is written once by the live coach's cue writer and voiced once in the person's voice clone, one per fault key (measure, sign, magnitude word; the writer is given no number), and kept under its BLAKE3 identity in the cue bank folder, so a later session reads it instead of making it again. At each swing the cue for its key sounds at once. Writes timings.json with, per swing, the contact time, detect_ms (contact on screen to swing found), measure_ms, lookup_ms and lag_contact_to_first_sound_ms, plus per-frame pose time, late frames and the cue bank made and reused; and a recording of the picture as shown with the cues at the times they sounded.",
+        "description": "Plays a video at its own pace. Each frame is masked by the one resident secret masker (tool:look-at-screen resident-masker.mjs) before the pose model is shown it, then one person's joints are read by the movement tools' own reader (fast_pose.OnePerson). After every posed frame the one contact definition (swing_contact.contact_of_track) reads the trailing window; a contact a few frames old is a swing. Its body over [contact - before_s, contact + confirm_frames] is measured with swing_state channels (DATA in read-data/coach.json, each naming its phase of the swing) against the reference player's strongest stroke (find_strokes) measured the same way, and the channel furthest outside its tolerance chooses the cue. Before the clock starts every cue the coach can say is written once by a local model from the settings' persona and said once in the person's voice by tool:generate-speech (Ming-3.0-TTS Tiny), each kept by BLAKE3 identity in the cue bank, so a swing only looks its sound up and plays it. Writes timings.json with per-swing stages (detect_ms split into confirm_wait_ms and pipeline_ms, measure_ms, lookup_ms, play_ms, lag_contact_to_first_sound_ms) and per-frame mask_ms, pose_ms and behind_ms, and a recording of the picture as the coach saw it with every cue at the moment it sounded.",
         "status": "active",
         "read_only": false,
         "input_schema": {
           "type": "object",
           "required": [
             "video",
-            "coach_dir",
-            "config",
+            "reference",
+            "checkpoint",
             "voice_ref",
             "voice_ref_text",
             "out"
@@ -28,39 +31,43 @@
           "properties": {
             "video": {
               "type": "string",
-              "description": "The video, a local path or a Files byte-range link, put where {video} is."
+              "description": "The person's video, a local path or a Files byte-range link."
             },
-            "coach_dir": {
+            "reference": {
               "type": "string",
-              "description": "The live coach engine folder holding coach.py (show-up-video-tennis tools/live)."
+              "description": "The reference player's video of the same movement from a similar camera direction, a path or a Files byte-range link."
             },
-            "config": {
+            "reference_key": {
               "type": "string",
-              "description": "The live coach configuration (live_config.json): pose model, salience, contact, measures, fault rules, cue writer and voice."
+              "description": "The reference's content identity (1f:...), so its measure is kept by it and read on later sessions."
+            },
+            "checkpoint": {
+              "type": "string",
+              "description": "The pose weights: a path, or {\"row\": \"model_weight:yolo11s-pose\", \"owner\": \"<pursuit>\"} fetched from Files by identity."
             },
             "voice_ref": {
               "type": "string",
-              "description": "A clean recording of the person's voice for the clone."
+              "description": "The person's voice row's reference recording."
             },
             "voice_ref_text": {
               "type": "string",
               "description": "The words said in voice_ref."
             },
+            "settings": {
+              "type": "string",
+              "description": "A file of read-data/coach.json's shape whose keys replace the tool's (persona, channels, windows, voice row)."
+            },
             "out": {
               "type": "string",
-              "description": "The folder to write timings.json, shown.mp4 and the recording into."
+              "description": "The folder for timings.json, shown.mp4 and the recording."
             },
             "bank": {
               "type": "string",
-              "description": "Where voiced cues are kept by identity; OUT/../cue-bank when absent."
+              "description": "Where written and voiced cues and the reference's measure are kept by identity; OUT/../cue-bank when absent."
             },
-            "ref": {
+            "recording": {
               "type": "string",
-              "description": "A reference player's reference_profile.json; absent means the coach coaches the person's own court measures."
-            },
-            "confirm_frames": {
-              "type": "integer",
-              "description": "Posed frames after a salience peak that must stay below it before it counts as a swing; 2 by default."
+              "description": "The recording's file name in out; live-coaching.mp4 when absent."
             }
           }
         },
@@ -68,19 +75,35 @@
           "type": "object",
           "required": [
             "frames",
-            "played_s",
-            "swings"
+            "late_frames",
+            "per_frame_ms",
+            "stages_ms"
           ],
           "properties": {
-            "frames": {"type": "integer"},
-            "played_s": {"type": "number"},
-            "late_frames": {"type": "integer"},
-            "pose_ms": {"type": "object"},
-            "cue_bank_made": {"type": "integer"},
-            "cue_bank_reused": {"type": "integer"},
-            "swings": {"type": "array", "items": {"type": "object"}},
-            "lag_ms": {"type": ["object", "null"]},
-            "recording": {"type": ["string", "null"]}
+            "frames": {
+              "type": "integer"
+            },
+            "late_frames": {
+              "type": "integer"
+            },
+            "per_frame_ms": {
+              "type": "object"
+            },
+            "stages_ms": {
+              "type": "object"
+            },
+            "lag_ms": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "recording": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         },
         "invoke": {
@@ -88,15 +111,17 @@
           "repository": "https://github.com/Trillion-X/trillion-workshop",
           "get_it": [
             "git clone https://github.com/Trillion-X/trillion-workshop.git",
-            "python3 -m pip install opencv-python ultralytics blake3"
+            "python3 -m pip install opencv-python ultralytics blake3 numpy",
+            "pip install mlx-audio (the speech program generate-speech names) and ollama pull qwen2.5:14b-instruct"
           ],
-          "run": "python3 trillion-workshop/tools/coach-a-movement-while-its-video-plays/do-work/coach-while-it-plays.py --video {video} --coach-dir {coach_dir} --config {config} --voice-ref {voice_ref} --voice-ref-text {voice_ref_text} --out {out} --bank {bank} --confirm-frames {confirm_frames}",
+          "run": "python3 trillion-workshop/tools/coach-a-movement-while-its-video-plays/do-work/coach-while-it-plays.py --video {video} --reference {reference} --reference-key {reference_key} --checkpoint {checkpoint} --voice-ref {voice_ref} --voice-ref-text {voice_ref_text} --out {out} --bank {bank}",
           "needs": [
-            "The live coach engine folder (show-up-video-tennis tools/live) with its pose model, contact finder, measures, cue writer and voice server, and the Python environment it runs in.",
-            "A local Ollama serving the cue_backend model named in the configuration, for the cue writer; it is called only while the cue bank is made.",
-            "ffmpeg on PATH for the recording."
+            "macOS for the secret masker (Apple Vision through osascript) and afplay.",
+            "A local Ollama serving the words model read-data/coach.json names; it is called only while the cue bank is made.",
+            "The speech program tool:generate-speech names (mlx-audio with Ming-3.0-TTS Tiny); only while the cue bank is made.",
+            "ffmpeg and ffprobe on PATH."
           ],
-          "say": "Run it on the person's computer with their own video and voice recording. Report the lag per swing from timings.json and the stages between contact and first sound (detect_ms, measure_ms, lookup_ms), the late frames and the pose time per frame, and whether the cue bank was made or read. A swing the coach stayed silent on carries its reason in note."
+          "say": "Run it on the person's computer with their own video, a reference of the same movement and their voice row. Report the lag per swing and the stages between contact and first sound from timings.json (stages_ms: detect_ms, confirm_wait_ms, pipeline_ms, measure_ms, lookup_ms, play_ms), the per-frame mask, pose and behind times, the late frames, and whether the cue bank and the reference measure were made or read. A swing the coach stayed silent on carries its reason in note."
         },
         "maker": "maker:coach-a-movement-while-its-video-plays",
         "licence_class": "licence:maker-own",
@@ -104,8 +129,34 @@
           "placement:your-computer"
         ],
         "provenance": {
-          "source": "adopted from github.com/Trillion-X/live-coaching-from-video (commit 2c2c8d0 and the streaming change after it) by run 1797509121-1701823126000-workflow_adopt-a-named-tool-or-repository; it calls the live coach engine in show-up-video-tennis tools/live in place. Pose engine: ultralytics YOLO (AGPL-3.0); voice: F5-TTS (code MIT)."
-        }
+          "source": "adopted from github.com/Trillion-X/live-coaching-from-video by run 1797509121-1701823126000-workflow_adopt-a-named-tool-or-repository; rebuilt on the Workshop movement tools (fast_pose, swing_contact, find_strokes, swing_state), the resident secret masker and generate-speech by run 1797513696-18221876280000-workflow_fix-low-frame-rate-and-lag (Dec 17 2026); it no longer uses show-up-video-tennis."
+        },
+        "licences": [
+          {
+            "part": "this tool's code",
+            "licence": "Apache-2.0 (the Workshop's LICENSE)"
+          },
+          {
+            "part": "ultralytics 8.4.70 (the pose library fast_pose.OnePerson loads)",
+            "licence": "AGPL-3.0",
+            "obligations": "Installed by the person, not shipped in this tool. Conveying it or a modified copy, or serving a modified copy to users over a network (AGPL section 13), requires offering its complete corresponding source under AGPL-3.0; a closed commercial product that ships or hosts it needs an Ultralytics Enterprise licence instead. Running it unmodified on the person's own computer imposes nothing further."
+          },
+          {
+            "part": "yolo11s-pose.pt (model_weight:yolo11s-pose)",
+            "licence": "AGPL-3.0",
+            "obligations": "Fetched from the account's Files by its kept row: handing these weights to another person or customer conveys them, so the AGPL text and their source (github.com/ultralytics/assets release v8.3.0) go with them, or an Enterprise licence covers it."
+          },
+          {
+            "part": "Ming-3.0-TTS Tiny BF16 (mlx-community), the voice",
+            "licence": "MIT (its bundled CAMPPlus speaker encoder Apache-2.0)",
+            "obligations": "Keep the notices; commercial use allowed. It replaces F5-TTS, whose weights are CC-BY-NC-4.0 (non-commercial)."
+          },
+          {
+            "part": "qwen2.5:14b-instruct (Ollama), the cue words",
+            "licence": "Apache-2.0",
+            "obligations": "Keep the notice; commercial use allowed."
+          }
+        ]
       }
     }
   ]
