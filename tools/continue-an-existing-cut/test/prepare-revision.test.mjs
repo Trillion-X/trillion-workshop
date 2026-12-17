@@ -873,6 +873,28 @@ test('replace-overlay with a file changes only the overlay it names; the other o
   assert.equal(changes[0].before.source_path, base.video_overlays[0].source_path);
 });
 
+// Dec 17 2026 (version 1f:ce8c8eb797f of a short, its change 5): a replace-overlay moved a caption layer
+// {start 0, end 18.5} to start 20.833333 and kept end 18.5, so the layer was never shown and every overlay check read "captions
+// never shown". No overlay operation may leave an entry that ends at or before it starts; replace-overlay takes `end` to repair one.
+test('replace-overlay refuses to leave an overlay that ends before it starts, and end repairs a layer moved past its own end', t => {
+  const at = opsFolder(t), base = twoOverlays(at), same = media(at, 'same.mov', 'old captions');
+  base.video_overlays[0].end = 5;
+  assert.throws(() => applyEditOperations(base, [{ op: 'replace-overlay', overlay: 0, artifact: same.path, artifact_identity: same.identity, start: 6, why: 'Moved after the hook.' }]),
+    /from 6 s to 5 s, which is never shown/);
+  const { edl } = applyEditOperations(base, [{ op: 'replace-overlay', overlay: 0, artifact: same.path, artifact_identity: same.identity, start: 2, end: 7, why: 'Back on its words, 2 s later with them.' }]);
+  assert.deepEqual(edl.video_overlays[0], { source_path: same.path, start: 2, end: 7 });
+  assert.equal(textOf(edl.video_overlays[1]), textOf(base.video_overlays[1]));
+  assert.throws(() => applyEditOperations(base, [{ op: 'replace-overlay', overlay: 0, artifact: same.path, artifact_identity: same.identity, end: 'soon', why: 'x' }]), /end/);
+});
+
+test('add-overlay takes an end and refuses one that is not after its start', t => {
+  const at = opsFolder(t), base = twoOverlays(at), card = media(at, 'card.mov', 'card');
+  assert.throws(() => applyEditOperations(base, [{ op: 'add-overlay', artifact: card.path, artifact_identity: card.identity, start: 3, end: 3, why: 'A card.' }]),
+    /never shown/);
+  const { edl } = applyEditOperations(base, [{ op: 'add-overlay', artifact: card.path, artifact_identity: card.identity, start: 3, end: 5, why: 'A card.' }]);
+  assert.deepEqual(edl.video_overlays.at(-1), { source_path: card.path, start: 3, end: 5 });
+});
+
 test('replace-overlay with captions draws them with the Workshop overlay renderer from a pinned request and records every identity', t => {
   const at = opsFolder(t), base = twoOverlays(at), workshop = overlayWorkshop(at), out = join(at, 'out');
   const baseFile = join(at, 'prior.json'), ops = join(at, 'ops.json');

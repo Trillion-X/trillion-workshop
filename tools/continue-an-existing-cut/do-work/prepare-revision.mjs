@@ -400,6 +400,11 @@ function seconds(op, keys, index) {
 }
 
 /** The overlay a name points at: its index in video_overlays, or its id when the entries carry one. */
+/** An overlay entry is shown only when it ends after it starts; an operation never leaves one that does not (an entry with no end plays to the cut's end). */
+function shownFor(start, end, index) {
+  if (end !== undefined && end !== null && !(end > start)) refuse(`ops[${index}] would leave an overlay from ${start} s to ${end} s, which is never shown: its end must come after its start.`);
+}
+
 function overlayAt(rows, name, index) {
   if (Number.isSafeInteger(name) && name >= 0) {
     if (name >= rows.length) refuse(`ops[${index}].overlay ${name} is past the last of ${rows.length} overlays.`);
@@ -1210,28 +1215,30 @@ const EDIT_OPERATIONS = {
       return { target: { narration: context.origin[op.row] }, before, after: kept };
     },
   },
-  /** Add one overlay entry (a file by its identity, or captions drawn by the installed renderer) from start, over part of the cut. */
+  /** Add one overlay entry (a file by its identity, or captions drawn by the installed renderer) from start, to end when given, over part of the cut. */
   'add-overlay': {
-    fields: ['op', 'why', 'artifact', 'artifact_identity', 'start', 'captions'],
+    fields: ['op', 'why', 'artifact', 'artifact_identity', 'start', 'end', 'captions'],
     apply(edl, op, index, context) {
       if ((op.captions === undefined) === (op.artifact === undefined)) refuse(`ops[${index}] gives either artifact (with artifact_identity) or captions, one of them.`);
       if (!finite(op.start) || op.start < 0) refuse(`ops[${index}].start must be the cut second the overlay starts at.`);
       const length = timelineOfEdit(edl).length_s;
       if (finite(length) && op.start >= length) refuse(`ops[${index}].start ${op.start} s is at or after the end of the cut (${length} s).`);
+      seconds(op, ['end'], index);
+      shownFor(op.start, op.end, index);
       let source = null, drawn = null;
       if (op.captions !== undefined) {
         if (op.artifact_identity !== undefined) refuse(`ops[${index}].artifact_identity goes with artifact, not captions.`);
-        drawn = drawCaptions(edl, op.captions, index, context, { start: op.start });
+        drawn = drawCaptions(edl, op.captions, index, context, { start: op.start, end: op.end });
         source = drawn.overlay;
       } else source = pinnedMedia(op.artifact, op.artifact_identity, `ops[${index}].artifact`);
       if (!Array.isArray(edl.video_overlays)) edl.video_overlays = [];
-      const after = { source_path: source.path, start: op.start };
+      const after = { source_path: source.path, start: op.start, ...(op.end !== undefined ? { end: op.end } : {}) };
       edl.video_overlays.push(after);
       return { target: { overlay: edl.video_overlays.length - 1, added: true }, before: null, after, overlay_identity: { before: null, after: source.identity }, ...(drawn ? { captions: drawn.receipt } : {}) };
     },
   },
   'replace-overlay': {
-    fields: ['op', 'why', 'overlay', 'was_identity', 'artifact', 'artifact_identity', 'start', 'captions'],
+    fields: ['op', 'why', 'overlay', 'was_identity', 'artifact', 'artifact_identity', 'start', 'end', 'captions'],
     apply(edl, op, index, context) {
       const rows = edl.video_overlays;
       if (!Array.isArray(rows)) refuse(`ops[${index}]: this edit has no video_overlays.`);
@@ -1242,17 +1249,21 @@ const EDIT_OPERATIONS = {
         if (seen !== op.was_identity) refuse(`ops[${index}]: overlay ${op.overlay} is ${seen ?? 'a missing file'}, not the ${op.was_identity} the operation names.`);
       }
       if ((op.captions === undefined) === (op.artifact === undefined)) refuse(`ops[${index}] gives either artifact (with artifact_identity) or captions, one of them.`);
-      seconds(op, ['start'], index);
+      seconds(op, ['start', 'end'], index);
+      // The entry it leaves is shown: it ends after it starts (Dec 17 2026: an entry left at start 20.833333, end 18.5 was never shown)
+      const start = op.start ?? before.start ?? 0, end = op.end ?? before.end;
+      shownFor(start, end, index);
       let source = null, drawn = null;
       if (op.captions !== undefined) {
         if (op.artifact_identity !== undefined) refuse(`ops[${index}].artifact_identity goes with artifact, not captions.`);
-        // The layer is drawn for where it sits on the cut: from the start given (else the entry's), to the entry's end when it has one.
-        drawn = drawCaptions(edl, op.captions, index, context, { start: op.start ?? before.start ?? 0, end: before.end });
+        // The layer is drawn for where it sits on the cut: from the start given (else the entry's), to the end given (else the entry's).
+        drawn = drawCaptions(edl, op.captions, index, context, { start, end });
         source = drawn.overlay;
       } else source = pinnedMedia(op.artifact, op.artifact_identity, `ops[${index}].artifact`);
       const after = clone(before);
       after.source_path = source.path;
       if (op.start !== undefined) after.start = op.start;
+      if (op.end !== undefined) after.end = op.end;
       if (same(after, before)) refuse(`ops[${index}] changes nothing in overlay ${op.overlay}.`);
       rows[at] = after;
       return { target: { overlay: at }, before, after, overlay_identity: { before: op.was_identity ?? null, after: source.identity }, ...(drawn ? { captions: drawn.receipt } : {}) };
