@@ -713,3 +713,13 @@ every clip came from it. When that row names the visual format, `checks#gather` 
 `picture_detail`) from the format's detail rule; a format row with no floor is named in `not_run`. Test:
 `test/checks-judge-crops-by-picture-detail.test.mjs`. Applied by
 `do-work/correct-checks-read-bindings.mjs --correction checks-judge-crops-by-picture-detail --database D --by ACTOR`.
+
+`edit-reads-the-formats-style-row.json` (Dec 17 2026, task finding-no-style-rows; the person, Dec 10 2026 about 6:51 PM CST: "this is not
+a skill issue, its a style instruction issue. we dont have anything that is saying what style to do at all"): each format's style row
+is `reference.layer_plan` of its `format_references` row (kind `layer_plan` in the pursuit's `where_each_kind_lives`), one entry per
+layer of the kept edit layer order, each pointing at its owner rows and never copying them. The new step `edit#style` reads the
+entries for the layers of the piece's kept order (the same direct read as `edit#format-devices`); `edit#layers` is handed them as
+`style`, each layer answers the entry id it followed, and two rules (covers, subset-of) refuse a layer the row sets that names none
+and a name the row does not hold. A format with no `layer_plan` reads no rows and both rules hold. Test:
+`test/edit-reads-the-formats-style-row.test.mjs`. Applied by
+`do-work/correct-checks-read-bindings.mjs --correction edit-reads-the-formats-style-row --database D --by ACTOR`.
