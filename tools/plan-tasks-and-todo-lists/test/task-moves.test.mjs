@@ -952,3 +952,19 @@ test('a waiting step task finishes against its own step submit shape, and an ans
   assert.deepEqual(pick(finished.check, ['kind', 'step', 'answer_identity', 'submit_identity']),
     { kind: 'step-submit', step: 'hold-the-watcher-login', answer_identity: makeHashCodeHexFromJson(answer), submit_identity: makeHashCodeHexFromJson(submit) });
 });
+
+// A turn (a task whose source kind is task-moves.json turns.source_kind) says what its answer looks like even when its giver
+// did not: newTask gives it turns.asks, by every road, so the AI that takes it can finish it with its reply. Why (Dec 17
+// 2026): only the shell's say-words-to-an-ai-chat added them, and record:calendar-task:fb34fbd0, a turn given another way,
+// answered '"finish" needs check.' to every finish.
+test('a turn given with no asks is made with the turns asks; given asks stay, and other tasks get none', async () => {
+  const rules = JSON.parse(readFileSync(new URL('../task-moves.json', import.meta.url), 'utf8')).turns;
+  assert.equal(rules.source_kind, 'chat');
+  assert.deepEqual(rules.asks.submit.required, ['reply']);
+  const made = async extra => (await giveATask({ input: { as: 'ai:east', description: 'Please reply with just the word ready.', key: `turn-${Object.keys(extra).join('-') || 'none'}`, records: structuredClone(AIS), ...extra } }, { now: at(0) })).keep[0].value;
+  assert.deepEqual((await made({ source: { kind: 'chat', ref: 'claude-code:new' } })).asks, rules.asks, 'a turn given by any road says its answer shape');
+  const own = { submit: { type: 'object', required: ['word'], properties: { word: { type: 'string' } } } };
+  assert.deepEqual((await made({ source: { kind: 'chat', ref: 'claude-code:new' }, asks: own })).asks, own, 'a giver that names asks keeps them');
+  assert.equal((await made({ source: { kind: 'repository', ref: 'x' } })).asks, undefined, 'a task from another source gets none');
+  assert.equal((await made({})).asks, undefined, 'a task with no source gets none');
+});
