@@ -1098,5 +1098,53 @@ BEGIN
   END LOOP;
 END $tell_every_table$;
 PERFORM public.tell_changes_of_every_table();
+-- A recipe is written only from what was read. A writer working from an older copy drops the steps added since, and every run
+-- of that recipe then loses them. Each write that changes what a recipe does or when it runs names, in the same transaction,
+-- the kept_at it read (SET LOCAL recipes.read_kept_at, or set_config('recipes.read_kept_at', value, true) in the statement);
+-- a write that names none, or names a kept_at that is no longer current, is refused, and a write that drops steps names each
+-- one (SET LOCAL recipes.removes_steps). A write the database makes itself on behalf of another write (a trigger's nested
+-- update, such as keeping a recipe's embedded copies in step, pg_trigger_depth() above 1) is not an outside writer and is not
+-- asked for a read time; every write that changes the recipe still moves kept_at, so a later writer holding the older
+-- read is refused. Before (Dec 17 2026): the guard only recorded a write that named no read time, and recorded the nested
+-- embedded-copy refresh as such a writer (workflow:make-one-piece-of-content-from-audience-to-publish at 9:32 and 9:49 AM CST).
+IF to_regclass('public.workflow_recipes') IS NOT NULL AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public'
+    AND table_name = 'workflow_recipes' AND column_name = 'kept_at') THEN
+CREATE OR REPLACE FUNCTION public.refuse_stale_recipe_writes() RETURNS trigger LANGUAGE plpgsql AS $written_from_what_was_read$
+DECLARE
+  read_at text := nullif(current_setting('recipes.read_kept_at', true), '');
+  said text[] := string_to_array(coalesce(nullif(current_setting('recipes.removes_steps', true), ''), ''), ',');
+  removed text[];
+BEGIN
+  -- kept_at is when a recipe was last kept: any change to what it does or when it runs is a new keeping.
+  IF NOT EXISTS (SELECT 1 FROM unnest(ARRAY['definition', 'wakes', 'fires_when', 'input_schema', 'job', 'title', 'produces', 'source']) k
+                 WHERE to_jsonb(NEW) -> k IS DISTINCT FROM to_jsonb(OLD) -> k) THEN
+    RETURN NEW;
+  END IF;
+  IF pg_trigger_depth() = 1 THEN
+    IF read_at IS NULL THEN
+      RAISE EXCEPTION 'recipe % refused: this write names no read time, so it could overwrite steps kept since you read it. Read the recipe''s kept_at, then in the same transaction SET LOCAL recipes.read_kept_at = ''<that kept_at>'' (or put set_config(''recipes.read_kept_at'', <that kept_at>, true) in the statement) and re-apply your change', OLD.recipe
+        USING ERRCODE = 'check_violation';
+    END IF;
+    IF read_at::timestamptz IS DISTINCT FROM OLD.kept_at THEN
+      RAISE EXCEPTION 'recipe % refused: it was kept again at % after you read it at %; read it again and re-apply your change', OLD.recipe, OLD.kept_at, read_at
+        USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+  removed := array(
+    SELECT s->>'id' FROM jsonb_array_elements(coalesce(OLD.definition->'steps', '[]'::jsonb)) s
+    EXCEPT
+    SELECT s->>'id' FROM jsonb_array_elements(coalesce(NEW.definition->'steps', '[]'::jsonb)) s);
+  IF cardinality(removed) > 0 AND NOT (removed <@ said) THEN
+    RAISE EXCEPTION 'recipe % refused: this write removes step(s) % that it does not name. A write made from an older copy drops steps added since; read the recipe again and re-apply your change, or name each removal with SET LOCAL recipes.removes_steps = ''%''',
+      OLD.recipe, array_to_string(array(SELECT unnest(removed) EXCEPT SELECT unnest(said)), ', '), array_to_string(removed, ',')
+      USING ERRCODE = 'check_violation';
+  END IF;
+  NEW.kept_at := clock_timestamp();
+  RETURN NEW;
+END $written_from_what_was_read$;
+DROP TRIGGER IF EXISTS workflow_recipes_written_from_what_was_read ON public.workflow_recipes;
+CREATE TRIGGER workflow_recipes_written_from_what_was_read BEFORE UPDATE ON public.workflow_recipes FOR EACH ROW EXECUTE FUNCTION public.refuse_stale_recipe_writes();
+DROP TABLE IF EXISTS public.recipe_writes_without_read_time;
+END IF;
 END
 $pursuit_setup$;
