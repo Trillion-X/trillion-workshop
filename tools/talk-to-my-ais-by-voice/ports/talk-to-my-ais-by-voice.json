@@ -1,0 +1,74 @@
+{
+ "schema": "reference-adaptation-contract/reference-grounded-adaptation",
+ "id": "REF-TALK-TO-MY-AIS-BY-VOICE",
+ "status": "ADAPTED",
+ "directive": {
+  "thread_id": "claude-code chat 'ethos video short and animated', Brian Dec 16 2026 7:07 PM and 8:12 PM CST: talk to any AI on any computer from the iPhone by voice, built as a tool",
+  "message_multihash": "1f:9a5a740df44b7f8ac1993eeacb264a72594f8e530f731386077e22a15b297fc9",
+  "quote": "now we are instance solving for the iphone app ... they are going to build it directly into the ios app in the trillion apps ... instead of ... as a tool are u JOKING WITH ME??"
+ },
+ "mode": "NO_PRIOR_OWNER",
+ "job": "carry a spoken piece from any device to the AI it names and say that AI's answer back as sound, hearing at a hear_url, routing by the host's own command and speaking at a speak_url",
+ "sources": [],
+ "targets": [
+  {
+   "path": "tools/talk-to-my-ais-by-voice/do-work/talk.mjs"
+  }
+ ],
+ "preserve": [],
+ "allowed_deltas": [],
+ "banned_substitutions": [],
+ "baseline": {},
+ "distinct_from": [
+  {
+   "repository": "trillion-workshop",
+   "path": "tools/use-your-tools-from-a-shell/",
+   "why": "The trillion command's say-words-to-an-ai-chat gives written words to a chat and waits for its written reply; this tool runs that command as one route (read-data/talk.json account-chat, account-turn) and adds the hearing, the spoken name and the speaking around it."
+  },
+  {
+   "repository": "trillion-workshop",
+   "path": "tools/generate-speech/",
+   "why": "Says words in a voice; this tool asks a speech service of the OpenAI speech shape (on the person's Mac, the voice server that runs generate-speech's speak.mjs) and keeps the answer's sound, it makes no speech itself."
+  },
+  {
+   "repository": "trillion-workshop",
+   "path": "tools/listen-for-a-while/",
+   "why": "Listens and hears a device's recording into speaker turns; this tool takes one already-ended spoken piece and hears it through a speech-to-text service of the OpenAI transcription shape, then routes and answers it."
+  },
+  {
+   "repository": "trillion-workshop",
+   "path": "tools/keep-and-wake-ai-sessions-on-this-computer/",
+   "why": "Starts and wakes AI sessions for handed work (work-consumer host rows); this tool sends one turn of words by a host's print-and-resume command and reads the answer back, it keeps no session awake."
+  },
+  {
+   "repository": "trillion-workshop",
+   "path": "tools/talk-to-my-ais-by-voice/",
+   "why": "This tool's own folder: its row, README, kit, settings and test describe and test this entry; they own no other job."
+  }
+ ],
+ "proof": {
+  "search": {
+   "phrasings": [
+    "carry a spoken piece from any device to the AI it names and say that AI's answer back as sound, hearing at a hear_url, routing by the host's own command and speaking at a speak_url",
+    "spoken piece",
+    "hear_url",
+    "speak_url"
+   ],
+   "capability_rows": [],
+   "code_patterns": [
+    "spoken piece",
+    "hear_url",
+    "speak_url"
+   ],
+   "repositories": [
+    {
+     "repository": "trillion-workshop",
+     "commit": "6cac7c4a5e205d146cdafc73499d602590afcaa3"
+    }
+   ]
+  },
+  "test_refs": [
+   "tools/talk-to-my-ais-by-voice/test/talk.test.mjs"
+  ]
+ }
+}

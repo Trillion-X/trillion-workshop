@@ -1,0 +1,88 @@
+{
+  "kind": "package-set-records",
+  "record_set": "talk-to-my-ais-by-voice-tool-rows",
+  "what_this_is": "The Workshop row for talking to any of the person's AIs by voice from any device: one spoken piece in, the addressed AI's answer back as sound in that AI's voice. It composes the existing owners (a Whisper-shaped speech-to-text service, the AI host's own command or the account's say-words-to-an-ai-chat, and a speech service that says the words with tool:generate-speech) and copies none of them.",
+  "records": [
+    {
+      "payload": {
+        "uses_tools": [
+          "trillion-workshop/content-identity"
+        ],
+        "kind": "ai-tool-descriptor",
+        "id": "tool:say-it-to-my-ai-and-hear-the-answer",
+        "label": "Say something to one of my AIs and hear its answer (runs on your computer)",
+        "job": "Take what I said on any of my devices to the AI I named, or the one I talked to last, on any of my computers, and give me its answer back spoken in that AI's voice",
+        "description": "One run is one turn. The device ends a spoken piece on a pause and hands its sound file here. The words are heard by a speech-to-text service of the OpenAI transcription shape (on the person's Mac, their own Whisper server). A name said first (after a call word such as hey) picks the AI from the person's own rows (ais: name, aliases, voice, route, values) and is taken off the words; words that name nobody go to the AI the device talked to last (last), else the row marked default, else the run says nobody was named. The words go to that AI by the route its row names, each a program its host documents (read-data/talk.json routes): account-chat and account-turn through the person's account (the trillion command's say-words-to-an-ai-chat, so the AI can be on any of the person's computers, and the next turn goes on in the same chat), claude-code-session and codex-session for a session on this computer. The answer's words are said by a speech service of the OpenAI speech shape (on the person's Mac, their own voice server, which says it with tool:generate-speech in a public.voice row's voice) in the voice the AI's row names, and the sound is kept in output under its BLAKE3 identity. The answer carries the words heard, who answered, the words given, the answer's words, the sound's place, next (to pass back as last) and the milliseconds of each stage. Nothing is made up: no words heard, an AI that fails or does not answer within the wait, or a sound that cannot be made is an error that says which, with the words heard and the answer's words kept.",
+        "status": "active",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "audio",
+            "output",
+            "ais"
+          ],
+          "properties": {
+            "audio": {
+              "type": "string",
+              "description": "The spoken piece: a sound file on the computer this runs on (any format the hearing service takes; WAV, M4A, MP3)."
+            },
+            "output": {
+              "type": "string",
+              "description": "The folder the answer's sound is kept in, under its identity."
+            },
+            "ais": {
+              "type": "array",
+              "description": "The person's AIs that may be talked to, from their own list: each {name, aliases?, voice? (a voice id the speech service knows, such as a public.voice row id), route (a route of read-data/talk.json), route_on? (the route that goes on after a first turn, such as account-turn), values (what the route needs: session, chat, to), default? (true for the one that takes words that name nobody)}.",
+              "items": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "route"
+                ]
+              }
+            },
+            "last": {
+              "type": "object",
+              "description": "The next this tool answered last time on this device ({name, after?}), so words that name nobody go on with the same AI and chat."
+            },
+            "hear_url": {
+              "type": "string",
+              "description": "Another speech-to-text address of the OpenAI transcription shape, instead of read-data/talk.json hear.url."
+            },
+            "speak_url": {
+              "type": "string",
+              "description": "Another speech address of the OpenAI speech shape, instead of read-data/talk.json speak.url."
+            },
+            "wait_seconds": {
+              "type": "number",
+              "description": "How long to wait for the AI's answer (read-data/talk.json wait_seconds when not given)."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "description": "The last line the script prints: {\"result\": {heard, to, by (name, last or default), route, words, reply, sound, voice, next, times {hear_ms, answer_ms, speak_ms, whole_ms}}} or {\"error\": \"...\", heard?, to?, reply?, given?}."
+        },
+        "invoke": {
+          "kind": "on-your-computer",
+          "get_it": [
+            "clone the Workshop repository (package.json repository.url), or use the installed copy tool:add-a-tool-to-a-project put in your project"
+          ],
+          "run": "node tools/talk-to-my-ais-by-voice/do-work/talk.mjs REQUEST.json",
+          "needs": [
+            "node"
+          ],
+          "say": "This runs on the computer that holds the spoken piece and reaches the hearing and speech services (by default the person's own Whisper server on 127.0.0.1:8178 and voice server on 127.0.0.1:8179). Write the request as JSON (audio, output, ais from the person's list of AIs, last from the previous answer's next) and pass its path, or - to read it from standard input. Play the file named in sound to the person, and keep next to pass as last with the following piece. On an error, say its words to the person; heard and reply are kept in it when they were reached."
+        },
+        "maker": "maker:talk-to-my-ais-by-voice",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "provenance": {
+          "source": "Written for this tool (Brian, Dec 16 2026 7:07 PM CST: talk to any AI on any computer from the iPhone at the gym and hear it answer; 8:12 PM CST: as a tool, not inside the iOS app). It composes the existing hearing, chat and speech owners and copies none of them."
+        }
+      }
+    }
+  ]
+}

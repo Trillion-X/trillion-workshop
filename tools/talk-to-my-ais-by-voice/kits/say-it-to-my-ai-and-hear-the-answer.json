@@ -1,0 +1,38 @@
+{
+  "drafted_from": "tool row in tools/talk-to-my-ais-by-voice/what-this-tool-does-and-how-to-run-it.json, do-work/talk.mjs, read-data/talk.json and test/talk.test.mjs",
+  "start_here": "Say to your AI: \"Take what I just said in piece.wav to Clive and play me his answer.\"",
+  "lists": [],
+  "no_lists_because": "It keeps no list: each run is one turn, the AIs that may be talked to are rows of the person's own list handed in as ais, and the answer's sound is kept in the folder the caller names.",
+  "workflows": [],
+  "tools": [
+    "tool:say-it-to-my-ai-and-hear-the-answer",
+    "tool:add-a-tool-to-a-project",
+    "tool:generate-speech",
+    "tool:say-with-a-voice-model",
+    "tool:hear-for-a-device"
+  ],
+  "instructions": [
+    "1. The device ends a spoken piece on a pause (its own listener) and gets the sound file to the computer this runs on.",
+    "2. Write the request: audio (the file), output (a folder), ais (the person's AIs: name, voice, route, values) and last (the next of the previous answer, if any).",
+    "3. Run node tools/talk-to-my-ais-by-voice/do-work/talk.mjs REQUEST.json and read its last line.",
+    "4. Play the file in result.sound to the person, and keep result.next to pass as last with the following piece; on an error, say its words."
+  ],
+  "worked_examples": [
+    {
+      "title": "A question said to a named Claude Code session on this Mac, answered in its voice",
+      "ask": "Hey Clive, what is the capital of France? Answer in one short sentence.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:list",
+          "input": {
+            "tool": "tool:say-it-to-my-ai-and-hear-the-answer"
+          }
+        }
+      },
+      "given": "Run on the person's Mac on Dec 16 2026 at 8:31 PM CST: node tools/talk-to-my-ais-by-voice/do-work/talk.mjs request.json with audio a WAV of the sentence, ais [{name: Clive, voice: record:voice:clive, route: claude-code-session, values: {session: 33e374fa-...}}], the person's Whisper server on 8178 and voice server on 8179.",
+      "hands_back": "{\"result\":{\"heard\":\"Hey Clive, what is the capital of France? Answer in one short sentence.\",\"to\":\"Clive\",\"by\":\"name\",\"route\":\"claude-code-session\",\"words\":\"what is the capital of France? Answer in one short sentence.\",\"reply\":\"The capital of France is Paris.\",\"sound\":\".../answers/1f-63ce3a12....wav\",\"voice\":\"record:voice:clive\",\"next\":{\"name\":\"Clive\"},\"times\":{\"hear_ms\":345,\"answer_ms\":22535,\"speak_ms\":292,\"whole_ms\":23172}}}; the next piece, \"And of Germany?\" with last {name: Clive}, went to Clive by last and came back \"The capital of Germany is Berlin.\""
+    }
+  ]
+}
