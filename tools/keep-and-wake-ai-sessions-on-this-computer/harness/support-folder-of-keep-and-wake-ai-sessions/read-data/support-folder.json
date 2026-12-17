@@ -1,0 +1,59 @@
+{
+  "_what": "The places this computer keeps local state in, for the command and every tool, recipe and service of its site: `support` names the one support folder ({support} in any path), `state_folder` the command's own folder under it, `site_file` the file there that names the installed site, and `key_file` the account key's file where there is no Keychain. read-data/support-folder.mjs is the one resolver of these; do-work/command.mjs reads them from here, and a tool's copy of the resolver carries this file beside it.",
+  "state_folder": "{support}/cli",
+  "site_file": "site.json",
+  "key_file": "{support}/cli/key",
+  "_key_file_why": "Read and written only where the computer has no Keychain (any system but macOS; on a Mac the key is the Keychain item above and no file is made, checked on a Mac in Nov 2026). A headless computer has no OS secret store a program can reach without a person, and the key is what signs this command in to the vault, so it cannot be kept in the vault. The file is written 0600 in a 0700 folder, and a computer that can hand the key another way gives it in the environment name below, which is read before the file.",
+  "support": {
+    "_what": "The one folder on this computer under which this command and every tool, recipe and service of its site keep their local state ({support} in any path of these settings; expand() in command.mjs resolves it). It is the folder the variable `variable` names when that is an absolute path, else the first way of this platform (`platforms`, keyed by Node's process.platform; `other` for any platform not listed) whose base is there: `in` home is the home folder, `in` variable is the absolute path the environment variable `variable` holds (XDG and Windows ignore a relative one). macOS uses the folder the site's Mac app already keeps its computer/ and programs/ in (the app's computer settings, computer.folder); Linux the XDG state folder. Decided Dec 17 2026 6:34 AM CST, when the folder named for the command in the home folder was retired.",
+    "variable": "{CLI}_SUPPORT",
+    "platforms": {
+      "darwin": [
+        {
+          "in": "home",
+          "path": "Library/Application Support/{site_name}"
+        }
+      ],
+      "linux": [
+        {
+          "in": "variable",
+          "variable": "XDG_STATE_HOME",
+          "path": "{cli}"
+        },
+        {
+          "in": "home",
+          "path": ".local/state/{cli}"
+        }
+      ],
+      "win32": [
+        {
+          "in": "variable",
+          "variable": "LOCALAPPDATA",
+          "path": "{site_name}"
+        },
+        {
+          "in": "home",
+          "path": "AppData/Local/{site_name}"
+        }
+      ]
+    },
+    "other": [
+      {
+        "in": "variable",
+        "variable": "XDG_STATE_HOME",
+        "path": "{cli}"
+      },
+      {
+        "in": "home",
+        "path": ".local/state/{cli}"
+      }
+    ],
+    "_moved_from_what": "Where an older install kept `state_folder`. Each folder here that is still on this computer is moved into `state_folder` once, by rename (moveOlderState in command.mjs, run by every command and by the install line), so no key, sign-in or held task is lost; the folder that held it is then removed when nothing else is in it, and a link `install.link` that pointed into it is pointed at the same file in its new place.",
+    "moved_from": [
+      {
+        "in": "home",
+        "path": ".{cli}/cli"
+      }
+    ]
+  }
+}
