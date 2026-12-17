@@ -1,0 +1,33 @@
+{
+  "name": "move-a-local-folder-sends-with-the-workshop-walker",
+  "recipe": "workflow:move-a-local-folder-into-files",
+  "source_key": "move_a_local_folder_sends_with_the_workshop_walker",
+  "why": "The send step ran send-a-local-folder.mjs from the copied-tool registry (/Users/brianakhtar/dev/tool-registry), which the work-lives-in-one-place guard refused at 10:36 AM CST Dec 17 2026 as executable material outside a declared source owner. The program now lives in the Workshop (tools/live-namespace/do-work/send-a-local-folder.mjs, PR 1314, merge 78e8d8ca82) and hands its list to the existing send-files road; the step runs it from the installed Workshop tree its run names in workshop_tree.json, with a --state scratch folder, and the manifest it prints is unchanged (path, bytes, identity, inbox_name, sent, existing_names, owner, kind, role, group, rule).",
+  "steps": [
+    {
+      "step": "send",
+      "original_step_sha256": "fcba845c7b54e302c1791d87020144f72d896951ed0ea032f28326b40f5a6b26",
+      "corrected_step_sha256": "865ecab2833ed5403d5d68a68864723f144a8f32670e78eafa1fb8ea0314f096",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "node /Users/brianakhtar/dev/tool-registry/tools/live-namespace/do-work/send-a-local-folder.mjs --folder <input.folder> --run <input.run> --rules",
+          "text_after": "node <the path in this run's workshop_tree.json>/tools/live-namespace/do-work/send-a-local-folder.mjs --folder <input.folder> --run <input.run> --state <a scratch folder for this run, made with reclaim-scratch.py new> --rules"
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "node /Users/brianakhtar/dev/tool-registry/tools/live-namespace/do-work/send-a-local-folder.mjs --folder <input.folder> --run <input.run> --rules",
+          "text_after": "node <the path in this run's workshop_tree.json>/tools/live-namespace/do-work/send-a-local-folder.mjs --folder <input.folder> --run <input.run> --state <a scratch folder for this run, made with reclaim-scratch.py new> --rules"
+        }
+      ]
+    }
+  ]
+}
