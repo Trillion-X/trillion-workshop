@@ -13,7 +13,8 @@
 // Invariants:
 // - Fails closed: a request the masker could not finish rejects, so the caller returns no picture rather than an
 //   unmasked one. A masker that ends mid-request rejects that request too.
-// - The patterns are the one list (rules.mask.secret_patterns_from), read when the request is made, never a copy here.
+// - The patterns are the one list, imported from its owner (tools/read-what-is-on-screen/read-data/secret-patterns.mjs) and
+//   read when the request is made, never a copy here.
 // - One resident masker per user: a second one that finds the socket taken ends at once and the caller uses the first.
 import { spawn } from 'node:child_process';
 import { readFileSync, unlinkSync } from 'node:fs';
@@ -21,12 +22,13 @@ import { createConnection, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { secretPatterns } from '../../read-what-is-on-screen/read-data/secret-patterns.mjs';
 
 const RULES = JSON.parse(readFileSync(new URL('../read-data/rules.json', import.meta.url), 'utf8'));
 const MASKER = fileURLToPath(new URL('./mask-secrets-in-a-picture.js', import.meta.url));
 const HERE = fileURLToPath(import.meta.url);
 export const socketPath = (tmp = tmpdir()) => join(tmp, RULES.mask.resident.socket_name);
-export const secretPatterns = () => JSON.parse(readFileSync(new URL(`../${RULES.mask.secret_patterns_from}`, import.meta.url), 'utf8')).secret_patterns;
+export { secretPatterns };
 
 /** Runs the resident masker until it has been idle for `idleMs`. */
 export function serve({ socket = socketPath(), idleMs = RULES.mask.resident.idle_minutes * 60_000 } = {}) {
