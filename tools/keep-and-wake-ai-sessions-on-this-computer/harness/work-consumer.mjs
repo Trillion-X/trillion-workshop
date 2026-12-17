@@ -12,13 +12,13 @@
 // Every contact_seconds it says it is there (/mcp/api/activation/bind, with whether its host can be started), renews
 // its capacity, so find_agents and hand_off say starts_now, busy, offline or unsupported truthfully, and reads the
 // waiting work once, so a change missed while the connection was down still starts the session.
-// Each handoff is started once per consumer (~/.trillion/work-consumer/<agent>.json keeps the handoff ids already
+// Each handoff is started once per consumer ({support}/work-consumer/<agent>.json, support-place.mjs, keeps the handoff ids already
 // started). One JSON line per thing that happened goes to stderr (stdout is the channel in channel mode).
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
+import { placeOf } from './support-place.mjs';
 import rules from './work-consumer.json' with { type: 'json' };
 import { sessionLive } from './session-live.mjs';
 import { accountOrigin, requireAccountKey } from './account-key.mjs';
@@ -49,7 +49,7 @@ async function call(path, body) {
 }
 
 // Which handoffs this consumer already started, kept across restarts.
-const stateDir = join(homedir(), '.trillion', 'work-consumer');
+const stateDir = placeOf('{support}/work-consumer');
 const statePath = join(stateDir, `${agentId.replace(/[^A-Za-z0-9_-]/g, '_')}.json`);
 mkdirSync(stateDir, { recursive: true });
 const started = new Set((() => { try { return JSON.parse(readFileSync(statePath, 'utf8')).started ?? []; } catch { return []; } })());

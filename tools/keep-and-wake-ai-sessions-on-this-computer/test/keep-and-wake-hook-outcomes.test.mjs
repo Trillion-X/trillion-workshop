@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { recordedLineFor, settings as notices } from '../harness/decisions-since.mjs';
 import { settings as recording, harnessOf } from '../harness/record-every-message.mjs';
+import { installSite, placeIn } from './support-site.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../harness/record-every-message.mjs', import.meta.url));
 const SESSION = '8c5a4d75-c324-4633-aa0a-986edabfc1d5';
@@ -21,7 +22,7 @@ const SESSION = '8c5a4d75-c324-4633-aa0a-986edabfc1d5';
 // The home folder is read at call time, so each test points it at a fresh folder and restores it after.
 async function withHome(run) {
   const saved = process.env.HOME;
-  const home = tempFolder(join(tmpdir(), 'keep-and-wake-home-'));
+  const home = installSite(tempFolder(join(tmpdir(), 'keep-and-wake-home-')));
   process.env.HOME = home;
   try { return await run(home); } finally { process.env.HOME = saved; }
 }
@@ -79,8 +80,9 @@ test('the hook writes only under the folder its settings list', async () => {
     const result = await runHook(home, { session_id: SESSION, transcript_path: transcript });
     assert.equal(result.code, 0);
     assert.ok(result.requests.length >= 1, 'the message was sent, so the write path was exercised');
-    const listed = recording.cursor_folder.replace(/^~(?=\/|$)/, home);
-    const written = filesUnder(home).filter(path => statSync(path).isFile());
+    const listed = placeIn(home, recording.cursor_folder.slice('{support}/'.length));
+    const site = join(placeIn(home, 'cli'), 'site.json');
+    const written = filesUnder(home).filter(path => statSync(path).isFile() && path !== site);
     assert.ok(written.length > 0);
     for (const path of written) assert.ok(path.startsWith(listed + '/'), `${path} is outside the listed folder`);
   });

@@ -7,7 +7,7 @@
   "page_size": 100,
   "chunk_bytes": 1000000,
   "wait_ms": 180000,
-  "cursor_folder": "~/.trillion/keep-web-chats",
+  "cursor_folder": "{support}/keep-web-chats",
   "sites": [
     {
       "id": "chatgpt",

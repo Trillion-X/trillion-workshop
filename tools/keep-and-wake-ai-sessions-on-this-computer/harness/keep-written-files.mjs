@@ -35,20 +35,16 @@
 //   Send everything due now, with no time box, and print how many were sent: node <this file> --all
 //
 import { mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { accountOrigin, requireAccountKey } from './account-key.mjs';
-import { supportPlaceMovedFrom } from './support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs';
+import { placeOf as expand } from './support-place.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const settings = JSON.parse(readFileSync(join(HERE, 'keep-written-files.json'), 'utf8'));
 
-const expand = path => path.replace(/^~(?=\/|$)/, homedir());
-/** A file of `rules` (folders_file, state_file): as written when absolute, else in this tool's folder in the support folder, which
- *  takes what an older install kept at `folder_moved_from` the first time it is asked for. */
-export const fileOf = (rules, name) => (isAbsolute(rules[name]) ? rules[name]
-  : join(supportPlaceMovedFrom(rules.folder, rules.folder_moved_from).place, rules[name]));
+/** A file of `rules` (folders_file, state_file): as written when absolute, else in this tool's `folder` (support-place.mjs). */
+export const fileOf = (rules, name) => (isAbsolute(rules[name]) ? rules[name] : join(expand(rules.folder), rules[name]));
 const readJson = (path, fallback) => { try { return JSON.parse(readFileSync(path, 'utf8')); } catch { return fallback; } };
 const readLines = path => { try { return readFileSync(path, 'utf8').split('\n').map(line => line.trim()).filter(Boolean); } catch { return []; } };
 const literal = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

@@ -10,14 +10,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import test from 'node:test';
+import { installSite, placeIn } from './support-site.mjs';
 
 const secret = 'cd'.repeat(32);
 const listen = server => new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server.address().port)));
 const close = server => new Promise(resolve => server.close(resolve));
 
 test('unfinished events replay one at a time and work for another chat is never read again', async () => {
-  const home = tempFolder(join(tmpdir(), 'trillion-agent-receiver-replay-'));
-  const inbox = join(home, '.trillion', 'agent-receiver', 'replay-receiver');
+  const home = installSite(tempFolder(join(tmpdir(), 'trillion-agent-receiver-replay-')));
+  const inbox = join(placeIn(home, 'agent-receiver'), 'replay-receiver');
   mkdirSync(inbox, { recursive: true });
   const count = 40;
   for (let n = 0; n < count; n += 1) {
