@@ -1,0 +1,1057 @@
+{
+  "recipe": "workflow:make-one-piece-edit",
+  "source_key": "edit_reads_the_formats_style_row",
+  "why": "The person, Dec 10 2026 about 6:51 PM CST: \"this is not a skill issue, its a style instruction issue. we dont have anything that is saying what style to do at all\" (task record:calendar-task:plan-one-piece-one-history:finding-no-style-rows). Each format's style row is reference.layer_plan of its format_references row (kind layer_plan in the pursuit's where_each_kind_lives; the first pursuit's short-form format written Dec 17 2026 8:35 AM CST by run 1797517645-7843664614000): one entry per layer of the kept edit layer order, each pointing at its owner rows (video_style_rules, colour_look, the loudness and motion settings, the speech and sound standing rules, the pacing the content-vocabulary lane measures) and never copying them. The new step edit#style reads the entries for the layers of the piece's kept order; edit#layers is handed them as style, each layer names the entry it followed, and two rules refuse a layer the row sets that names none and a name the row does not hold. A piece whose format has no layer_plan reads no rows and both rules hold, as before.",
+  "steps": [
+    {
+      "step": "edit#style",
+      "added_step": {
+        "id": "edit#style",
+        "kind": "ask",
+        "config": {
+          "name": "tool:run-sql-in-my-database",
+          "input": {
+            "database": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "database"
+              }
+            },
+            "sql": "SELECT l.key AS layer, l.value->>'id' AS id, l.value->'follow' AS follow FROM public.format_references f, jsonb_each(f.reference->'layer_plan'->'layers') l WHERE f.format_id = substring($1::text from 'format_references:(.*)$') AND l.key IN (SELECT o->>'layer' FROM jsonb_array_elements($2::jsonb) o) ORDER BY l.key",
+            "params": [
+              {
+                "$kind": "binding",
+                "select": {
+                  "from": "literal",
+                  "value": null
+                },
+                "transform": [
+                  {
+                    "op": "op:core.coalesce",
+                    "args": {
+                      "values": [
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "key": "edit#prior-cut",
+                            "from": "steps",
+                            "path": "output.piece.format_reference"
+                          }
+                        },
+                        ""
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "$kind": "binding",
+                "select": {
+                  "key": "edit#layer-order",
+                  "from": "steps",
+                  "path": "output.rows"
+                },
+                "transform": [
+                  {
+                    "op": "op:core.stringify",
+                    "args": {
+                      "format": "json"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "context": {
+            "step_id": "edit#style",
+            "title": "Read the style row of the piece's format"
+          }
+        }
+      },
+      "corrected_step_sha256": "e769bac1d22b8ba2d0f3195f75ff313ead9469d383065aa5feb9fe165f35a9a7"
+    },
+    {
+      "step": "edit#layers",
+      "original_step_sha256": "b85bdbb6b770ec1327fb36c655a4a062458dc9dba2e27d872fd8b1ad9dda8dad",
+      "corrected_step_sha256": "0bff004a88556edc6c8e28d85ae1d13aac432978e663df499c6900c361f2e315",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "style"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "key": "edit#style",
+              "from": "steps",
+              "path": "output.rows"
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "give video_kind and copy the words of its purpose that name that kind as fits.",
+          "text_after": "give video_kind and copy the words of its purpose that name that kind as fits. input.style holds the format's style row (edit#style): for each layer of the kept order whose format sets one, its entry id and the rows it follows (follow: database, table, id and, when given, the path inside the row). Read those rows and decide the layer inside them: the colour look, caption and chip look, graphics count and lifetime, transitions, music and sound-effect rules, loudness and pacing they name. Answer the entry's id as style on that layer; a layer with no entry carries no style. A decision that departs from a followed row says which row and why in its why (the person, Dec 10 2026 about 6:51 PM CST: \"this is not a skill issue, its a style instruction issue. we dont have anything that is saying what style to do at all\")."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "layers",
+            "items",
+            "properties",
+            "style"
+          ],
+          "value_after": {
+            "type": "string",
+            "pattern": "^layer_plan:",
+            "description": "The id of the format style row's entry this layer followed (input.style[].id); absent when the format sets none for this layer."
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "checks",
+            "2"
+          ],
+          "value_after": {
+            "kind": "covers",
+            "path": [
+              "this",
+              "layers",
+              "*",
+              "style"
+            ],
+            "of": [
+              "steps",
+              "edit#style",
+              "rows",
+              "*",
+              "id"
+            ],
+            "says": "Every layer the format's style row sets names the entry it followed"
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "checks",
+            "2"
+          ],
+          "value_after": "Every layer the format's style row sets names the entry it followed"
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "checks",
+            "3"
+          ],
+          "value_after": {
+            "kind": "subset-of",
+            "path": [
+              "this",
+              "layers",
+              "*",
+              "style"
+            ],
+            "of": [
+              "steps",
+              "edit#style",
+              "rows",
+              "*",
+              "id"
+            ],
+            "says": "Each layer names only an entry of the format's style row"
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "checks",
+            "3"
+          ],
+          "value_after": "Each layer names only an entry of the format's style row"
+        }
+      ]
+    },
+    {
+      "step": "edit#layers#checks",
+      "original_step_sha256": "34963dafbf939d656019f313375b8aa6d914e71b7c1abcff5d977f1d3c310f37",
+      "corrected_step_sha256": "da68cd26bd2e7f34387b46132c7404621c63aff45327875f0bb7d02cc3303b39",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "held",
+            "2"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "edit#layers",
+              "layers",
+              "*",
+              "style"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "vars",
+                      "key": "$v"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "vars",
+                              "key": "$v"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          },
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "vars",
+                              "key": "$v"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.concat_arrays",
+                "args": {
+                  "value": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "edit#style",
+                      "rows",
+                      "*",
+                      "id"
+                    ],
+                    "take": "all",
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "vars",
+                              "key": "$v"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$v"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  },
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$v"
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.array_length"
+              },
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "edit#layers",
+                      "layers",
+                      "*",
+                      "style"
+                    ],
+                    "take": "all",
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "vars",
+                              "key": "$v"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$v"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  },
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$v"
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "op": "op:core.array_unique"
+                      },
+                      {
+                        "op": "op:core.array_length"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "held",
+            "3"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "edit#layers",
+              "layers",
+              "*",
+              "style"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "vars",
+                      "key": "$v"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "vars",
+                              "key": "$v"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          },
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "vars",
+                              "key": "$v"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.concat_arrays",
+                "args": {
+                  "value": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "edit#style",
+                      "rows",
+                      "*",
+                      "id"
+                    ],
+                    "take": "all",
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "vars",
+                              "key": "$v"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$v"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  },
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$v"
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.array_length"
+              },
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "edit#style",
+                      "rows",
+                      "*",
+                      "id"
+                    ],
+                    "take": "all",
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "vars",
+                              "key": "$v"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$v"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  },
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$v"
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "op": "op:core.array_unique"
+                      },
+                      {
+                        "op": "op:core.array_length"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "edit#layers#wrong",
+      "original_step_sha256": "6982bea41b9de05a9f113c7876b909fedf2b3ed028d6cd3d831aab359ffa5a2d",
+      "corrected_step_sha256": "ad74cd3f5c768e091a73042c57c9928b3f8a7c1f6a4c99975fb25427c547c23e",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "problems",
+            "2"
+          ],
+          "value_after": {
+            "says": "Every layer the format's style row sets names the entry it followed",
+            "held": {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "edit#layers#checks",
+                "path": "output.held.2"
+              }
+            },
+            "wrong": {
+              "$kind": "binding",
+              "values": [
+                "steps",
+                "edit#style",
+                "rows",
+                "*",
+                "id"
+              ],
+              "take": "all",
+              "transform": [
+                {
+                  "op": "op:core.map_to_nodes",
+                  "args": {
+                    "item_var": "$v",
+                    "template": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "vars",
+                        "key": "$v"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.type_of"
+                        },
+                        {
+                          "op": "op:core.equals",
+                          "args": {
+                            "value": "string"
+                          }
+                        },
+                        {
+                          "op": "op:core.if",
+                          "args": {
+                            "then": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.to_string"
+                                },
+                                {
+                                  "op": "op:core.trim"
+                                }
+                              ]
+                            },
+                            "else": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.filter_where",
+                  "args": {
+                    "predicate": [
+                      {
+                        "op": "op:core.in_list",
+                        "args": {
+                          "values": {
+                            "$kind": "binding",
+                            "values": [
+                              "steps",
+                              "edit#layers",
+                              "layers",
+                              "*",
+                              "style"
+                            ],
+                            "take": "all",
+                            "transform": [
+                              {
+                                "op": "op:core.map_to_nodes",
+                                "args": {
+                                  "item_var": "$v",
+                                  "template": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$v"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.type_of"
+                                      },
+                                      {
+                                        "op": "op:core.equals",
+                                        "args": {
+                                          "value": "string"
+                                        }
+                                      },
+                                      {
+                                        "op": "op:core.if",
+                                        "args": {
+                                          "then": {
+                                            "$kind": "binding",
+                                            "select": {
+                                              "from": "vars",
+                                              "key": "$v"
+                                            },
+                                            "transform": [
+                                              {
+                                                "op": "op:core.to_string"
+                                              },
+                                              {
+                                                "op": "op:core.trim"
+                                              }
+                                            ]
+                                          },
+                                          "else": {
+                                            "$kind": "binding",
+                                            "select": {
+                                              "from": "vars",
+                                              "key": "$v"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "op": "op:core.not"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "op": "op:core.array_unique"
+                },
+                {
+                  "op": "op:core.take",
+                  "args": {
+                    "count": 8
+                  }
+                },
+                {
+                  "op": "op:core.map_to_nodes",
+                  "args": {
+                    "item_var": "$value",
+                    "template": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "vars",
+                        "key": "$value"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.stringify",
+                          "args": {
+                            "format": "json"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "problems",
+            "3"
+          ],
+          "value_after": {
+            "says": "Each layer names only an entry of the format's style row",
+            "held": {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "edit#layers#checks",
+                "path": "output.held.3"
+              }
+            },
+            "wrong": {
+              "$kind": "binding",
+              "values": [
+                "steps",
+                "edit#layers",
+                "layers",
+                "*",
+                "style"
+              ],
+              "take": "all",
+              "transform": [
+                {
+                  "op": "op:core.map_to_nodes",
+                  "args": {
+                    "item_var": "$v",
+                    "template": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "vars",
+                        "key": "$v"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.type_of"
+                        },
+                        {
+                          "op": "op:core.equals",
+                          "args": {
+                            "value": "string"
+                          }
+                        },
+                        {
+                          "op": "op:core.if",
+                          "args": {
+                            "then": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.to_string"
+                                },
+                                {
+                                  "op": "op:core.trim"
+                                }
+                              ]
+                            },
+                            "else": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.filter_where",
+                  "args": {
+                    "predicate": [
+                      {
+                        "op": "op:core.in_list",
+                        "args": {
+                          "values": {
+                            "$kind": "binding",
+                            "values": [
+                              "steps",
+                              "edit#style",
+                              "rows",
+                              "*",
+                              "id"
+                            ],
+                            "take": "all",
+                            "transform": [
+                              {
+                                "op": "op:core.map_to_nodes",
+                                "args": {
+                                  "item_var": "$v",
+                                  "template": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$v"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.type_of"
+                                      },
+                                      {
+                                        "op": "op:core.equals",
+                                        "args": {
+                                          "value": "string"
+                                        }
+                                      },
+                                      {
+                                        "op": "op:core.if",
+                                        "args": {
+                                          "then": {
+                                            "$kind": "binding",
+                                            "select": {
+                                              "from": "vars",
+                                              "key": "$v"
+                                            },
+                                            "transform": [
+                                              {
+                                                "op": "op:core.to_string"
+                                              },
+                                              {
+                                                "op": "op:core.trim"
+                                              }
+                                            ]
+                                          },
+                                          "else": {
+                                            "$kind": "binding",
+                                            "select": {
+                                              "from": "vars",
+                                              "key": "$v"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "op": "op:core.not"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "op": "op:core.array_unique"
+                },
+                {
+                  "op": "op:core.take",
+                  "args": {
+                    "count": 8
+                  }
+                },
+                {
+                  "op": "op:core.map_to_nodes",
+                  "args": {
+                    "item_var": "$value",
+                    "template": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "vars",
+                        "key": "$value"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.stringify",
+                          "args": {
+                            "format": "json"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "step": "edit#layers",
+      "edges_changed": [
+        {
+          "before": {
+            "to": "edit#layers",
+            "from": "edit#layer-order",
+            "kind": "always"
+          },
+          "after": {
+            "to": "edit#style",
+            "from": "edit#layer-order",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "edit#style",
+            "to": "edit#layers",
+            "kind": "always"
+          }
+        }
+      ]
+    }
+  ]
+}
