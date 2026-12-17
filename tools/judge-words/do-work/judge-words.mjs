@@ -110,7 +110,16 @@ const CHECKS = {
 
 export const CHECK_NAMES = Object.freeze(Object.keys(CHECKS));
 
-const same = (one, other) => one === other || JSON.stringify(one) === JSON.stringify(other);
+// Two JSON values are the same when they hold the same things, whatever order an object's keys were written in: a rule kept
+// in a store that reorders keys (Postgres jsonb sorts them) still matches the record it was written from (Dec 17 2026: a
+// task's saved acceptance could never pass, because its object read back from jsonb stringified in another key order).
+const same = (one, other) => {
+  if (one === other) return true;
+  if (one === null || other === null || typeof one !== 'object' || typeof other !== 'object' || Array.isArray(one) !== Array.isArray(other)) return false;
+  const keys = Object.keys(one).filter(key => one[key] !== undefined);
+  const others = Object.keys(other).filter(key => other[key] !== undefined);
+  return keys.length === others.length && keys.every(key => Object.hasOwn(other, key) && same(one[key], other[key]));
+};
 const isNumber = value => typeof value === 'number' && Number.isFinite(value);
 const shown = value => (typeof value === 'string' ? `"${value}"` : JSON.stringify(value));
 // The selected pieces that break a value test; selecting nothing breaks it once, found as null.
