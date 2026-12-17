@@ -127,6 +127,9 @@ export function credentialFrom(command) {
  *  A config's `announce.unanswered_exit` overrides it. */
 const UNANSWERED_EXIT = 4;
 const RESTART_AFTER_UNANSWERED_SECONDS = 600;
+/** How soon a renewal the meeting point gave no answer to is asked again (a config's `announce.retry_seconds` overrides it):
+ *  an engine that restarted answers within seconds, and the meeting point's carried list is empty until it is told again. */
+const RETRY_UNANSWERED_SECONDS = 5;
 /** A pause of the carrier (Dec 10 2026, T18-12: a job that must run on another computer while this one is unreachable had no
  *  owner route to make this one unreachable; killing the launchd job by hand is not one, since nothing brings it back on a time).
  *  The owner route is `pause CONFIG MINUTES`: it keeps the time the pause ends, in UTC milliseconds, in <state>/paused-until.json.
@@ -304,7 +307,13 @@ export async function serveCarrier(given, { credential, state, have = here(), sp
       // itself is up, its registration lasts `announce_seconds` past the last one kept, and the next renewal says carried
       // again. Until Dec 2 2026 every unsuccessful renewal ended the client, so a meeting point that was only slow to answer
       // also cut a working link. One renewal is asked at a time: an unanswered one can take minutes to give up.
+      // Each change of a renewal's outcome is one line (answered to unanswered, and back, with how many went unanswered and
+      // for how long), never one per renewal; and an unanswered renewal is asked again `announce.retry_seconds` later instead of
+      // a whole `every_seconds` (Dec 17 2026: a carrier whose renewals went unanswered wrote one line per minute and waited the
+      // full 60 s each time, so the meeting point's carried list stayed empty that long after its engine came back).
       let asking = false;
+      let outcome = null, unansweredSince = null, unansweredCount = 0;
+      const retryMs = (config.announce?.retry_seconds ?? RETRY_UNANSWERED_SECONDS) * 1000;
       const announce = async () => {
         if (asking || pauseLeftMs(state, pauseClock) > 0) return;
         asking = true;
@@ -315,10 +324,19 @@ export async function serveCarrier(given, { credential, state, have = here(), sp
           asking = false;
           if (exited) return;
           if (!answer && exit === (config.announce.unanswered_exit ?? UNANSWERED_EXIT)) {
-            report({ way: way.id, renewal: 'unanswered', kept: true, held_ms: Date.now() - started });
+            if (outcome !== 'unanswered') {
+              report({ way: way.id, renewal: 'unanswered', kept: true, held_ms: Date.now() - started });
+              unansweredSince = Date.now(); unansweredCount = 0;
+            }
+            outcome = 'unanswered'; unansweredCount += 1;
+            timers.push(setTimeout(announce, retryMs));
             return;
           }
           if (!answer) { end('the meeting point refused the carried announcement'); return; }
+          if (outcome === 'unanswered') {
+            report({ way: way.id, renewal: 'answered', unanswered: unansweredCount, unanswered_ms: Date.now() - unansweredSince, held_ms: Date.now() - started });
+          }
+          outcome = 'answered';
           if (!carried) report({ way: way.id, carried: true, port: values.remote_port, after_ms: Date.now() - started });
           carried = true;
         });

@@ -19,6 +19,7 @@ import { ago, factsOf, goalComplete, muted, plain, showsOf, tally, when, type Da
 import { Chevron, Detail, Mark, Ring } from './task-marks';
 import { OpenedShows } from './task-shows';
 import { Text } from '../../../ui/show/text/Text';
+import { TitleWithMeta } from '../../../ui/show/title-with-meta/TitleWithMeta';
 
 const INDENT = 22;
 const ROW = 'tl-row min-h-9 py-1.5';
@@ -90,8 +91,7 @@ export function NowView({ data, tree, now, seenBefore }: { data: Data; tree: Tre
         <button type="button" className={ROW} aria-expanded={isOpen} aria-controls={`now-${task.id}`} onClick={() => flip(task.id)}>
           <span className="flex w-[14px] flex-none" />
           <Mark look={look} />
-          <span className="min-w-0 flex-1 break-words text-[14px] leading-6">{plain(task)}</span>
-          {word && <span className="flex-none text-[12px]" style={{ color: word.tone! }}>{word.name}</span>}
+          <TitleWithMeta name={plain(task)} nameClassName="text-[14px]" meta={[word && <Text key="status" as="span" className="text-[12px]" style={{ color: word.tone! }}>{word.name}</Text>]} />
         </button>
         {isOpen && (
           <div style={{ paddingLeft: 46 }}>
@@ -135,11 +135,12 @@ export function NowView({ data, tree, now, seenBefore }: { data: Data; tree: Tre
         <button type="button" className={ROW} aria-expanded={isOpen} aria-controls={`now-${task.id}`} onClick={() => flip(task.id)}>
           <span className="flex w-[14px] flex-none justify-center"><Chevron open={isOpen} /></span>
           <Ring done={steps.done} total={steps.total} complete={goalComplete(own, steps)} />
-          <span className="min-w-0 flex-1 break-words text-[15px] font-semibold leading-6">{plain(task)}</span>
-          {attention && dot(lookOf(attention.id)?.tone)}
           {/* A goal whose steps are all done but whose own row is still open says so: its ring cannot. */}
-          {own && !own.closed && steps.total > 0 && steps.done === steps.total && <span className="flex-none text-[12px]" style={{ color: own.tone ?? muted }}>{own.name}</span>}
-          <span className="w-14 flex-none text-right text-[12px] tabular-nums" style={{ color: muted }}>{steps.done} of {steps.total}</span>
+          <TitleWithMeta name={plain(task)} nameClassName="text-[15px] font-semibold" meta={[
+            attention && dot(lookOf(attention.id)?.tone),
+            own && !own.closed && steps.total > 0 && steps.done === steps.total && <Text key="own" as="span" className="text-[12px]" style={{ color: own.tone ?? muted }}>{own.name}</Text>,
+            <Text key="count" as="span" className="text-[12px] tabular-nums" style={{ color: muted }}>{steps.done} of {steps.total}</Text>,
+          ]} />
         </button>
         {isOpen && <OpenedShows shows={shows.get(task.id) ?? []} />}
         {isOpen && <ul id={`now-${task.id}`} className="m-0 list-none p-0">{children(task.id, 1)}</ul>}

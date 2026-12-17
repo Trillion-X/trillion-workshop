@@ -183,7 +183,7 @@ function fileOnThisComputer(name, what) {
  * { out, seconds, sample_rate, took_seconds, voice: { id, label }, engine, voice_model, produced_by, passed_over, speed }, `speed`
  * being the place's speed from the person's rows for the player to apply (invariant 5).
  */
-export async function sayHere({ text, voice = null, place = null, out, clone_model = null, backend = null, delivery = null }, { settings = speakSettings(), ask = askSpeaker, person = personFromRows({}, settings, { place }), allowFallback = true } = {}) {
+export async function sayHere({ text, voice = null, place = null, out, clone_model = null, backend = null, delivery = null }, { settings = speakSettings(), ask = askSpeaker, person = personFromRows({}, settings, { place }), allowFallback = true, endsOn = hearEnd } = {}) {
   const words = String(text ?? '').trim();
   if (!words) throw said(settings.words.needs_text, {}, 400);
   if (words.length > settings.longest_text) throw said(settings.words.too_long, { most: settings.longest_text }, 400);
@@ -210,7 +210,12 @@ export async function sayHere({ text, voice = null, place = null, out, clone_mod
         ...(contract ? { delivery_contract: contract, delivery: delivery ?? {} } : {}),
       } }, { settings, voice: row.id });
       if (!answer?.ok) throw new Error(answer?.error ?? 'the speech model made no sound');
-      return { out, seconds: answer.seconds, sample_rate: answer.sample_rate, took_seconds: answer.took_seconds, voice: { id: row.id, label: row.label }, engine: engine.id, voice_model: model, produced_by: engine.produced_by, passed_over: passed, speed: person.speed, ...(answer.delivery ? { delivery: answer.delivery } : {}) };
+      // What is said ends with its own last word (settings.ends; speak-with-mlx.py invariant 6), heard by a program of its own.
+      if (settings.ends) {
+        answer.ends = await endsOn({ recording: out, text: words, ...settings.ends }, { settings });
+        if (answer.ends?.cut) answer.seconds = answer.ends.at_seconds;
+      }
+      return { out, seconds: answer.seconds, sample_rate: answer.sample_rate, took_seconds: answer.took_seconds, voice: { id: row.id, label: row.label }, engine: engine.id, voice_model: model, produced_by: engine.produced_by, passed_over: passed, speed: person.speed, ...(answer.delivery ? { delivery: answer.delivery } : {}), ...(answer.ends ? { ends: answer.ends } : {}) };
     } catch (error) {
       passed.push({ voice: row.id, why: String(error?.message ?? error) });
     }
@@ -291,6 +296,42 @@ export async function voices(input = {}, _context, { settings = speakSettings(),
  * loaded once and every later request of the run is only generation. `ask` has askSpeaker's shape; `close` ends the
  * program when the run is done (invariant 6: nothing outlives the run). Requests to one program are answered in order.
  */
+// The one warm program that hears where a made line's last word ends (settings.ends): speak-with-mlx.py `lines` answering
+// `ends` requests, kept apart from any program holding a speech model (its invariant 6: mlx-whisper beside Ming ended the
+// program with a segmentation fault), started at the first line and let go after settings.ends.idle_seconds without one.
+// It never keeps the caller's process alive: its handles are held only while a line waits on it.
+// One kept hearer per program that starts it (the real spawn, or a caller's own).
+const endHearers = new Map();
+/** Cuts the recording where its text's last word ends; answers what was done. A hearing that fails keeps the sound whole and
+ *  says why: a line is never refused for its ending. */
+export async function hearEnd(request, { settings = speakSettings(), spawnProgram = spawn } = {}) {
+  let hearer = endHearers.get(spawnProgram);
+  if (!hearer) {
+    let child = null;
+    const speaker = warmSpeaker({ settings, spawnProgram: (...args) => (child = spawnProgram(...args)) });
+    hearer = { ...speaker, idle: null, hold: on => [child, child?.stdin, child?.stdout].forEach(handle => (on ? handle?.ref?.() : handle?.unref?.())) };
+    endHearers.set(spawnProgram, hearer);
+  }
+  const forget = () => { if (endHearers.get(spawnProgram) === hearer) { endHearers.delete(spawnProgram); hearer.close(); } };
+  clearTimeout(hearer.idle);
+  hearer.hold(true);
+  let late;
+  try {
+    const answer = await Promise.race([hearer.ask({ ends: request }), new Promise((_, reject) => {
+      late = setTimeout(() => reject(new Error(`the ending was not heard within ${settings.ends.most_seconds} s`)), settings.ends.most_seconds * 1000);
+    })]);
+    return answer?.ok ? Object.fromEntries(Object.entries(answer).filter(([key]) => key !== 'ok')) : { cut: false, why: String(answer?.error ?? 'the ending was not heard') };
+  } catch (error) {
+    forget();
+    return { cut: false, why: String(error?.message ?? error) };
+  } finally {
+    clearTimeout(late);
+    hearer.hold(false);
+    hearer.idle = setTimeout(forget, settings.ends.idle_seconds * 1000);
+    hearer.idle.unref();
+  }
+}
+
 export function warmSpeaker({ settings = speakSettings(), python = null, models = null, spawnProgram = null } = {}) {
   const { command, args, row } = speakerCommand(settings, python);
   const child = (spawnProgram ?? spawn)(command, [...args.slice(0, -1), settings.warm.road], { env: speakerEnvironment(row, models), stdio: ['pipe', 'pipe', 'ignore'] });

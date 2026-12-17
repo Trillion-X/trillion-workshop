@@ -83,6 +83,32 @@
         "provenance": { "source": "Made for the person's use case of gestures and gaze from the posts he shared (Fovea eye tracking; a webcam gesture tracker so he need not touch the keyboard), run 1797512995-36292490994000. Models: MediaPipe gesture recognizer and face landmarker with irises (Apache-2.0, Google)." },
         "uses_tools": ["tool:look-at-a-device", "tool:click-on-this-macs-screen"]
       }
+    },
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:teach-the-next-step-from-a-camera",
+        "label": "Say the next step toward a picture from what my camera sees (runs on your computer)",
+        "job": "Watch my work through a camera and tell me the one next thing to change so it looks like the picture I am working toward",
+        "description": "Each masked camera frame is straightened onto the target picture (the request's four corners of the work in the frame, from tool:calibrate-a-camera-frame, or the whole frame), both are cut into the grid of read-data/settings.json teach and compared in CIE Lab, and the cell furthest from the target is said as the next step with its place and the change it needs (lighter, darker, more blue...). A step is said again only when it changes or repeat_seconds pass. In the background; prints one line per step said and an answer with frame-to-step times and peak memory.",
+        "status": "active",
+        "read_only": true,
+        "input_schema": { "type": "object", "required": ["devices", "target"], "properties": {
+          "devices": { "type": "array", "description": "One camera device row { id, kind, sense: camera, ...facts }." },
+          "target": { "type": "string", "description": "The picture the work is heading toward, a file path." },
+          "corners": { "type": "array", "description": "Four [x, y] points of the work in the frame: top-left, top-right, bottom-right, bottom-left." },
+          "seconds": { "type": "number" }, "every_seconds": { "type": "number" } } },
+        "output_schema": { "type": "object", "properties": { "answer": { "type": "object" } } },
+        "invoke": { "kind": "on-your-computer", "repository": "https://github.com/Trillion-X/trillion-workshop", "get_it": ["git clone https://github.com/Trillion-X/trillion-workshop.git", "python3 -m pip install opencv-python numpy"],
+          "run": "python3 -I trillion-workshop/tools/act-on-what-any-device-sees/do-work/teach.py {request_file}",
+          "needs": ["macOS (the resident secret masker uses Apple Vision)", "a camera row the app's camera relay can open", "node on PATH (the masker)"],
+          "say": "Say each step line as it comes (step, cell, gap, match, frame_to_step_ms) and the answer: frames, steps_said, frame_to_step_ms, rss_mb, last_match." },
+        "placements": ["placement:your-computer"],
+        "licence_class": "licence:maker-own",
+        "maker": "maker:act-on-what-any-device-sees",
+        "provenance": { "source": "Made for the person's use case of teaching from a webcam, from the posts he shared, run 1797512983-33194991197000." },
+        "uses_tools": ["tool:look-at-a-device", "tool:calibrate-a-camera-frame"]
+      }
     }
   ]
 }

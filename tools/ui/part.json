@@ -333,6 +333,8 @@
     "show/text/index.ts",
     "show/thread-flow",
     "show/time-ruler/TimeRuler.tsx",
+    "show/title-with-meta/TitleWithMeta.tsx",
+    "show/title-with-meta/index.ts",
     "show/toast/index.ts",
     "show/tooltip/index.ts",
     "show/tooltip/title-tooltips.tsx",

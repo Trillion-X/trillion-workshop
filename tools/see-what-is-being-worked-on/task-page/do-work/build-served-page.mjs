@@ -43,7 +43,7 @@ writeFileSync(join(OUT, 'callback.html'), html.replace(`<title>${TITLE}</title>`
 
 // The utility classes the page's show files use (every word of their source is a candidate, as the workspace build reads
 // them), then the shell's own styles and the shared marks.
-const folders = ['tools/see-what-is-being-worked-on/task-page/show', 'tools/show-any-file-as-itself/show', 'tools/ui/show/segmented-control', 'tools/ui/show/badge', 'tools/ui/show/line-chart'];
+const folders = ['tools/see-what-is-being-worked-on/task-page/show', 'tools/show-any-file-as-itself/show', 'tools/ui/show/segmented-control', 'tools/ui/show/badge', 'tools/ui/show/line-chart', 'tools/ui/show/title-with-meta'];
 const sources = [...folders.flatMap(folder => readdirSync(join(ROOT, folder)).filter(file => /\.(m?[jt]sx?)$/.test(file)).map(file => join(ROOT, folder, file))), join(ROOT, 'tools/ui/show/glass-tokens.ts')];
 const words = new Set(sources.flatMap(file => { const text = readFileSync(file, 'utf8'); return [...(text.match(/[^\s"'`]+/g) ?? []), ...(text.match(/[^\s"`{}]+/g) ?? [])]; }));
 const compiled = await compile('@import "tailwindcss/theme.css" layer(theme);\n@import "tailwindcss/utilities.css" layer(utilities);\n', { base: join(ROOT, 'node_modules/tailwindcss'), onDependency: () => {} });
