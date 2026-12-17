@@ -21,6 +21,10 @@
 //      with the reason, never silently dropped.
 //   4. Writer calls may overlap (`concurrency`); settling runs one row at a time, in the order given, so the same
 //      proposals and judgments always fold into the same lexicon.
+//   5. A proposal is read in the shape `proposalSchema` names before it is settled (`asProposal`): a term entry with no
+//      says is a reused term (the writer is told to leave says empty when it reuses a shown term, and a route that does
+//      not hold the model to the strict schema lets it leave the key out), an entry with no term is no entry, and a
+//      missing list or medium is empty. Settling never reads a field the schema did not promise.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
@@ -63,6 +67,18 @@ export const proposalSchema = {
     from_medium: { type: 'string' },
   },
 };
+// A proposal as `proposalSchema` shapes it, whatever the writer left out (invariant 5).
+const textOf = value => (typeof value === 'string' ? value : '');
+const termsOf = list => (Array.isArray(list) ? list : [])
+  .filter(item => item && typeof item.term === 'string')
+  .map(item => ({ term: item.term, says: textOf(item.says) }));
+export const asProposal = proposed => ({
+  mechanism: termsOf(proposed?.mechanism),
+  operates_on: termsOf(proposed?.operates_on),
+  needs: (Array.isArray(proposed?.needs) ? proposed.needs : []).filter(item => typeof item === 'string'),
+  produces: (Array.isArray(proposed?.produces) ? proposed.produces : []).filter(item => typeof item === 'string'),
+  from_medium: textOf(proposed?.from_medium),
+});
 // The fields a settled row holds besides its id: the proposal's fields, with terms settled and needs tagged.
 export const settledFields = () => proposalSchema.required.filter(key => key !== 'id');
 export const answerSchema ={ type: 'object', additionalProperties: false, required: ['rows'], properties: { rows: { type: 'array', items: proposalSchema } } };
@@ -169,7 +185,8 @@ export function makeSettler({ lexicon, conventions, embed, judge, requireJudgmen
   }
   const termText = item => item.says || item.term;
   // items: [{ id, proposed }] -> { rows: [{ id, mechanism, operates_on, needs, produces, from_medium }], waiting, admitted }
-  return async function settle(items) {
+  return async function settle(given) {
+    const items = given.map(({ id, proposed }) => ({ id, proposed: asProposal(proposed) }));
     const raw = items.flatMap(({ id, proposed }) => fieldsOf.flatMap(([field, vocabulary]) => proposed[field]
       .filter(item => item.term.trim())
       .map(item => ({ id, field, vocabulary, term: item.term.trim(), says: item.says.trim(), from: id }))));
