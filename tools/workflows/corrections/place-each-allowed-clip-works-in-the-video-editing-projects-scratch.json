@@ -1,0 +1,166 @@
+{
+  "name": "place-each-allowed-clip-works-in-the-video-editing-projects-scratch",
+  "recipe": "workflow:place-each-allowed-clip-where-the-site-reads-it",
+  "source_key": "place_each_allowed_clip_works_in_the_video_editing_projects_scratch",
+  "why": "Nine steps kept the clips they fetch, read back and publish in /Users/brianakhtar/.local/state/wf/sessions/clip-placement/clips, a folder of the wf run store that is being retired (~/.local/state/wf is ~/.trillion/otfh/runs). The clips are video work, so their one declared place is the video-editing project (/Users/brianakhtar/dev/video-editing-projects, its repository scratch root .git/scratch); every step now reads and writes /Users/brianakhtar/dev/video-editing-projects/.git/scratch/clip-placement/clips, including the read-a-folder grants beside them. Nothing else in a step changes.",
+  "steps": [
+    {
+      "step": "fetch-clip",
+      "original_step_sha256": "c5138054df42cb274889d22856c973851c7b3e61ff1c7388beb05d8f15c5bc31",
+      "corrected_step_sha256": "6ac3d511451d45fb6a7ea27101562254bbf37509236db279559f1aac2264cf79",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "3"
+          ],
+          "value_before": "/Users/brianakhtar/.local/state/wf/sessions/clip-placement/clips",
+          "value_after": "/Users/brianakhtar/dev/video-editing-projects/.git/scratch/clip-placement/clips"
+        }
+      ]
+    },
+    {
+      "step": "cover",
+      "original_step_sha256": "e6628af33a594ba5c26c673b1fa58ae2b81c8c2a2c4592a1a96791fbb1ef7b34",
+      "corrected_step_sha256": "dcf88b3cdf95ad927468e7b32a02290f78a0c3cb262d12cd4c8b23eb5659d44e",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "4"
+          ],
+          "value_before": "/Users/brianakhtar/.local/state/wf/sessions/clip-placement/clips",
+          "value_after": "/Users/brianakhtar/dev/video-editing-projects/.git/scratch/clip-placement/clips"
+        }
+      ]
+    },
+    {
+      "step": "keep-clip",
+      "original_step_sha256": "32cda0c66ab21c98d2635f759bd6c625e6b620d45464daf273afeb27e55cec2b",
+      "corrected_step_sha256": "256077ecf52e43d4a69e5270f4c7a5860640815fed0b10da7cb15f9242210133",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "computer",
+            "read-a-folder",
+            "folder"
+          ],
+          "value_before": "/Users/brianakhtar/.local/state/wf/sessions/clip-placement/clips",
+          "value_after": "/Users/brianakhtar/dev/video-editing-projects/.git/scratch/clip-placement/clips"
+        }
+      ]
+    },
+    {
+      "step": "keep-cover",
+      "original_step_sha256": "f7423bb7b4aaebe398bc5fafa636c7f9ee49e85aaa7c0a99c28cabb5b5fa68d5",
+      "corrected_step_sha256": "83c7628ce9cec4d72354f2ca1b065e3f8bd51a4669401cc1e56489780031bdd0",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "computer",
+            "read-a-folder",
+            "folder"
+          ],
+          "value_before": "/Users/brianakhtar/.local/state/wf/sessions/clip-placement/clips",
+          "value_after": "/Users/brianakhtar/dev/video-editing-projects/.git/scratch/clip-placement/clips"
+        }
+      ]
+    },
+    {
+      "step": "verify",
+      "original_step_sha256": "90037cdad4b9a59a3d8136903da37f6ae83eecb4f93e20dbf226e702ceadcc9f",
+      "corrected_step_sha256": "e15ced7e0e96717cd239a338b6a94b1f11b7f1cf4b7ab8028bc834dab8d60447",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "1"
+          ],
+          "value_before": "cat >/dev/null\nread_one() { out=\"/Users/brianakhtar/.local/state/wf/sessions/clip-placement/clips/read-back-${1#1f:}\"; printf '{\"cli\":\"%s\",\"invoked\":\"trillion\",\"identity\":\"%s\",\"out\":\"%s\"}' \"/Users/brianakhtar/.trillion/cli/program/command.mjs\" \"$1\" \"$out\" | /opt/homebrew/bin/node /Users/brianakhtar/dev/trillion-workshop/tools/live-namespace/do-work/read-a-whole-file.mjs >/dev/null && /opt/homebrew/bin/b3sum --no-names \"$out\" | cut -c1-64; }\nclip_got=$(read_one \"$4\")\ncover_got=$(read_one \"$5\")\nm=false\nif [ \"1f:$clip_got\" = \"$1\" ] && [ \"1f:$cover_got\" = \"$3\" ] && [ \"$4\" = \"$1\" ] && [ \"$5\" = \"$3\" ]; then m=true; fi\nprintf '{\"match\":%s,\"clip_blake3\":\"%s\",\"cover_blake3\":\"%s\"}\\n' \"$m\" \"$clip_got\" \"$cover_got\"\n",
+          "value_after": "cat >/dev/null\nread_one() { out=\"/Users/brianakhtar/dev/video-editing-projects/.git/scratch/clip-placement/clips/read-back-${1#1f:}\"; printf '{\"cli\":\"%s\",\"invoked\":\"trillion\",\"identity\":\"%s\",\"out\":\"%s\"}' \"/Users/brianakhtar/.trillion/cli/program/command.mjs\" \"$1\" \"$out\" | /opt/homebrew/bin/node /Users/brianakhtar/dev/trillion-workshop/tools/live-namespace/do-work/read-a-whole-file.mjs >/dev/null && /opt/homebrew/bin/b3sum --no-names \"$out\" | cut -c1-64; }\nclip_got=$(read_one \"$4\")\ncover_got=$(read_one \"$5\")\nm=false\nif [ \"1f:$clip_got\" = \"$1\" ] && [ \"1f:$cover_got\" = \"$3\" ] && [ \"$4\" = \"$1\" ] && [ \"$5\" = \"$3\" ]; then m=true; fi\nprintf '{\"match\":%s,\"clip_blake3\":\"%s\",\"cover_blake3\":\"%s\"}\\n' \"$m\" \"$clip_got\" \"$cover_got\"\n"
+        }
+      ]
+    },
+    {
+      "step": "put-public-clip",
+      "original_step_sha256": "baba35eac36699c10b254db7827544ea15425d8ab5803926c811557e63e03294",
+      "corrected_step_sha256": "1deb7470d23c71d04effc6ea3a90fc52a4f4a470e32e624e24319413a9215231",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "computer",
+            "read-a-folder",
+            "folder"
+          ],
+          "value_before": "/Users/brianakhtar/.local/state/wf/sessions/clip-placement/clips",
+          "value_after": "/Users/brianakhtar/dev/video-editing-projects/.git/scratch/clip-placement/clips"
+        }
+      ]
+    },
+    {
+      "step": "put-public-still",
+      "original_step_sha256": "d849868a03a90a7b6904fb7f2860ca4a5c9a976959f3f087e6011a547159a413",
+      "corrected_step_sha256": "a6a8cf244f1b600a679b4998b0c08ce8f6b62488a24287cc235282f4587ecd1b",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "computer",
+            "read-a-folder",
+            "folder"
+          ],
+          "value_before": "/Users/brianakhtar/.local/state/wf/sessions/clip-placement/clips",
+          "value_after": "/Users/brianakhtar/dev/video-editing-projects/.git/scratch/clip-placement/clips"
+        }
+      ]
+    },
+    {
+      "step": "put-public-second-still",
+      "original_step_sha256": "3d12711fe0b0566e35c795a942691a7c0d3571d1dbd7339b8e6cee2d317b9209",
+      "corrected_step_sha256": "90b964ac565c4c55a7871384503ba1ea010b33e410b7417dcb3e379d609b3af0",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "computer",
+            "read-a-folder",
+            "folder"
+          ],
+          "value_before": "/Users/brianakhtar/.local/state/wf/sessions/clip-placement/clips",
+          "value_after": "/Users/brianakhtar/dev/video-editing-projects/.git/scratch/clip-placement/clips"
+        }
+      ]
+    },
+    {
+      "step": "public-read",
+      "original_step_sha256": "a0831771d752be5a834a4188460afacf97666f4853b5c5298481826df73040b1",
+      "corrected_step_sha256": "97cc761768ca49584c38e5fda8751e6251314b6ef5c4e7156b7740f1048b1019",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "3"
+          ],
+          "value_before": "/Users/brianakhtar/.local/state/wf/sessions/clip-placement/clips",
+          "value_after": "/Users/brianakhtar/dev/video-editing-projects/.git/scratch/clip-placement/clips"
+        }
+      ]
+    }
+  ]
+}
