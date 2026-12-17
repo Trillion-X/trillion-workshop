@@ -5379,7 +5379,8 @@
   {
    "packages": [
     "yunet-face-model",
-    "sface-face-model"
+    "sface-face-model",
+    "yolo11n-person-model"
    ],
    "at": "/opt/models/faces"
   },
@@ -5552,7 +5553,8 @@
   {
    "packages": [
     "yunet-face-model",
-    "sface-face-model"
+    "sface-face-model",
+    "yolo11n-person-model"
    ],
    "at": "/opt/models/faces"
   },
@@ -70749,7 +70751,9 @@
   {
    "package": "use-your-tools-from-a-shell",
    "paths": [
-    "do-work/local-state-transaction.mjs"
+    "do-work/local-state-transaction.mjs",
+    "do-work/packs/tools/use-your-tools-from-a-shell/read-data/support-folder.json",
+    "do-work/packs/tools/use-your-tools-from-a-shell/read-data/support-folder.mjs"
    ],
    "at": "/opt/use-your-tools-from-a-shell"
   }

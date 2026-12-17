@@ -5341,6 +5341,14 @@
           }
          }
         },
+        "people": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "people_blurred": {
+         "type": "integer",
+         "minimum": 0
+        },
         "picture_bytes": {
          "type": "integer",
          "minimum": 1
@@ -5402,7 +5410,8 @@
        {
         "packages": [
          "yunet-face-model",
-         "sface-face-model"
+         "sface-face-model",
+         "yolo11n-person-model"
         ],
         "at": "/opt/models/faces"
        },
@@ -5525,7 +5534,7 @@
     "verify": [
      {
       "kind": "needs-a-machine",
-      "requires": "a computer with the face-model files (YuNet face_detection_yunet_2023mar.onnx and SFace face_recognition_sface_2021dec.onnx) laid in models/faces, numpy, onnxruntime and Pillow in a Python 3 environment (the default test environment is not set up here), and a real picture of faces in the person's files with a clear picture of each agreed person: a stand-in program would not run the detector or recognizer the answer is about",
+      "requires": "a computer with the face-model files (YuNet face_detection_yunet_2023mar.onnx, SFace face_recognition_sface_2021dec.onnx, and the person detector yolo11n.onnx) laid in models/faces, numpy, onnxruntime and Pillow in a Python 3 environment (the default test environment is not set up here), and a real picture of faces in the person's files with a clear picture of each agreed person: a stand-in program would not run the detector or recognizer the answer is about",
       "proved_on": null
      },
      {
@@ -5726,6 +5735,10 @@
          "type": "integer",
          "minimum": 0
         },
+        "people_blurred_frames": {
+         "type": "integer",
+         "minimum": 0
+        },
         "blurred_spans": {
          "type": "array",
          "items": {
@@ -5792,7 +5805,8 @@
        {
         "packages": [
          "yunet-face-model",
-         "sface-face-model"
+         "sface-face-model",
+         "yolo11n-person-model"
         ],
         "at": "/opt/models/faces"
        },
@@ -5928,7 +5942,7 @@
     "verify": [
      {
       "kind": "needs-a-machine",
-      "requires": "a computer with the face-model files (YuNet face_detection_yunet_2023mar.onnx and SFace face_recognition_sface_2021dec.onnx) laid in models/faces and the CAM++ voice model in models/campplus-voice, numpy, onnxruntime and Pillow in a Python 3 environment (the default test environment is not set up here), ffmpeg and ffprobe, and a real video in the person's files whose faces and voices the models can tell apart: a stand-in program would not run the detector or recognizer the answer is about",
+      "requires": "a computer with the face-model files (YuNet face_detection_yunet_2023mar.onnx, SFace face_recognition_sface_2021dec.onnx, and the person detector yolo11n.onnx) laid in models/faces and the CAM++ voice model in models/campplus-voice, numpy, onnxruntime and Pillow in a Python 3 environment (the default test environment is not set up here), ffmpeg and ffprobe, and a real video in the person's files whose faces and voices the models can tell apart: a stand-in program would not run the detector or recognizer the answer is about",
       "proved_on": null
      },
      {

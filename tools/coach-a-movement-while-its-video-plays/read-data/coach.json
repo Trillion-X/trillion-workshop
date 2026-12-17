@@ -1,0 +1,90 @@
+{
+  "_what": "How do-work/coach-while-it-plays.py coaches a movement while its video plays. Every value here is DATA the runner reads; a person's own run may hand a file of the same shape with --settings, and any key it gives replaces the one here. pose: the decode height the pose model reads and its device (the checkpoint is the caller's, a path or its kept model_weight row). swing: track-and-compare-movement swing_contact.contact_of_track's thresholds (min_speed_per_s is body heights a second, handed on as body heights a frame of each video, since the same swing moves further a frame at 24 fps than at 30; min_arc 0.5 because a front-45 camera shortens the sweep: the labelled Federer forehand 1f:2c598b4a (Forehand Front 45 View, clay 2019, Sub_01) sweeps 0.54-0.56 body heights, Dec 17 2026 7:3x AM CST), the trailing slice it reads after every posed frame (window_s), how many posed frames after contact it waits before it counts the swing (confirm_frames), how far before contact the measured window starts (before_s) and the least time between two cued swings (cooldown_s). channels: the swing_state channels cued live; each is measured over [contact - before_s, contact + confirm_frames], so only channels that are complete by then are listed (the after-contact channels recovery, swing_arc and leg_finish are not). phase names the part of the swing a channel is about, and measures says in words what its number is and which way is larger (swing_state: joint_angle is the angle itself, so a smaller knee angle is a deeper bend), so the words follow the number. words: the coach's words for each channel and direction are written once by the local model named here from this persona, one sentence, and kept by BLAKE3 identity in the cue bank. voice: the person's voice row handed to tool:generate-speech say-lines.mjs (Ming-3.0-TTS Tiny, MIT; grade_rule:one-voice-model-is-ming-tiny-with-sound-tags). recording: how loud the video's own sound is under the cues in the recording.",
+  "pose": {
+    "height": 480,
+    "device": "mps"
+  },
+  "swing": {
+    "min_speed_per_s": 7.5,
+    "min_arc": 0.5,
+    "window_s": 1.5,
+    "confirm_frames": 3,
+    "before_s": 1,
+    "cooldown_s": 1.5
+  },
+  "channels": [
+    {
+      "name": "approach",
+      "op": "com_travel",
+      "args": {
+        "frm": "start",
+        "to": "contact"
+      },
+      "tol": 0.25,
+      "label": "running to the ball",
+      "phase": "the run to the ball",
+      "measures": "how far the body travelled toward the ball in the second before contact (larger means the student rushed in farther than the reference and should ease the run so the body is set before the hit; smaller means the student arrived short and should run through the ball more)"
+    },
+    {
+      "name": "stance_width",
+      "op": "pair_separation_x",
+      "args": {
+        "a": "l_ankle",
+        "b": "r_ankle"
+      },
+      "tol": 0.12,
+      "label": "stance width",
+      "phase": "the set-up",
+      "measures": "how far apart the feet are at contact (larger means a wider stance)"
+    },
+    {
+      "name": "knee_bend",
+      "op": "joint_angle",
+      "args": {
+        "a": "active_hip",
+        "b": "active_knee",
+        "c": "active_ankle"
+      },
+      "tol": 0.08,
+      "label": "knee bend/load",
+      "phase": "the load",
+      "measures": "the angle at the front knee at contact (larger means a straighter leg, smaller means a deeper knee bend)"
+    },
+    {
+      "name": "contact_height",
+      "op": "joint_height",
+      "args": {
+        "joint": "effector"
+      },
+      "tol": 0.12,
+      "label": "contact height",
+      "phase": "contact",
+      "measures": "how high the hitting hand is above the feet at contact (larger means a higher contact)"
+    }
+  ],
+  "words": {
+    "model": "qwen2.5:14b-instruct",
+    "persona": "You are a calm tennis coach speaking to your student right after a forehand. You say one short sentence, at most fourteen words, in plain spoken English, telling the student one thing to do on the next ball. You never use numbers, jargon or the reference player's name.",
+    "ask": "Phase of the swing: {phase}. What was measured: {measures}. Compared with the reference player, this number was {direction} for the student. Say the one sentence.",
+    "directions": {
+      "more": "larger than the reference",
+      "less": "smaller than the reference",
+      "match": "within the reference's range on every measure"
+    }
+  },
+  "voice": {
+    "voice": "own-muxo8f9s",
+    "place": "said-out-loud",
+    "places": [
+      {
+        "id": "said-out-loud",
+        "values": {
+          "speed": 0.8
+        }
+      }
+    ]
+  },
+  "recording": {
+    "video_sound_volume": 0.3
+  }
+}

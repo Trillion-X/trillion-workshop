@@ -1,6 +1,8 @@
 {
-  "_what": "How blur-faces-not-agreed finds faces. score: a detection below this is not a face (YuNet's own default is 0.6, too strict for small or far faces in a tall frame). tile and stride: the frame is also searched in tile x tile windows, stride apart, because the detector reads one 640-pixel picture and a face is too small to find in a 886 x 1920 frame scaled to it. A window is searched at its own size, not scaled down.",
+  "_what": "How blur-faces-not-agreed finds faces. score: a detection below this is not a face (YuNet's own default is 0.6, too strict for small or far faces in a tall frame). tile and stride: the frame is also searched in tile x tile windows, stride apart, because the detector reads one 640-pixel picture and a face is too small to find in a 886 x 1920 frame scaled to it. A window is searched at its own size, not scaled down. person_score and person_tile: a person (yolo11n, any body, turned away or hooded) below person_score is not a person (the framing step's movement_reader reads conf 0.2); a frame larger than person_tile is also searched in person_tile windows, each scaled to the detector's 640 pixels, so a far person is found.",
   "score": 0.4,
+  "person_score": 0.2,
+  "person_tile": 1280,
   "tile": 640,
   "stride": 480
 }

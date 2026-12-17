@@ -4,7 +4,7 @@
 // Writes the files this program carries from their owners (command.json `packs.files`): each owner's bytes, unchanged, to
 // the place the program imports them from. Run it after an owner's file changes; nothing here is copied by hand. It is
 // not an install file: the installed command only reads the packed bytes.
-import { copyFileSync, mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import settings from './command.json' with { type: 'json' };
@@ -12,12 +12,21 @@ import settings from './command.json' with { type: 'json' };
 const HERE = dirname(fileURLToPath(import.meta.url));
 const TOOLS = join(HERE, '..', '..');
 
-/** Copies every packed file from its owner; answers the packed paths written. */
+/** Copies every packed file from its owner; answers the packed paths. A packed file already holding its owner's bytes is not
+ *  written, and a changed one is put in place by rename, so a program importing it meanwhile reads the old bytes or the new,
+ *  never a half-written file (Dec 17 2026 9:24 AM CST: a test importing the packed support-folder.json read it empty while
+ *  another test packed again). */
 export function packFromOwners({ rules = settings, tools = TOOLS, here = HERE } = {}) {
   return rules.packs.files.map(row => {
-    const to = join(here, row.packed);
-    mkdirSync(dirname(to), { recursive: true });
-    copyFileSync(join(tools, row.owner), to);
+    const to = join(here, row.packed), bytes = readFileSync(join(tools, row.owner));
+    let held = null;
+    try { held = readFileSync(to); } catch { /* not packed yet */ }
+    if (held === null || !held.equals(bytes)) {
+      mkdirSync(dirname(to), { recursive: true });
+      const next = `${to}.${process.pid}.new`;
+      writeFileSync(next, bytes);
+      renameSync(next, to);
+    }
     return to;
   });
 }

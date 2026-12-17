@@ -35,7 +35,7 @@ def real_decisions(source=SOURCE):
     last = next(i for i, node in enumerate(loop.body) if isinstance(node, ast.Assign)
                 and any(isinstance(target, ast.Name) and target.id == 'masked_people'
                         for target in node.targets))
-    helpers = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in ('iou', 'blur', 'nms')]
+    helpers = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in ('iou', 'blur', 'nms', 'people_to_blur')]
     constants = [node for node in tree.body if isinstance(node, ast.Assign) and
                  any(isinstance(target, ast.Name) and target.id in ('KEEP_BLURRED_FRAMES', 'RECOGNIZE_EVERY', 'NMS_IOU', 'SAME_FACE_IOU')
                      for target in node.targets)]
@@ -44,12 +44,23 @@ def real_decisions(source=SOURCE):
     return compile(ast.Module(loop.body[first:last], []), str(source), 'exec'), namespace
 
 
+class SeenPeople:
+    """The person detector double: the people the test says the frame holds."""
+    def __init__(self, owner):
+        self.owner = owner
+
+    def find(self, frame):
+        return self.owner.seen_people
+
+
 class FaceDecisions:
     def __init__(self, agreed=True, detection_dtype=float):
         self.code, self.namespace = real_decisions()
         self.detection_dtype = detection_dtype
         self.calls = []
         self.detections = []
+        self.seen_people = np.zeros((0, 5))
+        self.namespace.update(people=SeenPeople(self), ghosts=[], people_blurred=0)
         self.namespace.update(faces=self, tracks=[], frames=0, next_id=0, seen_ids=set(),
                               blurred_ids=set(), kept_ids=set(), match=.363,
                               agreed=np.array([[1., 0.]]) if agreed else np.zeros((0, 2)))
@@ -523,11 +534,12 @@ class PictureDecisions:
     def __init__(self, detections, agreed=True, altered_embedding=(1., 0.)):
         tree = ast.parse(SOURCE.read_text())
         nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef)
-                 and node.name in ('blur', 'blur_one_picture', 'main_picture')]
+                 and node.name in ('blur', 'blur_one_picture', 'main_picture', 'people_to_blur')]
         self.namespace = {'np': np, 'Image': Image, 'ImageFilter': ImageFilter,
                           'os': os, 'json': json, 'sys': sys}
         exec(compile(ast.Module(nodes, []), str(SOURCE), 'exec'), self.namespace)
         self.original = np.random.default_rng(9).integers(0, 256, (84, 96, 3), dtype=np.uint8)
+        self.seen_people = np.zeros((0, 5))  # no person box: these still tests are about faces
         self.finder = real_finder()
         rows = np.array([row for row, _ in detections], dtype=np.float32).reshape(-1, 15)
         self.finder.detect = lambda rgb: rows.copy()
@@ -559,8 +571,8 @@ class PictureDecisions:
                 return [np.array([pristine.get(key, altered_embedding)], dtype=np.float32)]
 
         self.finder.recognizer = ByteDependentRecognizer()
-        self.namespace.update(Faces=lambda *_: self.finder,
-                              MODELS={'detector': 'explicit-double', 'recognizer': 'explicit-double'},
+        self.namespace.update(Faces=lambda *_: self.finder, People=lambda *_: SeenPeople(self),
+                              MODELS={'detector': 'explicit-double', 'recognizer': 'explicit-double', 'people': 'explicit-double'},
                               agreed_prints=lambda *_: (np.array([[1., 0.]]) if agreed else np.zeros((0, 2)), []))
         self.agreed = agreed
 

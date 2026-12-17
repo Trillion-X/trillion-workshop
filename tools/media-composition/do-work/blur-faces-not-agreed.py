@@ -9,8 +9,15 @@ Faces are found in every frame with YuNet (OpenCV Zoo, MIT) and recognized with 
 ONNX through onnxruntime, so the container needs no OpenCV. A face is kept only when it matches one of the agreed
 pictures closely enough (cosine similarity at least `match`, 0.363 by default, the SFace threshold); anything less is
 blurred, so an unknown or uncertain face is never shown. Every detected face needs a fresh match in that frame; a prior match never authorizes another face at the same
-position. A tracked face without a fresh detection stays blurred at its last position for a few frames. This is not
-full coverage of undetected people; use the existing person masks or reviewed unknown spans for that coverage.
+position. A tracked face without a fresh detection stays blurred at its last position for a few frames.
+
+People are found in every frame too, by their bodies and not their faces: yolo11n (Ultralytics release v8.3.0, COCO class 0,
+the detector the framing step's movement_reader reads; ONNX through onnxruntime, pinned as yolo11n-person-model). Every
+person box with no agreed face inside it is blurred whole, so a person turned away, hooded or too far for a face is hidden
+too, and a person missed for a frame stays blurred where last seen for a few frames. An agreed face stays shown even where
+another person's box covers it. A frame larger than 1280 pixels is also searched in 1280-pixel windows (blur-detection.json
+person_tile) so a far person is found. A person the detector still misses is not covered; use the existing person masks or
+reviewed unknown spans for that.
 
 Voices are told apart with the CAM++ voice model the container already holds (find-recurring-voices.py): speech
 (webrtcvad) is compared with the agreed recordings in 1.5 s windows every half second, and each half second whose
@@ -28,9 +35,9 @@ Reads the tool's input as one JSON object on stdin:
   person_tracks  optional [{result, mask}]: the existing selected-object tracker's bound result.json and mask.mkv;
                  every supplied mask is blurred in full, regardless of face recognition. Missing/empty masks or a
                  different source, frame grid or geometry are refused before writing output. This grants no consent.
-  out, models    optional, for running it by hand: where to write the copy and { detector, recognizer, voice } model paths
+  out, models    optional, for running it by hand: where to write the copy and { detector, recognizer, people, voice } model paths
 Writes the copy to OUT (the tool's output) unless `out` says otherwise.
-Prints one JSON line, { result: { frames, seconds, width, height, faces, blurred, kept,
+Prints one JSON line, { result: { frames, seconds, width, height, faces, blurred, kept, people_blurred_frames,
 agreed_faces, pictures_without_a_face, agreed_voices, silenced, silenced_seconds, video_bytes } }, which the tool keeps as its result.
 
 --picture: one still picture in (`picture` in place of `video`), the same picture out (main_picture).
@@ -68,7 +75,9 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'out', 'blu
 # The models sit beside the tools folder (the run's /opt/models/faces, which a program reaches from its own file, not by the path itself).
 MODEL_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'models', 'faces')
 PICTURE_OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'out', 'blurred.jpg')  # the still-picture row's output
-MODELS = {'detector': os.path.join(MODEL_FOLDER, 'face_detection_yunet_2023mar.onnx'), 'recognizer': os.path.join(MODEL_FOLDER, 'face_recognition_sface_2021dec.onnx')}
+MODELS = {'detector': os.path.join(MODEL_FOLDER, 'face_detection_yunet_2023mar.onnx'), 'recognizer': os.path.join(MODEL_FOLDER, 'face_recognition_sface_2021dec.onnx'),
+          'people': os.path.join(MODEL_FOLDER, 'yolo11n.onnx')}
+PERSON_NMS = 0.5                 # person boxes overlapping this much are one person
 TEMPLATE = np.array([[38.2946, 51.6963], [73.5318, 51.5014], [56.0252, 71.7366], [41.5493, 92.3655], [70.7299, 92.2041]], dtype=np.float64)
 
 
@@ -139,6 +148,57 @@ class Faces:
         blob = np.asarray(aligned, dtype=np.float32).transpose(2, 0, 1)[None]  # SFace reads RGB, 0..255
         vector = self.recognizer.run(None, {'data': blob})[0][0]
         return vector / (np.linalg.norm(vector) or 1.0)
+
+
+class People:
+    """Every person in a picture, found or not found by their face: yolo11n (Ultralytics release v8.3.0, COCO class 0, the detector the
+    framing step's movement_reader reads) through onnxruntime. A person turned away, hooded or too far for a face is still a person,
+    so every person box without an agreed face in it is blurred whole (people_to_blur)."""
+    def __init__(self, model):
+        self.session = ort.InferenceSession(model, providers=['CPUExecutionProvider'])
+        self.input = self.session.get_inputs()[0].name
+        self.score = DETECTION['person_score']
+
+    def find(self, rgb):
+        """Person boxes in an RGB picture (H, W, 3 uint8): rows of [x1, y1, x2, y2, score], in the picture's own pixels. The whole
+        picture is searched, then every tile window of it magnified to the model's size, so a far person too small in one scaled
+        picture is found."""
+        height, width = rgb.shape[:2]
+        found = [self.detect(rgb)]
+        tile = DETECTION['person_tile']
+        if max(height, width) > tile:
+            for top in starts(height, tile, tile // 2):
+                for left in starts(width, tile, tile // 2):
+                    part = self.detect(rgb[top:top + tile, left:left + tile])
+                    part[:, [0, 2]] += left
+                    part[:, [1, 3]] += top
+                    found.append(part)
+        people = np.concatenate(found)
+        return people[nms(people[:, :4], people[:, 4], PERSON_NMS)] if len(people) else people
+
+    def detect(self, rgb):
+        """Person boxes in one picture, in its own coordinates (the rows of find)."""
+        height, width = rgb.shape[:2]
+        scale = SIDE / max(height, width)
+        wide, high = max(1, round(width * scale)), max(1, round(height * scale))
+        board = np.full((SIDE, SIDE, 3), 114, dtype=np.float32)  # the model's own grey letterbox
+        board[:high, :wide] = np.asarray(Image.fromarray(rgb).resize((wide, high), Image.BILINEAR)) / 255.0
+        found = self.session.run(None, {self.input: board.transpose(2, 0, 1)[None]})[0][0]  # (4 + 80 classes, 8400 cells)
+        score = found[4]  # class 0, person
+        pick = score >= self.score
+        if not pick.any():
+            return np.zeros((0, 5), dtype=np.float32)
+        cx, cy, w, h = found[0][pick], found[1][pick], found[2][pick], found[3][pick]
+        boxes = np.column_stack([cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2]) / scale
+        boxes[:, [0, 2]] = boxes[:, [0, 2]].clip(0, width)
+        boxes[:, [1, 3]] = boxes[:, [1, 3]].clip(0, height)
+        return np.column_stack([boxes, score[pick]])
+
+
+def people_to_blur(people, kept_faces):
+    """The person boxes to blur: each one with no agreed face's centre inside it. An agreed face is shown; its person is shown with it."""
+    centres = [((face[0] + face[2]) / 2, (face[1] + face[3]) / 2) for face in kept_faces]
+    return [p[:4] for p in people if not any(p[0] <= x <= p[2] and p[1] <= y <= p[3] for x, y in centres)]
 
 
 def starts(length, size, stride):
@@ -704,6 +764,7 @@ def main():
     audio_channels = sound_channels(selected_audio)
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     faces = Faces(models['detector'], models['recognizer'])
+    people = People(models['people'])
     match = float(asked.get('match') or 0.363)
 
     agreed, without = agreed_prints(faces, asked.get('agreed') or [])
@@ -755,6 +816,7 @@ def main():
     tracks = []  # each: box, kept (fresh agreement), last frame seen, id
     seen_ids, blurred_ids, kept_ids = set(), set(), set()
     frames, next_id = 0, 0
+    ghosts, people_blurred = [], 0  # person boxes blurred now or held after a missed frame; frames that had one
     # Spans find-who saw a person unknown in: the whole picture is blurred through them, faces found or not, so a person the
     # detector misses is never shown. A frame counts as blurred when it has a blurred face or sits in one of these spans.
     unknown = [(float(first), float(last)) for first, last in asked.get('unknown_spans') or []]
@@ -779,11 +841,30 @@ def main():
                 track['box'], track['seen'] = box, frames
                 # Overlapping positions keep tracking continuity, never somebody else's agreement.
                 track['kept'] = bool(len(agreed)) and float((agreed @ faces.print_of(frame, face)).max()) >= match
+            seen_people, original = people.find(frame), frame.copy()
             tracks = [track for track in tracks if frames - track['seen'] <= KEEP_BLURRED_FRAMES]
             for track in tracks:
                 # Missing current evidence cannot retain a previous frame's permission to show a face.
                 if track['seen'] != frames:
                     track['kept'] = False
+            # Every person without an agreed face is blurred whole, and one missed for a frame stays blurred where last seen, as a face does.
+            # An agreed face is put back before the faces not agreed are blurred, so a person's box never hides it and it never shows another face.
+            kept_boxes = [track['box'] for track in tracks if track['kept']]
+            hidden = people_to_blur(seen_people, kept_boxes)
+            for box in hidden:
+                held = max((g for g in ghosts if g['seen'] != frames), key=lambda g: iou(g['box'], box), default=None)
+                if held is None or iou(held['box'], box) < 0.3:
+                    held = {}
+                    ghosts.append(held)
+                held['box'], held['seen'] = box, frames
+            ghosts = [g for g in ghosts if g['seen'] == frames or (frames - g['seen'] <= KEEP_BLURRED_FRAMES
+                      and not any(iou(g['box'], p[:4]) >= 0.3 for p in seen_people))]
+            for ghost in ghosts:
+                blur(frame, ghost['box'])
+            for x1, y1, x2, y2 in kept_boxes:
+                frame[int(y1):int(y2), int(x1):int(x2)] = original[int(y1):int(y2), int(x1):int(x2)]
+            people_blurred += bool(ghosts)
+            for track in tracks:
                 seen_ids.add(track['id'])
                 if track['kept']:
                     kept_ids.add(track['id'])
@@ -795,7 +876,7 @@ def main():
             whole = any(first <= at <= last for first, last in unknown)
             if whole:
                 blur(frame, [0, 0, width, height])
-            if whole or masked_people or any(not track['kept'] for track in tracks):
+            if whole or masked_people or ghosts or any(not track['kept'] for track in tracks):
                 blurred_at.append(at)
             writer.stdin.write(frame.tobytes())
             frames += 1
@@ -844,6 +925,7 @@ def main():
         'blurred_spans': spans_of(blurred_at, 1 / fps), 'unknown_spans': [[first, last] for first, last in unknown],
         'person_tracks': len(person_tracks.items) if person_tracks else 0,
         'masked_person_frames': person_tracks.applied if person_tracks else 0,
+        'people_blurred_frames': people_blurred,
     }}))
 
 
@@ -861,19 +943,30 @@ def agreed_prints(faces, paths):
     return (np.array(agreed) if agreed else np.zeros((0, 128))), without
 
 
-def blur_one_picture(faces, agreed, without, match, asked, out):
-    """One picture in, one picture out: every face not agreed is blurred, and the whole picture is blurred when find-who saw
-    an unknown person in it (a still's one span covers 0 to 0). Answers the result the picture row declares."""
+def blur_one_picture(faces, people, agreed, without, match, asked, out):
+    """One picture in, one picture out: every face not agreed is blurred, every person without an agreed face is blurred whole, and the
+    whole picture is blurred when find-who saw an unknown person in it (a still's one span covers 0 to 0). Answers the result the
+    picture row declares."""
     original = np.asarray(Image.open(asked['picture']).convert('RGB'))
     picture = original.copy()  # Earlier masks must never change another face's recognition input.
     height, width = picture.shape[:2]
     found = faces.find(original)
     kept = blurred = 0
+    kept_faces, unknown_faces = [], []
     for face in found:
         if len(agreed) and float((agreed @ faces.print_of(original, face)).max()) >= match:
             kept += 1
-            continue
-        blur(picture, face[:4])
+            kept_faces.append(face[:4])
+        else:
+            unknown_faces.append(face[:4])
+    seen = people.find(original)
+    hidden = people_to_blur(seen, kept_faces)
+    for box in hidden:
+        blur(picture, box)
+    for x1, y1, x2, y2 in kept_faces:  # an agreed face is put back before the faces not agreed are blurred
+        picture[int(y1):int(y2), int(x1):int(x2)] = original[int(y1):int(y2), int(x1):int(x2)]
+    for box in unknown_faces:
+        blur(picture, box)
         blurred += 1
     unknown = bool(asked.get('unknown_spans'))
     if unknown:
@@ -882,8 +975,9 @@ def blur_one_picture(faces, agreed, without, match, asked, out):
     Image.fromarray(picture).save(out, quality=95)
     return {
         'width': width, 'height': height, 'faces': len(found), 'blurred': blurred, 'kept': kept,
+        'people': len(seen), 'people_blurred': len(hidden),
         'agreed_faces': int(len(agreed)), 'pictures_without_a_face': without,
-        'blurred_spans': [[0, 0]] if (blurred or unknown) else [], 'unknown_spans': [[0, 0]] if unknown else [],
+        'blurred_spans': [[0, 0]] if (blurred or hidden or unknown) else [], 'unknown_spans': [[0, 0]] if unknown else [],
         'picture_bytes': os.path.getsize(out),
     }
 
@@ -894,8 +988,9 @@ def main_picture():
     asked = json.load(sys.stdin)
     models = {**MODELS, **(asked.get('models') or {})}
     faces = Faces(models['detector'], models['recognizer'])
+    people = People(models['people'])
     agreed, without = agreed_prints(faces, asked.get('agreed') or [])
-    print(json.dumps({'result': blur_one_picture(faces, agreed, without, float(asked.get('match') or 0.363), asked, asked.get('out') or PICTURE_OUT)}))
+    print(json.dumps({'result': blur_one_picture(faces, people, agreed, without, float(asked.get('match') or 0.363), asked, asked.get('out') or PICTURE_OUT)}))
 
 
 def main_frames():
@@ -903,7 +998,7 @@ def main_frames():
     picture row's input: picture, out, agreed, match, unknown_spans, and models on the first line only), and each answer is
     one line, { result } as the picture row declares plus ms, or { error } for that frame alone, which the caller turns
     into no frame. The agreed pictures' prints are made once for each set of agreed pictures, not once per frame."""
-    faces = prints = None
+    faces = people = prints = None
     for line in sys.stdin:
         if not line.strip():
             continue
@@ -913,10 +1008,11 @@ def main_frames():
             if faces is None:
                 models = {**MODELS, **(asked.get('models') or {})}
                 faces = Faces(models['detector'], models['recognizer'])
+                people = People(models['people'])
             agreed_paths = tuple(asked.get('agreed') or [])
             if prints is None or prints[0] != agreed_paths:
                 prints = (agreed_paths, *agreed_prints(faces, list(agreed_paths)))
-            result = blur_one_picture(faces, prints[1], prints[2], float(asked.get('match') or 0.363), asked, asked['out'])
+            result = blur_one_picture(faces, people, prints[1], prints[2], float(asked.get('match') or 0.363), asked, asked['out'])
             answer = {'result': {**result, 'ms': round((time.perf_counter() - started) * 1000, 1)}}
         except Exception as error:  # one frame's failure is that frame's answer; the frame is never passed on unblurred
             answer = {'error': f'{type(error).__name__}: {error}'}

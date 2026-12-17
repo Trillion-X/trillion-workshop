@@ -62,6 +62,15 @@ class EmptyFaces:
         return np.empty((0, 15))
 
 
+class EmptyPeople:
+    """No person is detected: the masks given as person_tracks are the only person source in these tests."""
+    def __init__(self, *args):
+        pass
+
+    def find(self, frame):
+        return np.empty((0, 5))
+
+
 @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe') and shutil.which('node'),
                      'ffmpeg, ffprobe and node required')
 class PersonTrackTests(unittest.TestCase):
@@ -123,6 +132,7 @@ class PersonTrackTests(unittest.TestCase):
         request = {'video': str(self.source), 'out': str(self.output), 'person_tracks': self.entries(), **extra}
         answer = io.StringIO()
         with mock.patch.object(self.tool, 'Faces', EmptyFaces), \
+                mock.patch.object(self.tool, "People", EmptyPeople), \
                 mock.patch.object(self.tool, 'silenced_stretches', return_value=([], 0)), \
                 mock.patch.object(sys, 'stdin', io.StringIO(json.dumps(request))), \
                 contextlib.redirect_stdout(answer):

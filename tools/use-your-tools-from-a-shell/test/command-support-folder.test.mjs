@@ -205,3 +205,38 @@ test('with no older folder, or a link that is not this command\'s, nothing is mo
   assert.equal(row.link, undefined);
   assert.equal(readFileSync(join(person, '.local/bin/acmeco'), 'utf8'), 'someone else\'s file');
 });
+
+test('the resolver has one source: support-folder.mjs and its json import only node and each other, and the command keeps no copy', () => {
+  const source = readFileSync(new URL('../read-data/support-folder.mjs', import.meta.url), 'utf8');
+  const imported = [...source.matchAll(/^import .* from '([^']+)'/gm)].map(match => match[1]);
+  assert.deepEqual(imported.filter(name => !name.startsWith('node:')), ['./support-folder.json']);
+  const own = JSON.parse(readFileSync(new URL('../do-work/command.json', import.meta.url), 'utf8'));
+  for (const name of ['support', 'state_folder', 'site_file', 'key_file']) assert.equal(Object.hasOwn(own, name), false, `command.json keeps no ${name}`);
+  const command = readFileSync(new URL('../do-work/command.mjs', import.meta.url), 'utf8');
+  for (const name of ['supportWay', 'supportWays', 'NAME_PATTERNS', 'namePattern', 'named', 'fill', 'homePath']) {
+    assert.equal(new RegExp(`^(export )?const ${name} =`, 'm').test(command), false, `command.mjs defines no top-level ${name}`);
+  }
+  for (const [packed, owner] of [['packs/tools/use-your-tools-from-a-shell/read-data/support-folder.mjs', 'support-folder.mjs'], ['packs/tools/use-your-tools-from-a-shell/read-data/support-folder.json', 'support-folder.json']]) {
+    assert.equal(readFileSync(new URL(`../do-work/${packed}`, import.meta.url), 'utf8'), readFileSync(new URL(`../read-data/${owner}`, import.meta.url), 'utf8'), `${packed} is its owner's bytes`);
+  }
+});
+
+test('a copy of the two files in another tool finds the installed site by itself, on macOS by its site name, with a space in the path', t => {
+  const person = home(t);
+  const tool = join(person, 'another-tool/read-data');
+  mkdirSync(tool, { recursive: true });
+  for (const name of ['support-folder.mjs', 'support-folder.json']) writeFileSync(join(tool, name), readFileSync(new URL(`../read-data/${name}`, import.meta.url)));
+  keepSite(join(person, 'Library/Application Support/Acme Co/cli'), { origin: 'https://acme.test', site_name: 'Acme Co', cli: 'acmeco' });
+  const script = `const m = await import(${JSON.stringify(new URL(`file://${join(tool, 'support-folder.mjs')}`).href)});
+const where = { platform: 'darwin', env: {} };
+process.stdout.write(JSON.stringify([m.supportRoot(where), m.commandPlace('key_file', where), m.supportRoot({ platform: 'darwin', env: { ACMECO_SUPPORT: '/elsewhere/acme' } })]));`;
+  const ran = spawnSync(process.execPath, ['--input-type=module', '-e', script], { env: { HOME: person, PATH: process.env.PATH }, encoding: 'utf8' });
+  assert.equal(ran.status, 0, ran.stderr);
+  const root = join(person, 'Library/Application Support/Acme Co');
+  assert.deepEqual(JSON.parse(ran.stdout), [root, join(root, 'cli/key'), '/elsewhere/acme']);
+  // No site, or two, names no folder: a copy never guesses.
+  keepSite(join(person, 'Library/Application Support/Other/cli'), { site_name: 'Other', cli: 'other' });
+  const two = spawnSync(process.execPath, ['--input-type=module', '-e', script], { env: { HOME: person, PATH: process.env.PATH }, encoding: 'utf8' });
+  assert.notEqual(two.status, 0);
+  assert.match(two.stderr, /More than one site is installed/);
+});

@@ -251,3 +251,28 @@ test('every Claude login resting does not stop the taker: the next AI in the ord
   assert.equal(restOf(both, 'codex', NOW), null, 'Claude resting is no rest of Codex');
   assert.equal(chosenAi(both, NOW).id, 'codex');
 });
+
+test('with every Claude login resting, a pass takes the waiting work and starts it on Codex, not Claude', async () => {
+  const folder = tempFolder(join(tmpdir(), 'login-rests-codex-'));
+  mkdirSync(join(folder, 'runs'), { recursive: true });
+  const calls = [];
+  const call = async (path, body) => {
+    calls.push([path, body]);
+    if (path === '/handoffs/open-page') return { work: [job('h1')], agents: [], next_after: null };
+    if (path === '/handoffs/take') return { handoff: { handoff_id: body.handoff_id, state: 'taken' } };
+    if (path === '/handoffs/read') return { handoff: { handoff_id: 'h1', state: 'taken', taken_by: 'take-open-work-mac' } };
+    return { handoff: { handoff_id: 'h1' } };
+  };
+  const started = [];
+  const spawnRun = (command, args) => {
+    started.push(command);
+    const listeners = {};
+    setTimeout(() => listeners.close?.(0), 5);
+    return { pid: process.pid, on: (name, fn) => { listeners[name] = fn; } };
+  };
+  const rested = { ...settings, ai_order: ['claude', 'codex'], resting: { 'login-5': LATER, 'login-1': SOONER }, resting_because: { 'login-5': 'five', 'login-1': 'one' }, state_folder: folder };
+  const pass = await runPass({ locate: located, settings: rested, call, computer: 'Mac', spawnRun, now: () => new Date(NOW) });
+  await Promise.all(pass.runs);
+  assert.ok(calls.some(([path]) => path === '/handoffs/take'), 'the work is taken');
+  assert.deepEqual(started, ['/fake/bin/codex']);
+});

@@ -1,35 +1,34 @@
 # coach-a-movement-while-its-video-plays
 
-Watches a swing video as it plays and says a coaching cue in the person's own voice right after each swing, and writes how many milliseconds after contact the cue started.
+Coach a movement out loud while its video plays, in the person's own voice, and time every stage from contact on screen to the cue's first sound.
 
 ## What it does
 
-`do-work/coach-while-it-plays.py` uses the live coach engine (show-up-video-tennis `tools/live/coach.py`) in place, and adds what live use needs:
+The video plays at its own pace. Each frame is masked by the one resident secret masker (tools/look-at-screen do-work/resident-masker.mjs) before the pose model is shown it; a mask that fails or never answers ends the session, so no model sees an unmasked frame. One person's joints are read per frame by the movement tools' own reader (track-and-compare-movement fast_pose.OnePerson). After every posed frame the one contact definition (swing_contact.contact_of_track) reads the trailing window; a contact confirm_frames old is a swing, and a fastest frame within cooldown_s of the last one is the same swing.
 
-1. **Plays at the video's own pace.** Frame i is shown at start + i/fps on the wall clock.
-2. **Finds each swing as it happens.** Each posed frame adds one salience value, read with the engine's `describe_clip.salience_series` from a short trailing slice of the pose log. A peak that the next `--confirm-frames` frames stay below is a swing. Its contact is read by the engine's `contact_detect.reference_contact` from the frames up to now, then measured (`angles_at`, `_court_measures`) and its fault chosen (`decide_court_fault`, `decide_fault`).
-3. **Voices every cue before the clock starts.** The engine's cue writer is given only the fault's measure, its sign and a magnitude word, never a number. So each such key is written once by `build_cue` and voiced once in the person's clone (`WarmVoice`). Each is kept in the cue bank folder under the BLAKE3 identity of its key, configuration, cue model and voice. A later session reads the bank instead of making it again. At each swing the cue for its key sounds at once.
-4. **Times every stage.** `timings.json` holds, per swing: contact time, `detect_ms` (contact on screen to swing found), `measure_ms`, `lookup_ms`, `lag_contact_to_first_sound_ms`. It also holds pose time per frame, late frames, and how many cues were made and reused.
-5. **Records what happened.** `live-coaching-forehand.mp4` is the picture as shown, with skeleton and cue words, and the cues at the times they sounded.
+The swing's body over [contact - before_s, contact + confirm_frames] is measured with swing_state channels against the reference player's strongest stroke (find_strokes), measured the same way and kept by identity. The channel furthest outside its tolerance chooses the cue; every channel names its phase of the swing and what its number means.
 
-## Why it finds swings this way
+Before the clock starts, every cue the coach can say is written once by a local model from the settings' persona and said once in the person's voice by tool:generate-speech (Ming-3.0-TTS Tiny), each kept by BLAKE3 identity in the cue bank. At a swing the runner only looks the sound up and plays it.
 
-The engine's own loop calls `detect_windows` on the whole pose log on every frame. A swing is only processed once the rest after the follow-through has passed. Measured on a recorded forehand (run 2, Dec 17 2026): the window closed 0.9 to 2.1 s after contact, and the rereading built up to 6 s of backlog. Writing and voicing the cue after the swing added 0.5 to 1.3 s and 1.7 to 2.8 s. The lag was 3.3 to 10.3 s, 6.2 s on average.
+## Why it is fast
+
+Measured on one person's forehand (Files 1f:8928e10c..., 52 s, 23.976 fps) on Dec 17 2026. Before, with the show-up-video-tennis engine (run 2, 5:38 AM CST), contact to voice took 3,265-10,327 ms, mean 6,196 ms: voice synthesis per cue took 1.6-2.8 s, and the contact finder reread the whole log and waited for the follow-through. After (lag-before-and-after/after-5, 8:20 AM CST), it took 200-677 ms, mean 380 ms. That breaks down as a 125 ms confirm wait (3 frames), a 178 ms pipeline p50 (mask 26 ms plus pose 21 ms per frame, then the queue), 0-1 ms to measure, 0 ms to look up, and 35 ms to start playing.
 
 ## Run
 
-```
-python3 tools/coach-a-movement-while-its-video-plays/do-work/coach-while-it-plays.py \
-  --video VIDEO --coach-dir .../show-up-video-tennis/tools/live --config live_config.json \
-  --voice-ref voice.wav --voice-ref-text "words said in voice.wav" --out OUT [--bank DIR] [--confirm-frames 2]
-```
+    python3 do-work/coach-while-it-plays.py --video URL_OR_PATH --reference URL_OR_PATH --reference-key 1f:... \
+      --checkpoint '{"row": "model_weight:yolo11s-pose", "owner": "<pursuit>"}' --voice-ref WAV --voice-ref-text TEXT \
+      --out DIR [--bank DIR] [--settings FILE]
 
-Needs: the live coach engine folder and its Python environment (opencv, ultralytics, F5-TTS), blake3, a local Ollama with the configured cue model (only while the bank is made), and ffmpeg.
+It needs macOS (Apple Vision masker, afplay), ffmpeg, Ollama with the words model, and the speech program tool:generate-speech names (the last two only while the cue bank is made).
+
+## Licences
+
+The tool's code is Apache-2.0. Ultralytics 8.4.70 and the yolo11 pose weights are AGPL-3.0; the full obligations are in the tool row's `licences`. The voice is Ming-3.0-TTS Tiny (MIT), which replaced F5-TTS, whose weights are CC-BY-NC-4.0. The words model, qwen2.5:14b-instruct, is Apache-2.0.
 
 ## Files
 
-| File | Purpose |
-|------|---------|
-| `do-work/coach-while-it-plays.py` | The program |
-| `what-this-tool-does-and-how-to-run-it.json` | The row `tool:coach-a-movement-while-its-video-plays` |
-| `part.json` | The public entry point |
+- do-work/coach-while-it-plays.py: the runner.
+- read-data/coach.json: every setting as DATA (pose size, swing rules, channels and what they measure, persona, voice row, recording).
+- what-this-tool-does-and-how-to-run-it.json: the tool row, with inputs, outputs and licences.
+- kits/coach-a-movement-while-its-video-plays.json: how a person's AI starts it.
