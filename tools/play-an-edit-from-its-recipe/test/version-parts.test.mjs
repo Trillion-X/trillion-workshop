@@ -93,12 +93,20 @@ test('a layer the edit places to start after it ends is captions never shown, a 
   const folder = mkdtempSync(join(tmpdir(), 'version-parts-'));
   // version 1f:af532c83 (Dec 17 2026): its captions placed from 20.833333 s to 18.5 s, while its request drew caption-layer/overlay.mov
   const backwards = { source_path: 'assets/kept/dec04-inside-out-captions-centred.mov', start: 20.833333, end: 18.5 };
-  for (const edit of [{ encode: ENCODE, video_overlays: [backwards] }, captionEdit(backwards)]) {
-    const made = overlayOfEdit(edit, join(folder, 'v.overlay-spec.json'), () => assert.fail('never drawn'), savedRequest(), null, () => assert.fail('never read'));
-    assert.match(made.overlay_not_made, /^captions never shown: assets\/kept\/dec04-inside-out-captions-centred\.mov is placed from 20\.833333 s to 18\.5 s$/);
-    assert.deepEqual(made.overlay_never_shown, [backwards]);
-    assert.equal(made.overlay, undefined);
-  }
+  const alone = overlayOfEdit({ encode: ENCODE, video_overlays: [backwards] }, join(folder, 'v.overlay-spec.json'), () => assert.fail('never drawn'), savedRequest(), null, () => assert.fail('never read'));
+  assert.match(alone.overlay_not_made, /^captions never shown: assets\/kept\/dec04-inside-out-captions-centred\.mov is placed from 20\.833333 s to 18\.5 s$/);
+  assert.deepEqual(alone.overlay_never_shown, [backwards]);
+  assert.equal(alone.overlay, undefined);
+  // the layers the version does show are still measured beside the named failure (version 1f:c3d71460: its hook words at 0 s)
+  const hook = { source_path: 'assets/kept/voiced-kinetic-hook.mov', start: 0 };
+  const hookFile = join(folder, 'hook.mov');
+  writeFileSync(hookFile, 'h');
+  const beside = overlayOfEdit({ encode: ENCODE, video_overlays: [backwards, hook] }, join(folder, 'w.overlay-spec.json'), () => assert.fail('never drawn'), savedRequest(),
+    null, name => (name === hook.source_path ? hookFile : assert.fail(`never read ${name}`)));
+  assert.equal(beside.overlay, hookFile);
+  assert.deepEqual(beside.overlay_never_shown, [backwards]);
+  assert.match(beside.overlay_never_shown_why, /^captions never shown: /);
+  assert.equal(beside.overlay_not_made, undefined);
 });
 
 test('a caption request a little longer than its layer is fitted to it; one longer by more than a frame a second is named not made', () => {

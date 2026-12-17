@@ -85,9 +85,14 @@ export function overlayOfEdit(edit, specOut, drawOverlay = drawOverlayFromReques
   // assets/kept/dec04-inside-out-captions-centred.mov from 20.833333 s to 18.5 s, and its captions were never shown).
   const neverShown = (edit.video_overlays ?? []).filter(layer => Number.isFinite(layer?.start) && Number.isFinite(layer?.end) && layer.start > layer.end)
     .map(({ source_path, start, end }) => ({ source_path, start, end }));
+  // The layers it does show are still measured: a backwards layer is named beside them, never a reason to measure nothing
+  // (Dec 17 2026: version 1f:c3d71460's hook words, its voiced-kinetic-hook.mov at 0 s, went unmeasured because its captions were backwards).
   if (neverShown.length) {
-    return { overlay_not_made: `captions never shown: ${neverShown.map(layer => `${layer.source_path} is placed from ${layer.start} s to ${layer.end} s`).join('; ')}`,
-      overlay_never_shown: neverShown };
+    const never = { overlay_never_shown: neverShown,
+      overlay_never_shown_why: `captions never shown: ${neverShown.map(layer => `${layer.source_path} is placed from ${layer.start} s to ${layer.end} s`).join('; ')}` };
+    const shown = (edit.video_overlays ?? []).filter(layer => !(Number.isFinite(layer?.start) && Number.isFinite(layer?.end) && layer.start > layer.end));
+    const rest = shown.length ? overlayOfEdit({ ...edit, video_overlays: shown }, specOut, drawOverlay, versionRequest, geometry, resolveFile) : {};
+    return { ...(rest.overlay ? rest : { overlay_not_made: [never.overlay_never_shown_why, rest.overlay_not_made].filter(Boolean).join('; ') }), ...never };
   }
   // the caption layer the version's request draws (captionLayerOf), drawn from that request; when the request draws a layer the edit
   // places nowhere, the request is not what the version shows, so the layers the edit places are measured, each from its own file
