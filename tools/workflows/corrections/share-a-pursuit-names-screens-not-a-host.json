@@ -1,0 +1,208 @@
+{
+ "version": 1,
+ "recipe": "workflow:share-a-pursuit-with-a-person",
+ "why": "Its make-the-team and owner-presses-allow steps (and their repeats) sent the person to the Teams and Grants screens at a retired product address that no longer resolves (Dec 17 2026), and checked the invitation link against that address. They name the screens, take the address from the owner own sign-in, and check only the shape of the link, so no host is written into a shared recipe.",
+ "source_key": "share_names_screens_not_a_host",
+ "steps": [
+  {
+   "step": "make-the-team",
+   "original_step_sha256": "50764e43434d0979208098938f3ddd7d1ddb31f211e4e759eb2678358cf35a83",
+   "corrected_step_sha256": "e9354409ac90bd4bd752ab4a40207107b9e9819def8c5e6b43a3e77fe07d7f80",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "input",
+      "do"
+     ],
+     "text_before": "make it at https://",
+     "text_through": "/teams through",
+     "text_after": "make it on the Teams screen of the workspace the owner is signed in to, through"
+    },
+    {
+     "path": [
+      "config",
+      "input",
+      "do"
+     ],
+     "text_before": "as the sign-in made it (https://",
+     "text_through": "?invitation=ID)",
+     "text_after": "as the sign-in made it (the Teams address with ?invitation=ID)"
+    },
+    {
+     "path": [
+      "config",
+      "input",
+      "submit",
+      "properties",
+      "invitation_link",
+      "pattern"
+     ],
+     "text_before": "^https://",
+     "text_through": "ai/teams",
+     "text_after": "^https://[^/]+/teams"
+    },
+    {
+     "path": [
+      "config",
+      "context",
+      "do"
+     ],
+     "text_before": "make it at https://",
+     "text_through": "/teams through",
+     "text_after": "make it on the Teams screen of the workspace the owner is signed in to, through"
+    },
+    {
+     "path": [
+      "config",
+      "context",
+      "do"
+     ],
+     "text_before": "as the sign-in made it (https://",
+     "text_through": "?invitation=ID)",
+     "text_after": "as the sign-in made it (the Teams address with ?invitation=ID)"
+    },
+    {
+     "path": [
+      "config",
+      "context",
+      "submit",
+      "properties",
+      "invitation_link",
+      "pattern"
+     ],
+     "text_before": "^https://",
+     "text_through": "ai/teams",
+     "text_after": "^https://[^/]+/teams"
+    }
+   ]
+  },
+  {
+   "step": "make-the-team#again",
+   "original_step_sha256": "4c05194d79f56616dd033083b00a5aaaed0d5efb7601a9a6f1db329d50a1c7e8",
+   "corrected_step_sha256": "1a649b4cd4cafcf496f58f89edbeb61d7c47b6df92c21c89256bff0bde685d4f",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "input",
+      "do"
+     ],
+     "text_before": "make it at https://",
+     "text_through": "/teams through",
+     "text_after": "make it on the Teams screen of the workspace the owner is signed in to, through"
+    },
+    {
+     "path": [
+      "config",
+      "input",
+      "do"
+     ],
+     "text_before": "as the sign-in made it (https://",
+     "text_through": "?invitation=ID)",
+     "text_after": "as the sign-in made it (the Teams address with ?invitation=ID)"
+    },
+    {
+     "path": [
+      "config",
+      "input",
+      "submit",
+      "properties",
+      "invitation_link",
+      "pattern"
+     ],
+     "text_before": "^https://",
+     "text_through": "ai/teams",
+     "text_after": "^https://[^/]+/teams"
+    },
+    {
+     "path": [
+      "config",
+      "context",
+      "do"
+     ],
+     "text_before": "make it at https://",
+     "text_through": "/teams through",
+     "text_after": "make it on the Teams screen of the workspace the owner is signed in to, through"
+    },
+    {
+     "path": [
+      "config",
+      "context",
+      "do"
+     ],
+     "text_before": "as the sign-in made it (https://",
+     "text_through": "?invitation=ID)",
+     "text_after": "as the sign-in made it (the Teams address with ?invitation=ID)"
+    },
+    {
+     "path": [
+      "config",
+      "context",
+      "submit",
+      "properties",
+      "invitation_link",
+      "pattern"
+     ],
+     "text_before": "^https://",
+     "text_through": "ai/teams",
+     "text_after": "^https://[^/]+/teams"
+    }
+   ]
+  },
+  {
+   "step": "owner-presses-allow",
+   "original_step_sha256": "6255a1b0a0500ed5da1767e3cd579ecc016e199eabab38a942e867e054deb522",
+   "corrected_step_sha256": "397268cf5e5c53453d580848e6a1116b04bef09bcbd7d971c0842e695aca714f",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "input",
+      "do"
+     ],
+     "text_before": "request at https://",
+     "text_through": "/grants:",
+     "text_after": "request on the Grants screen of the workspace the owner is signed in to:"
+    },
+    {
+     "path": [
+      "config",
+      "context",
+      "do"
+     ],
+     "text_before": "request at https://",
+     "text_through": "/grants:",
+     "text_after": "request on the Grants screen of the workspace the owner is signed in to:"
+    }
+   ]
+  },
+  {
+   "step": "owner-presses-allow#again",
+   "original_step_sha256": "085c7d894b349f124c608af71615dd77e63777c8e28c0fe3b873006f95ef9fd4",
+   "corrected_step_sha256": "22cb0b72c81a3ec2d7f6cfa909da781893fcd6404d31715139dfcd8ca3abccd4",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "input",
+      "do"
+     ],
+     "text_before": "request at https://",
+     "text_through": "/grants:",
+     "text_after": "request on the Grants screen of the workspace the owner is signed in to:"
+    },
+    {
+     "path": [
+      "config",
+      "context",
+      "do"
+     ],
+     "text_before": "request at https://",
+     "text_through": "/grants:",
+     "text_after": "request on the Grants screen of the workspace the owner is signed in to:"
+    }
+   ]
+  }
+ ]
+}
