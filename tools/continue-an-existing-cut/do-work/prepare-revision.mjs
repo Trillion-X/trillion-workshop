@@ -411,15 +411,6 @@ function overlayAt(rows, name, index) {
   return found[0];
 }
 
-/**
- * Draw the captions again with the installed overlay renderer (render-a-motion-graphics-overlay) from a pinned request:
- * {assets, root, settings, spec}. The renderer, the look and the caption style are the project's own; this adds the edit's
- * safe_zone, as spec.safe_zone, so every caption box is placed inside it, and the edit's clip geometry as it stands at this operation,
- * as spec.geometry (with geometry_at_s, where the layer starts on the cut), so each box is placed by the framing of the shot under it:
- * centred on the canvas always, and in a bar on a shot fitted with bars. Any pinned overlay request is drawn this way (captions, an end
- * card, a lower third): before drawing, every boxed_words caption must say as many words as it times, and every event that names its
- * end (out, else until) must end inside the cut.
- */
 /** A span's length in seconds: its frames at the edit's rate, else its duration, else out minus in. */
 function lengthOfSpan(segment, rate) {
   if (Number.isInteger(segment.frames) && rate) return segment.frames / rate;
@@ -428,7 +419,17 @@ function lengthOfSpan(segment, rate) {
   return null;
 }
 
-function drawCaptions(edl, captions, index, context, part = null) {
+/**
+ * Draw the captions again with the installed overlay renderer (render-a-motion-graphics-overlay) from a pinned request:
+ * {assets, root, settings, spec}. The renderer, the look and the caption style are the project's own; this adds the edit's
+ * safe_zone, as spec.safe_zone, so every caption box is placed inside it, and the edit's clip geometry as it stands at this operation,
+ * as spec.geometry (with geometry_at_s, where the layer starts on the cut), so each box is placed by the framing of the shot under it:
+ * centred on the canvas always, and in a bar on a shot fitted with bars. Any pinned overlay request is drawn this way (captions, an end
+ * card, a lower third), for the layer it fills on the cut ({start, end?}: where the entry plays from and, when it names one, to):
+ * before drawing, every boxed_words caption must say as many words as it times, every event that names its end (out, else until)
+ * must end inside the layer, and the spec's duration_s must last the layer when it has an end and fit the cut from its start.
+ */
+function drawCaptions(edl, captions, index, context, layer) {
   const label = `ops[${index}].captions`;
   fields(captions, ['workshop', 'request', 'request_identity'], label);
   if (!context?.out && !context?.dryRun) refuse(`${label} needs an output folder to draw into.`);
@@ -437,8 +438,9 @@ function drawCaptions(edl, captions, index, context, part = null) {
   if (!object(asked) || !object(asked.spec) || !Array.isArray(asked.spec.events)) refuse(`${label}.request must be an overlay request with spec.events.`);
   const length = timelineOfEdit(edl).length_s, rate = declaredFramesPerSecond(edl.encode) ?? 30;
   if (!asked.spec.events.length) refuse(`${label}.request.spec.events is empty; there is nothing to draw.`);
-  // A partial overlay (add-overlay) plays from part.start, so its events end inside what is left of the cut after it.
-  const room = length - (part?.start ?? 0);
+  // The layer plays from layer.start, to layer.end when the entry names one (else to the end of the cut): its events end inside it.
+  const until = finite(layer.end) ? layer.end : length, room = until - layer.start;
+  const inside = finite(layer.end) ? `its layer (${layer.start}-${layer.end} s)` : `the cut (${length} s)`;
   for (const event of asked.spec.events) {
     if (!object(event)) refuse(`${label}.request.spec.events holds an entry that is not an event.`);
     if (event.type === 'boxed_words') {
@@ -449,11 +451,12 @@ function drawCaptions(edl, captions, index, context, part = null) {
     // The renderer ends an event at its out, or at its until for the events that hold until a time; one that names neither lasts the spec.
     const end = event.out ?? event.until;
     if (end === undefined) continue;
-    if (!finite(end) || end > room + 1 / rate) refuse(`${label}: ${event.type === 'boxed_words' ? 'caption' : 'event'} ${event.id ?? '?'} ends after the cut (${length} s).`);
+    if (!finite(end) || end > room + 1 / rate) refuse(`${label}: ${event.type === 'boxed_words' ? 'caption' : 'event'} ${event.id ?? '?'} ends after ${inside}.`);
   }
-  if (part) {
-    if (finite(asked.spec.duration_s) && asked.spec.duration_s + part.start > length + 1 / rate) refuse(`${label}: the spec lasts ${asked.spec.duration_s} s from ${part.start} s, past the cut's ${length} s.`);
-  } else if (finite(asked.spec.duration_s) && Math.abs(asked.spec.duration_s - length) > 1 / rate) refuse(`${label}: the spec lasts ${asked.spec.duration_s} s, the cut ${length} s.`);
+  if (finite(asked.spec.duration_s)) {
+    if (finite(layer.end) && Math.abs(asked.spec.duration_s - room) > 1 / rate) refuse(`${label}: the spec lasts ${asked.spec.duration_s} s, its layer (${layer.start}-${layer.end} s) ${room} s.`);
+    if (asked.spec.duration_s + layer.start > length + 1 / rate) refuse(`${label}: the spec lasts ${asked.spec.duration_s} s from ${layer.start} s, past the cut's ${length} s.`);
+  }
   // The captions are placed inside the edit's own safe_zone (the rectangle the platforms leave clear of their interface): the renderer
   // is handed the edit's, so a caption request never carries a second zone of its own.
   if (asked.spec.safe_zone !== undefined && jsonDigest(asked.spec.safe_zone) !== jsonDigest(edl.safe_zone ?? null)) refuse(`${label}.request.spec.safe_zone differs from the edit's safe_zone; the captions are placed in the edit's (set it with set-edit-field), so leave it out of the request.`);
@@ -465,7 +468,7 @@ function drawCaptions(edl, captions, index, context, part = null) {
   const folder = join(context.out, `overlay-${index}`);
   mkdirSync(folder, { recursive: true });
   const geometry = (context.geometryOf ?? clipGeometryOf(context.resolveFile, label))(edl, join(folder, 'geometry.json'));
-  const sent = { ...asked, spec: { ...spec, geometry, geometry_at_s: part?.start ?? 0 }, out: join(folder, 'drawn') };
+  const sent = { ...asked, spec: { ...spec, geometry, geometry_at_s: layer.start }, out: join(folder, 'drawn') };
   // A request drawn already in this batch's other order (context.drawings: the replay of plans applies them in both orders) is not
   // drawn again: its folder is copied (cloned where the disk can) and the paths in what the renderer answered name the new folder.
   // The renderer is named by its identity beside the request, so another renderer or another request draws afresh.
@@ -1243,7 +1246,8 @@ const EDIT_OPERATIONS = {
       let source = null, drawn = null;
       if (op.captions !== undefined) {
         if (op.artifact_identity !== undefined) refuse(`ops[${index}].artifact_identity goes with artifact, not captions.`);
-        drawn = drawCaptions(edl, op.captions, index, context);
+        // The layer is drawn for where it sits on the cut: from the start given (else the entry's), to the entry's end when it has one.
+        drawn = drawCaptions(edl, op.captions, index, context, { start: op.start ?? before.start ?? 0, end: before.end });
         source = drawn.overlay;
       } else source = pinnedMedia(op.artifact, op.artifact_identity, `ops[${index}].artifact`);
       const after = clone(before);
