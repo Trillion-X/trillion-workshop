@@ -7,33 +7,51 @@
 // user's own temporary folder; every later call, from any process, pays only the reading and painting. When no picture
 // comes for `resident.idle_minutes` (read-data/rules.json) it ends, and its memory is given back.
 //
-//   node resident-masker.mjs serve                 the resident masker itself (started by the first maskPictures)
+//   node resident-masker.mjs serve [--socket PATH]   the resident masker itself (started by the first maskPictures)
 //   node resident-masker.mjs mask [--stream NAME] PICTURE...   mask these pictures now and print what was painted
+//   node resident-masker.mjs where                   { socket, wait_ms_per_picture, identity }, for a client in another language
 //
 // Invariants:
 // - Fails closed: a request the masker could not finish rejects, so the caller returns no picture rather than an
 //   unmasked one. A masker that ends mid-request rejects that request too.
 // - The patterns are the one list, imported from its owner (tools/read-what-is-on-screen/read-data/secret-patterns.mjs) and
 //   read when the request is made, never a copy here.
-// - One resident masker per user: a second one that finds the socket taken ends at once and the caller uses the first.
+// - One resident masker per user and per masker code: its socket's name carries the BLAKE3 of the files that decide what
+//   it does (this file, the Vision masker and the rules), so a test copy or another installed version never answers
+//   this one's callers, and two of them never collide.
+// - A hung masker always ends and is always replaced: a request not answered within its wait (the measured p99 per
+//   picture times a safety factor, resident.answer_wait) ends the serving masker, which drops its socket and its Vision
+//   process, and the caller that waited that long drops the socket, starts its own masker and records a finding.
 import { spawn } from 'node:child_process';
-import { readFileSync, unlinkSync } from 'node:fs';
+import { readFileSync, statSync, unlinkSync } from 'node:fs';
 import { createConnection, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { makeHashCodeHexFromBytes, makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
 import { secretPatterns } from '../../read-what-is-on-screen/read-data/secret-patterns.mjs';
 
-const RULES = JSON.parse(readFileSync(new URL('../read-data/rules.json', import.meta.url), 'utf8'));
+const RULES_FILE = new URL('../read-data/rules.json', import.meta.url);
+const RULES = JSON.parse(readFileSync(RULES_FILE, 'utf8'));
 const MASKER = fileURLToPath(new URL('./mask-secrets-in-a-picture.js', import.meta.url));
 const HERE = fileURLToPath(import.meta.url);
-export const socketPath = (tmp = tmpdir()) => join(tmp, RULES.mask.resident.socket_name);
+const RESIDENT = RULES.mask.resident;
+/** The BLAKE3 identity of the code and rules a resident masker runs, the files read as this process sees them. */
+export const maskerIdentity = makeHashCodeHexFromJson([HERE, MASKER, RULES_FILE].map(file => makeHashCodeHexFromBytes(readFileSync(file))));
+export const socketPath = (tmp = tmpdir()) => join(tmp, `${RESIDENT.socket_name}-${maskerIdentity.slice(3, 3 + RESIDENT.identity_hex)}.sock`);
+/** How long a request for `pictures` pictures may go unanswered before its masker counts as hung. */
+export const answerWaitMs = (pictures, wait = RESIDENT.answer_wait) => wait.per_picture_p99_ms * wait.safety_factor * Math.max(1, pictures);
 export { secretPatterns };
 
-/** Runs the resident masker until it has been idle for `idleMs`. */
-export function serve({ socket = socketPath(), idleMs = RULES.mask.resident.idle_minutes * 60_000 } = {}) {
+// A finding is one JSON line on standard error, which the run that called the masker keeps with its log.
+const finding = (kind, facts) => process.stderr.write(`${JSON.stringify({ finding: kind, at: new Date().toISOString(), ...facts })}\n`);
+const inodeOf = path => { try { return statSync(path).ino; } catch { return null; } };
+
+/** Runs the resident masker until it has been idle for `idleMs`, or until a request outlives its wait. */
+export function serve({ socket = socketPath(), idleMs = RESIDENT.idle_minutes * 60_000, waitMs = answerWaitMs } = {}) {
   const child = spawn('/usr/bin/osascript', ['-l', 'JavaScript', MASKER, 'serve'], { stdio: ['pipe', 'pipe', 'ignore'] });
   const waiting = [];
+  const open = new Set();
   let buffered = '';
   child.stdout.setEncoding('utf8');
   child.stdout.on('data', chunk => {
@@ -45,34 +63,53 @@ export function serve({ socket = socketPath(), idleMs = RULES.mask.resident.idle
     }
   });
   const ask = line => new Promise(resolve => { waiting.push(resolve); child.stdin.write(line + '\n'); });
-  let idle;
+  let idle, ours = null, stopped = false;
   let active = 0;
+  // Ends this masker: no new caller reaches it, its Vision process is ended, an open caller is cut off (so it fails closed
+  // and is never answered late), and the socket is removed only while it is still this masker's own.
+  const stop = () => {
+    if (stopped) return; stopped = true;
+    clearTimeout(idle); server.close(); child.kill('SIGKILL');
+    for (const connection of open) connection.destroy();
+    if (ours !== null && inodeOf(socket) === ours) { try { unlinkSync(socket); } catch {} }
+  };
   const server = createServer(connection => {
-    clearTimeout(idle); active += 1;
+    clearTimeout(idle); active += 1; open.add(connection);
     let request = '';
     connection.setEncoding('utf8');
+    connection.on('close', () => open.delete(connection));
     connection.on('data', chunk => {
       request += chunk;
       const end = request.indexOf('\n');
       if (end < 0) return;
-      ask(request.slice(0, end)).then(answer => { connection.end(answer + "\n"); active -= 1; if (!active) idle = setTimeout(stop, idleMs); });
+      const line = request.slice(0, end);
+      let pictures = 1;
+      try { pictures = JSON.parse(line).pictures?.length || 1; } catch {}
+      const limit = waitMs(pictures);
+      const hung = setTimeout(() => { finding('masker-hung', { socket, pictures, waited_ms: limit, pid: process.pid }); stop(); }, limit);
+      ask(line).then(answer => {
+        clearTimeout(hung);
+        if (stopped) return;
+        connection.end(answer + '\n'); active -= 1; if (!active) idle = setTimeout(stop, idleMs);
+      });
     });
   });
-  const stop = () => { server.close(); child.stdin.end(); try { unlinkSync(socket); } catch {} };
   child.on('exit', () => { while (waiting.length) waiting.shift()(JSON.stringify({ error: 'the masker ended' })); stop(); });
   server.on('error', error => { child.kill(); if (error.code !== 'EADDRINUSE') throw error; });
-  server.listen(socket, () => { idle = setTimeout(stop, idleMs); });
+  server.listen(socket, () => { ours = inodeOf(socket); idle = setTimeout(stop, idleMs); });
   return server;
 }
 
-const send = (socket, line) => new Promise((resolve, reject) => {
+// One request on the socket, given up after `ms`: a masker that does not answer by then is hung (code EHUNG).
+const send = (socket, line, ms) => new Promise((resolve, reject) => {
   const connection = createConnection(socket);
   let answer = '';
+  const timer = setTimeout(() => { connection.destroy(); reject(Object.assign(new Error('the masker did not answer'), { code: 'EHUNG' })); }, ms);
   connection.setEncoding('utf8');
   connection.on('connect', () => connection.write(line + '\n'));
   connection.on('data', chunk => { answer += chunk; });
-  connection.on('end', () => resolve(answer));
-  connection.on('error', reject);
+  connection.on('end', () => { clearTimeout(timer); resolve(answer); });
+  connection.on('error', error => { clearTimeout(timer); reject(error); });
 });
 
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -84,14 +121,18 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
  */
 export async function maskPictures(pictures, { socket = socketPath(), level = RULES.mask.level, pad = RULES.mask.pad, stream } = {}) {
   const line = JSON.stringify({ pictures: pictures.map(picture => resolve(picture)), patterns: secretPatterns(), level, pad, ...(stream ? { stream, bands: RULES.mask.bands } : {}) });
+  const wait = answerWaitMs(pictures.length);
+  const asked = async () => { const answer = await send(socket, line, wait); if (!answer) throw Object.assign(new Error('the masker ended mid-request'), { code: 'EHUNG' }); return answer; };
   let answer;
-  try { answer = await send(socket, line); } catch (error) {
-    if (!['ENOENT', 'ECONNREFUSED'].includes(error.code)) throw error;
-    if (error.code === 'ECONNREFUSED') { try { unlinkSync(socket); } catch {} }
-    spawn(process.execPath, [HERE, 'serve'], { detached: true, stdio: 'ignore' }).unref();
-    const until = Date.now() + RULES.mask.resident.start_wait_ms;
+  try { answer = await asked(); } catch (error) {
+    if (!['ENOENT', 'ECONNREFUSED', 'EHUNG'].includes(error.code)) throw error;
+    // A socket no masker answers on (refused, or hung past its wait) is dropped, so the masker started next can take it.
+    if (error.code !== 'ENOENT') { try { unlinkSync(socket); } catch {} }
+    if (error.code === 'EHUNG') finding('masker-replaced', { socket, waited_ms: wait, pictures: pictures.length });
+    spawn(process.execPath, [HERE, 'serve', '--socket', socket], { detached: true, stdio: 'ignore' }).unref();
+    const until = Date.now() + RESIDENT.start_wait_ms;
     for (;;) {
-      try { answer = await send(socket, line); break; } catch (retry) {
+      try { answer = await asked(); break; } catch (retry) {
         if (!['ENOENT', 'ECONNREFUSED'].includes(retry.code) || Date.now() > until) throw new Error(RULES.words.masker_did_not_start);
         await pause(20);
       }
@@ -106,7 +147,8 @@ if (process.argv[1] === HERE) {
   const [command, ...rest] = process.argv.slice(2);
   const stream = rest[0] === '--stream' ? rest[1] : undefined;
   const pictures = stream ? rest.slice(2) : rest;
-  if (command === 'serve') serve();
+  if (command === 'serve') serve(rest[0] === '--socket' ? { socket: rest[1] } : {});
+  else if (command === 'where') console.log(JSON.stringify({ socket: socketPath(), wait_ms_per_picture: answerWaitMs(1), identity: maskerIdentity }));
   else if (command === 'mask') maskPictures(pictures, { stream }).then(masked => console.log(JSON.stringify(masked)), error => { console.error(error.message); process.exit(1); });
-  else { console.error('node resident-masker.mjs serve | mask [--stream NAME] PICTURE...'); process.exit(2); }
+  else { console.error('node resident-masker.mjs serve [--socket PATH] | mask [--stream NAME] PICTURE... | where'); process.exit(2); }
 }

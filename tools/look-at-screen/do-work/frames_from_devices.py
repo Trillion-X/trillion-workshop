@@ -42,31 +42,42 @@ def secret_patterns():
     return json.loads((HERE.parents[1] / "read-what-is-on-screen" / "read-data" / "rules.json").read_text())["secret_patterns"]
 
 
+_WHERE = []
+
+
+def masker_where():
+    """The resident masker's socket and its wait per picture, from the one client (resident-masker.mjs where), asked once:
+    the socket's name carries the identity of the masker's code, which only that client computes."""
+    if not _WHERE:
+        _WHERE.append(json.loads(subprocess.run([shutil.which("node") or "node", str(RESIDENT), "where"], check=True,
+                                                capture_output=True, text=True).stdout))
+    return _WHERE[0]
+
+
 def mask_pictures(pictures):
-    """Paints every secret line of these pictures solid, in place, through the resident masker; starts it when absent.
-    Answers [{ picture, boxes, ms }]; raises when the masker cannot finish, so the caller hands on no picture."""
+    """Paints every secret line of these pictures solid, in place, through the resident masker. Answers
+    [{ picture, boxes, ms }]; raises when the masker cannot finish, so the caller hands on no picture. The socket is asked
+    directly, given up after the masker's measured wait; a masker that is absent, refuses or hangs is handled by the one
+    client (node resident-masker.mjs mask), which starts or replaces it and records the finding."""
     mask = RULES["mask"]
+    where = masker_where()
     line = json.dumps({"pictures": [str(Path(p).resolve()) for p in pictures], "patterns": secret_patterns(),
                        "level": mask["level"], "pad": mask["pad"]}) + "\n"
-    path = os.path.join(tempfile.gettempdir(), mask["resident"]["socket_name"])
-    until = None
-    while True:
-        try:
-            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
-                s.connect(path)
-                s.sendall(line.encode())
-                answer = b"".join(iter(lambda: s.recv(65536), b""))
-            break
-        except (FileNotFoundError, ConnectionRefusedError):
-            if until is None:
-                if os.path.exists(path):
-                    os.unlink(path)
-                subprocess.Popen([shutil.which("node") or "node", str(RESIDENT), "serve"], stdin=subprocess.DEVNULL,
-                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-                until = time.monotonic() + mask["resident"]["start_wait_ms"] / 1000
-            elif time.monotonic() > until:
-                raise RuntimeError("the secret masker did not start, so no frame was handed on")
-            time.sleep(0.02)
+    answer = b""
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+            s.settimeout(where["wait_ms_per_picture"] * max(1, len(pictures)) / 1000)
+            s.connect(where["socket"])
+            s.sendall(line.encode())
+            answer = b"".join(iter(lambda: s.recv(65536), b""))
+    except (FileNotFoundError, ConnectionRefusedError, socket.timeout):
+        answer = b""
+    if not answer:
+        done = subprocess.run([shutil.which("node") or "node", str(RESIDENT), "mask", *[str(Path(p).resolve()) for p in pictures]],
+                              capture_output=True, text=True)
+        if done.returncode:
+            raise RuntimeError(f"the secret mask failed, so no frame was handed on: {done.stderr.strip()}")
+        return json.loads(done.stdout)
     said = json.loads(answer)
     if said.get("error") or not isinstance(said.get("masked"), list):
         raise RuntimeError(f"the secret mask failed, so no frame was handed on: {said.get('error', '')}")
