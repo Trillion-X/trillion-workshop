@@ -44,5 +44,9 @@ test('a background drive posts to the process and leaves out bringing the app fo
   assert.equal(done.background, true);
   await assert.rejects(screen.drive({ action: action[0], target: 'Go', background: 'yes' }), /background must be true or false/);
   await screen.drive({ action: 'press', target: 'Go', app: 'Probe' });
-  assert.equal(mac.state.asked.filter(request => request.command === 'act').at(-1).deliver, undefined, 'a foreground drive is unchanged');
+  assert.equal(settings.background.default, true);
+  assert.equal(mac.state.asked.filter(request => request.command === 'act').at(-1).deliver, settings.background.deliver,
+    'a drive that does not say works in the background');
+  await screen.drive({ action: 'press', target: 'Go', app: 'Probe', background: false });
+  assert.equal(mac.state.asked.filter(request => request.command === 'act').at(-1).deliver, undefined, 'only background: false takes the screen');
 });

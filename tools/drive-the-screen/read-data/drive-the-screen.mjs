@@ -32,8 +32,9 @@
 //      every answer and error of the call. A rehearsal reads nothing.
 //   6. Coordinates are in one tagged space (global points, top left of the main display). OCR boxes are converted with
 //      the MEASURED image size, and refused when the image's shape does not match the display.
-//   8. Working in the background keeps the person's own screen theirs: `background: true` posts input to the driven
-//      process itself (never the global stream) and never brings it forward.
+//   8. Working in the background keeps the person's own screen theirs: a drive posts input to the driven process itself
+//      (never the global stream) and never brings it forward, unless it says `background: false`; which is the default
+//      is DATA (./drive-the-screen.json `background.default`, true).
 //   9. The hard deny list (./hard-deny.json, ./hard-deny.mjs) has no switch: what the call asks for is judged before the
 //      screen is read, and the resolved target, its app, the app in front and the app's windows before anything is done or
 //      rehearsed. A refusal names its rule. An AI never gives itself a Mac permission, types a password, confirms a payment
@@ -575,7 +576,7 @@ export function makeScreenDriver({ settings = screenSettings(), home = homedir()
     const { judged, savedLogin } = refuseAskedFor(input, action);
     if (input.record_captures !== undefined && typeof input.record_captures !== 'boolean') throw refuse(settings, 'bad_input', { name: 'record_captures', type: 'true or false' }, 400);
     if (input.background !== undefined && typeof input.background !== 'boolean') throw refuse(settings, 'bad_input', { name: 'background', type: 'true or false' }, 400);
-    const inBackground = input.background === true;
+    const inBackground = (input.background ?? settings.background.default) === true;
 
     // Inputs, each in its type; a target input is located below.
     const values = {};

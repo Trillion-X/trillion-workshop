@@ -55,7 +55,9 @@
   "background": {
     "_what": "Working without taking the person's screen. `drive` with background: true sends input to the driven process itself (`deliver`, run by tools/drive-the-screen/read-data/screen-driver.js as CGEventPostToPid) and leaves out the steps named in `skip_events`, so the app is never brought forward.",
     "deliver": "app",
-    "skip_events": ["app_activate"]
+    "skip_events": ["app_activate"],
+    "default": true,
+    "default_why": "A drive that does not say works in the background: the person's screen stays theirs, and taking it over (background: false) is the last resort. Asked Dec 17 2026: 'i hate when the ai take over my screen'."
   },
   "limits": {
     "max_nodes": 800,

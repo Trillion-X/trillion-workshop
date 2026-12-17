@@ -38,7 +38,8 @@ const SCROLL_UNITS_PIXEL = 0;
 const FLAG = { shift: 0x20000, control: 0x40000, option: 0x80000, command: 0x100000, function: 0x800000 };
 
 function say(handle, text) { handle.writeData($(text).dataUsingEncoding($.NSUTF8StringEncoding)); }
-function fail(message) { say($.NSFileHandle.fileHandleWithStandardError, message + '\n'); $.exit(2); }
+/** A refusal of one request: run() prints it and exits 2 for a single request, or answers it as { error } in serve mode. */
+function fail(message) { throw Object.assign(new Error(message), { refused: true }); }
 function write(value) { say($.NSFileHandle.fileHandleWithStandardOutput, JSON.stringify(value)); }
 function sleepMs(ms) { if (ms > 0) $.NSThread.sleepForTimeInterval(ms / 1000); }
 /** Lets the run loop deliver what it holds (the stop key's monitor, a pasteboard read, a panel) for `ms`. */
@@ -208,7 +209,22 @@ function read(request) {
     };
     visit(rootFor(app), [], 0);
   }
-  return { ...answer, elements, truncated };
+  return changesOnly(request, answer, elements, truncated);
+}
+
+// The last tree each app gave in this process, by pid: a long-lived driver (serve) answers `changes: true` with only the
+// elements added or changed and the paths removed since that app's previous read, so a caller holding the last answer
+// reads what moved, not the whole tree again. A single-request run has no previous read and answers the whole tree.
+const lastTree = new Map();
+function changesOnly(request, answer, elements, truncated) {
+  const pid = answer.app?.pid;
+  const now = new Map(elements.map(row => [row.path.join('.'), JSON.stringify(row)]));
+  const before = pid === undefined ? undefined : lastTree.get(pid);
+  if (pid !== undefined) lastTree.set(pid, now);
+  if (request.changes !== true || !before) return { ...answer, elements, truncated };
+  const changed = elements.filter(row => before.get(row.path.join('.')) !== now.get(row.path.join('.')));
+  const removed = [...before.keys()].filter(key => !now.has(key)).map(key => key.split('.').map(Number));
+  return { ...answer, changes: true, elements: changed, removed, unchanged: elements.length - changed.length, truncated };
 }
 
 function point(event) {
@@ -549,13 +565,45 @@ ObjC.registerSubclass({
 });
 const PromisedText = $.ScreenDriverPromisedText;
 
-function run() {
-  const input = $.NSString.alloc.initWithDataEncoding($.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile, $.NSUTF8StringEncoding);
+/** One request's answer, or the words of its refusal thrown by fail(). */
+function answerTo(textOfRequest) {
   let request;
-  try { request = JSON.parse(isNil(input) ? '' : input.js); } catch { fail('A command is needed.'); }
+  try { request = JSON.parse(textOfRequest); } catch { fail('A command is needed.'); }
   if (!request || typeof request !== 'object' || typeof request.command !== 'string') fail('A command is needed.');
-  if (request.command === 'read') write(read(request));
-  else if (request.command === 'act') write(act(request));
-  else fail('Unknown command.');
+  if (request.command === 'read') return read(request);
+  if (request.command === 'act') return act(request);
+  fail('Unknown command.');
+}
+
+/** `serve`: one long-lived driver answers one JSON request per line of standard input with one JSON line, until the
+ * input ends, so a caller pays the program's start once instead of on every step. A refusal is that line's { error }. */
+function serve() {
+  const input = $.NSFileHandle.fileHandleWithStandardInput;
+  const output = $.NSFileHandle.fileHandleWithStandardOutput;
+  let pending = '';
+  for (;;) {
+    const data = input.availableData;
+    if (isNil(data) || Number(data.length) === 0) break;
+    pending += $.NSString.alloc.initWithDataEncoding(data, $.NSUTF8StringEncoding).js;
+    let end;
+    while ((end = pending.indexOf('\n')) >= 0) {
+      const line = pending.slice(0, end).trim();
+      pending = pending.slice(end + 1);
+      if (!line) continue;
+      let answer;
+      try { answer = answerTo(line); } catch (error) { if (!error.refused) throw error; answer = { error: error.message }; }
+      say(output, JSON.stringify(answer) + '\n');
+    }
+  }
+}
+
+function run(argv) {
+  if (argv && argv[0] === 'serve') { serve(); return ''; }
+  const input = $.NSString.alloc.initWithDataEncoding($.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile, $.NSUTF8StringEncoding);
+  try { write(answerTo(isNil(input) ? '' : input.js)); } catch (error) {
+    if (!error.refused) throw error;
+    say($.NSFileHandle.fileHandleWithStandardError, error.message + '\n');
+    $.exit(2);
+  }
   return '';
 }

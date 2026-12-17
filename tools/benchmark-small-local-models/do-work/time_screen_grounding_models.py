@@ -8,7 +8,9 @@ Request (one JSON object, from the file named first or standard input):
   device       { id, tree: argv, capture: argv }  the commands that read this device. `tree` prints the
                accessibility tree as JSON with `elements` [{ role, title|description|value, frame: {x,y,width,height} }]
                and `displays`; `capture` writes a PNG of the main display to {path}. Any device that can give these
-               (this Mac, a phone, another computer through the engine) is measured the same way.
+               (this Mac, a phone, another computer through the engine) is measured the same way. With `tree_serve`
+               (argv of a reader answering one JSON request per line) and optional `tree_request` (its request JSON,
+               {app} filled), the tree is also timed from one long-lived reader, whole and changes only.
   app          the app whose tree is read (its name or bundle id, passed to `tree` as {app})
   roles        the roles that count as controls (default AXButton, AXTextField, AXCheckBox, AXPopUpButton, AXLink,
                AXMenuButton, AXRadioButton, AXTab)
@@ -66,6 +68,42 @@ def read_tree(device, app):
         return json.loads(out.stdout), took
     except ValueError:
         computer.refuse(f"the device's tree command gave no JSON: {out.stdout[-300:]} {out.stderr[-300:]}")
+
+
+def resident_tree_tier(device, app, targets, roles):
+    """The tree from one long-lived reader (`tree_serve`: argv of a program answering one JSON request per line, such as
+    tools/drive-the-screen/read-data/screen-driver.js serve): each step is one line out and one line back, with no program
+    start. Each target is read whole once, then asked again for changes only; the answer sizes stand in for tokens."""
+    reader = subprocess.Popen(fill(device["tree_serve"], app=app), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
+    request = json.loads(device.get("tree_request", "{}").replace("{app}", app)) if device.get("tree_request") else {"command": "read", "app": app}
+
+    def ask(extra):
+        t0 = time.perf_counter()
+        reader.stdin.write(json.dumps({**request, **extra}) + "\n")
+        reader.stdin.flush()
+        line = reader.stdout.readline()
+        return json.loads(line), ms(t0), len(line)
+
+    try:
+        ask({})  # the program's own start, paid once and not counted
+        times, change_times, hits, full_sizes, change_sizes = [], [], [], [], []
+        for t in targets:
+            tree, took, size = ask({})
+            match = next((c for c in controls(tree, roles) if c["label"].lower() == t["label"].lower()), None)
+            times.append(took)
+            full_sizes.append(size)
+            hits.append(bool(match and inside((match["frame"]["x"] + match["frame"]["width"] / 2,
+                                               match["frame"]["y"] + match["frame"]["height"] / 2), t["frame"])))
+            _, took, size = ask({"changes": True})
+            change_times.append(took)
+            change_sizes.append(size)
+    finally:
+        reader.stdin.close()
+        reader.wait(timeout=30)
+    return {**stats(times, hits), "model": None, "changes_only_ms_p50": round(statistics.median(change_times), 3),
+            "full_answer_bytes_p50": statistics.median(full_sizes), "changes_answer_bytes_p50": statistics.median(change_sizes),
+            "approx_tokens_full": round(statistics.median(full_sizes) / 4), "approx_tokens_changes": round(statistics.median(change_sizes) / 4),
+            "note": "one reader process for every step; tokens are answer bytes / 4"}
 
 
 def label(e):
@@ -233,6 +271,8 @@ def main():
                                            match["frame"]["y"] + match["frame"]["height"] / 2), t["frame"])))
     tiers = {"accessibility-tree": {**stats(times, hits), "model": None, "peak_rss_mb": None,
                                     "note": "each step reads the whole tree again through the device's tree command"}}
+    if device.get("tree_serve"):
+        tiers["accessibility-tree-resident"] = resident_tree_tier(device, app, targets, set(r.get("roles") or ROLES))
 
     scratch = computer.reported("SCRATCH")
     scratch.mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,17 @@
+#!/usr/bin/env python3
+"""A stand-in long-lived tree reader: one JSON request per line in, one JSON line out, the same tree as screen-tree;
+a read with changes: true after a first read answers no changed elements."""
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+seen = False
+for line in sys.stdin:
+    request = json.loads(line)
+    tree = json.loads(subprocess.run([str(Path(__file__).with_name("screen-tree")), request.get("app", "")],
+                                     capture_output=True, text=True).stdout)
+    if request.get("changes") and seen:
+        tree = {**tree, "changes": True, "unchanged": len(tree["elements"]), "elements": [], "removed": []}
+    seen = True
+    print(json.dumps(tree), flush=True)

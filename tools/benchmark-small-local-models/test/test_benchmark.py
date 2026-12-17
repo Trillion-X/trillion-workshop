@@ -349,6 +349,14 @@ class Timing(Case):
         self.assertGreater(tree["steps_per_second"], 0)
         self.assertEqual(list((self.dir / "scratch").iterdir()), [])  # the picture is removed at the end
 
+    def test_a_resident_reader_is_timed_whole_and_changes_only(self):
+        device = {**self.device(), "tree_serve": [str(PROGRAMS / "screen-tree-serve")]}
+        r = self.ok("time_screen_grounding_models.py", {"device": device, "app": "Notes", "candidates": [],
+                                                        "scratch": str(self.dir / "scratch")}, isolated=True)
+        resident = r["tiers"]["accessibility-tree-resident"]
+        self.assertEqual((resident["hit_rate"], resident["n"], resident["model"]), (1, 3, None))
+        self.assertLess(resident["changes_answer_bytes_p50"], resident["full_answer_bytes_p50"])
+
     def test_a_vision_row_with_a_runner_the_step_does_not_know_is_named(self):
         r = self.ok("time_screen_grounding_models.py", {"device": self.device(), "app": "Notes", "scratch": str(self.dir / "scratch"),
                                                         "candidates": [{"id": "nope", "runner": "nope", "model": "someone/none"}]}, isolated=True)
