@@ -115,6 +115,7 @@
   "tasks_shown": { "default": 20, "most": 200 },
   "live_minutes_default": 60,
   "holder_actions": ["finish", "fail", "release", "hand-on", "stuck", "unstuck", "wait", "plan"],
+  "content_addressed_targets": {"types": ["file"], "what": "Acceptance target types whose id names their content (a Files identity, 1f: and BLAKE3 hex), so the value a rule is judged against can never change. A plan whose rules fail on such a target now is refused, because it could never pass; and a saved acceptance whose rules fail on its own such target may be replaced by a plan, because otherwise the task could never finish and only a sender could correct it (Dec 17 2026: record:calendar-task:plan-one-history:v10-retire-scratch-history kept a rule whose path selected a list while it listed one object, with no sender to replace it)."},
   "completion": {"max_evidence": 32, "max_obligations": 64, "means": "A finish names the exact saved requested outcome and current consumer observations. This validates coverage, ownership and timing; whoever finishes must inspect evidence for semantic truth. Work with a recoverable boundary uses wait/release and an owned bounded continuation on this same task, never an automatically generated chain.", "max_resume_minutes": 1440},
   "limits": {"description_chars": 20000, "words_chars": 2000, "title_chars": 200, "id_chars": 200, "workflow_step_id_chars": 4096, "result_chars": 60000, "asks_chars": 8192, "giver_waits_most_seconds": 3600},
   "rows_in_tables": {
