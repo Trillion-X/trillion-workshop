@@ -1,0 +1,49 @@
+{
+  "drafted_from": "tool:look-at-a-device row in tools/look-at-screen/what-this-tool-does-and-how-to-run-it.json, do-work/look-at-screen.mjs (lookAtDevice), read-data/device-senses.json and test/look-at-a-device.test.mjs",
+  "start_here": "Say to your AI: \"What is my phone's camera looking at?\" It runs tool:look-at-a-device once with your iPhone's device row and sense camera, and describes the masked picture.",
+  "lists": [],
+  "no_lists_because": "It names no list: it takes one still only when run, keeps nothing on the Mac and answers the picture in its reply. The device is given in the request as a row.",
+  "workflows": [],
+  "tools": [
+    "tool:look-at-a-device"
+  ],
+  "instructions": [
+    "1. The app that runs the tool needs Camera (for a camera) and Screen Recording (for this Mac's screen) in System Settings, Privacy & Security; the person turns them on. An iPhone's screen needs the phone paired with this Mac and unlocked once so its developer disk image mounts; its camera needs Continuity Camera (the phone locked, still and near the Mac).",
+    "2. Your AI calls do_one_thing_in_my_account at @tools with method tools:run and tool tool:look-at-a-device, with device (the device as a row: kind and the facts read-data/device-senses.json says that kind needs) and sense (screen or camera).",
+    "3. Read the answer: picture has width and height in pixels, media_type image/jpeg, base64 bytes and masked (how many secret lines were painted out before anyone saw it).",
+    "4. If the answer has cannot, the device gave no still now; its words say what would make it readable. If it has said with No row, that kind of device has no row yet: add one to read-data/device-senses.json."
+  ],
+  "worked_examples": [
+    {
+      "title": "One frame from the iPhone's camera",
+      "ask": "What is my phone's camera looking at?",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:look-at-a-device",
+            "input": {
+              "device": { "kind": "iphone", "camera_name": "My iPhone Camera" },
+              "sense": "camera"
+            }
+          }
+        }
+      },
+      "given": "From tools/look-at-screen/test/look-at-a-device.test.mjs (system commands stood in for): the iphone camera row runs ffmpeg with -i \"My iPhone Camera:none\" and one frame; the still is masked, then made smaller.",
+      "hands_back": "device \"iphone\", sense \"camera\", picture {width 1179, height 2556 (as the shrink step reports them), media_type \"image/jpeg\", base64 ..., masked 1} and looked_at a time. Run for real on Dec 17 2026 7:24 AM CST from a shell with no Camera permission it answered {device \"iphone\", sense \"camera\", cannot \"The phone's camera gave no picture. Continuity Camera needs the phone locked, still and near this Mac, and the app that runs this tool needs Camera in System Settings, Privacy & Security.\"}."
+    },
+    {
+      "title": "A kind of device with no row yet",
+      "ask": "Show me what my glasses see.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": { "method": "tools:run", "input": { "tool": "tool:look-at-a-device", "input": { "device": { "kind": "glasses" }, "sense": "camera" } } }
+      },
+      "given": "From the same test: no row in read-data/device-senses.json names kind glasses with sense camera, so nothing runs.",
+      "hands_back": "{device \"glasses\", sense \"camera\", said \"No row says how to take that sense from that kind of device. Add one to read-data/device-senses.json.\"}"
+    }
+  ]
+}

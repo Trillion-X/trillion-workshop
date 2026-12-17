@@ -1,0 +1,41 @@
+{
+  "_what": "How each kind of device is looked at, as rows: one row per kind and sense (screen, camera). A device is given to tool:look-at-a-device as a row of its own ({ kind, ...its facts }); the row here names the program that takes one still from it, its arguments with {fact} filled from the device row and {file} the picture made, the facts the device row must carry, and what to say when the device cannot be read now. Adding a device kind is a row here, never code (the person's own words, Dec 17 2026: every capability takes its devices as rows, any device with any device). Every still goes through the one resident masker before it is returned. wait_ms: the longest one still may take before it is given up on and said in words.",
+  "senses": [
+    {
+      "kind": "mac",
+      "sense": "screen",
+      "program": "/usr/sbin/screencapture",
+      "args": ["-x", "-m", "{file}"],
+      "needs": [],
+      "wait_ms": 10000,
+      "cannot": "Turn on Screen Recording for the app that runs this tool in System Settings, Privacy & Security."
+    },
+    {
+      "kind": "mac",
+      "sense": "camera",
+      "program": "ffmpeg",
+      "args": ["-hide_banner", "-loglevel", "error", "-f", "avfoundation", "-framerate", "30", "-video_size", "1280x720", "-i", "{camera_name}:none", "-frames:v", "1", "-y", "{file}"],
+      "needs": ["camera_name"],
+      "wait_ms": 15000,
+      "cannot": "The camera gave no picture. The app that runs this tool needs Camera in System Settings, Privacy & Security; the person turns it on."
+    },
+    {
+      "kind": "iphone",
+      "sense": "screen",
+      "program": "pymobiledevice3",
+      "args": ["developer", "dvt", "screenshot", "--rsd", "{tunnel_address}", "{rsd_port}", "{file}"],
+      "needs": ["tunnel_address", "rsd_port"],
+      "wait_ms": 20000,
+      "cannot": "The phone's screen could not be read. Its developer disk image mounts only while the phone is unlocked once (devicectl says kAMDMobileImageMounterDeviceLocked); unlock the phone once and ask again."
+    },
+    {
+      "kind": "iphone",
+      "sense": "camera",
+      "program": "ffmpeg",
+      "args": ["-hide_banner", "-loglevel", "error", "-f", "avfoundation", "-framerate", "30", "-video_size", "1920x1080", "-i", "{camera_name}:none", "-frames:v", "1", "-y", "{file}"],
+      "needs": ["camera_name"],
+      "wait_ms": 20000,
+      "cannot": "The phone's camera gave no picture. Continuity Camera needs the phone locked, still and near this Mac, and the app that runs this tool needs Camera in System Settings, Privacy & Security."
+    }
+  ]
+}

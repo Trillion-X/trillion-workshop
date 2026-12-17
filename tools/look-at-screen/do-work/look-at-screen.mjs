@@ -20,7 +20,7 @@
 //   Mac by do-work/resident-masker.mjs, the one masker kept loaded for every caller and every kind of frame. A mask that
 //   fails ends the look with an error and no picture.
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { maskPictures, secretPatterns as readSecretPatterns } from './resident-masker.mjs';
@@ -48,6 +48,8 @@ export const systemCommands = {
   windows: owner => JSON.parse(execFileSync('/usr/bin/osascript', ['-l', 'JavaScript', '-e', LIST_WINDOWS, owner], { encoding: 'utf8' })),
   // -l: only the window with this id, as it is drawn now, even when another window covers it; -o: without its shadow.
   captureWindow: (id, file) => { execFileSync('/usr/sbin/screencapture', ['-x', '-o', '-l', String(id), file]); },
+  // One still from a device by the program its row in read-data/device-senses.json names, given up on after `waitMs`.
+  takeStill: (program, args, waitMs) => { execFileSync(program, args, { timeout: waitMs, killSignal: 'SIGKILL', stdio: 'ignore' }); },
   // Paints every secret line of these pictures solid, in place, through the one resident masker; answers what it painted.
   mask: files => maskPictures(files),
   shrink: (from, to, longEdge, format) => { execFileSync('/usr/bin/sips', ['-Z', String(longEdge), '-s', 'format', format === 'jpg' ? 'jpeg' : format, from, '--out', to], { stdio: 'ignore' }); },
@@ -134,5 +136,37 @@ export async function lookAtWindow(input, commands, { tmp = tmpdir() } = {}) {
   });
 }
 
+// How each kind of device is looked at: rows of kind and sense (read-data/device-senses.json), never code per device.
+export const deviceSenses = JSON.parse(readFileSync(new URL('../read-data/device-senses.json', import.meta.url), 'utf8')).senses;
+const SENSE_WORDS = { unknown: 'No row says how to take that sense from that kind of device. Add one to read-data/device-senses.json.' };
+
+// One still of `sense` (screen or camera) from the device row `device` ({ kind, ...facts }), masked like every other picture.
+// The row's program runs with its arguments filled from the device's facts, by name, never through a shell; a fact that is
+// missing, not a plain string, or starts with "-" is refused before anything runs. A device that gives no still is said in
+// the row's own words, and nothing is returned.
+export async function lookAtDevice(input, commands, { tmp = tmpdir(), senses = deviceSenses } = {}) {
+  const longEdge = askedEdge(input);
+  const device = input?.device;
+  if (!device || typeof device !== 'object' || typeof device.kind !== 'string') throw new Error('device is the device row to look at: { kind, ...its facts }.');
+  const sense = input?.sense ?? 'screen';
+  const row = senses.find(one => one.kind === device.kind && one.sense === sense);
+  if (!row) return { device: device.kind, sense, said: SENSE_WORDS.unknown };
+  for (const need of row.needs) {
+    const value = device[need];
+    if (typeof value !== 'string' || !value || value.startsWith('-')) throw new Error(`The ${device.kind} row needs ${need} as a plain string (read-data/device-senses.json).`);
+  }
+  return inAFolder(tmp, async folder => {
+    const file = join(folder, `${sense}.png`);
+    const args = row.args.map(arg => arg.replace(/\{(\w+)\}/g, (_, name) => (name === 'file' ? file : String(device[name]))));
+    try { commands.takeStill(row.program, args, row.wait_ms); } catch { return { device: device.kind, sense, cannot: row.cannot }; }
+    if (!existsSync(file)) return { device: device.kind, sense, cannot: row.cannot };
+    const [masked] = await commands.mask([file]);
+    const [picture] = fitted([file], longEdge, commands, folder) ?? [];
+    if (!picture) return { error: rules.words.too_large };
+    return { looked_at: new Date().toISOString(), device: device.kind, sense, picture: { masked: masked.boxes.length, ...picture } };
+  });
+}
+
 export const lookAtScreen = input => look(input, systemCommands);
+export const lookAtADevice = input => lookAtDevice(input, systemCommands);
 export const pictureAnAppWindow = input => lookAtWindow(input, systemCommands);
