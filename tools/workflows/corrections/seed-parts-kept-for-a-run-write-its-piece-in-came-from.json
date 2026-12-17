@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "recipe": "workflow:link-a-seed-part-to-what-it-touches",
+  "source_key": "seed_parts_kept_for_a_run_write_its_piece_in_came_from",
+  "why": "Feedback typed in a chat about a piece reached no piece: a comment from the review player carries came_from.piece, ref, version and seconds (Workshop PR 880) and the player pins it on its rail, but a seed kept from a chat carried none of them, so it could not be pinned to the piece (plan one-piece-one-history, row chat-seeds-record-their-piece, Dec 11 2026 8:56 PM CST). The linker already links a seed part to the run it continues (seed_part_links other_kind run) and a run names its piece in wf_runs.piece, so its keep step now writes that piece to the seed's came_from beside the facts the seed holds: piece (the slug), thing (the run's piece as the run names it), version when the part's words name a version identity (1f:<hex>), and seconds when they say at, around or by a number of seconds. A seed that already names a piece keeps it, and a part linked to no run with a piece writes nothing.",
+  "steps": [
+    {
+      "step": "keep",
+      "inside": "workflow:link-a-seed-part-to-what-it-touches:link-one",
+      "original_step_sha256": "d9dffdaf813fbae28ef8503e71d8c892e406841e8121b549f1058c2e2bf445da",
+      "corrected_step_sha256": "a3f1a90e529f3ee36fb66ee435b2c6e7413678119c62cff43999c6d1a248590f",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "sql"
+          ],
+          "text_before": "settle AS (UPDATE seed_part_link_tries SET outcome = 'judged'",
+          "text_after": "piece AS (SELECT r.piece AS thing, regexp_replace(r.piece, '^.*:', '') AS slug FROM ok JOIN wf_runs r ON ok.kind = 'run' AND r.run_id = ok.id WHERE coalesce(r.piece, '') <> '' ORDER BY ok.id LIMIT 1), said AS (SELECT substring(p.words from '\\m(1f:[0-9a-f]{16,})\\M') AS version, substring(p.words from '(?i)\\m(?:at|around|by) (\\d+(?:\\.\\d+)?) ?(?:seconds|secs|sec)\\M') AS seconds FROM seed_parts p WHERE p.key = $1::text AND p.part = $2::int), seeded AS (UPDATE seeds s SET came_from = s.came_from || jsonb_strip_nulls(jsonb_build_object('piece', piece.slug, 'thing', piece.thing, 'version', said.version, 'seconds', to_jsonb(said.seconds::numeric))) FROM piece LEFT JOIN said ON true WHERE s.id = $1::text AND NOT s.came_from ? 'piece' RETURNING s.id), settle AS (UPDATE seed_part_link_tries SET outcome = 'judged'"
+        }
+      ]
+    }
+  ]
+}
