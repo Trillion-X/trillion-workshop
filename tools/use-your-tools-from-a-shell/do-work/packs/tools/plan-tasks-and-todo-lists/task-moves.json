@@ -125,7 +125,8 @@
     "sql_tool": "tool:run-sql-in-my-database",
     "tables": [
       {"type": "calendar-task", "table": "calendar_tasks", "columns": ["title", "description", "status", "priority", "assignees", "sent_by", "sent_at", "taken_by", "taken_at", "finished_by", "finished_at", "outcome", "result", "summary"], "json": ["assignees"], "rest": "details", "changed_at": "changed_at", "made_at": "made_at", "history": {"table": "task_changes", "task_id": "task_id", "at": "at", "kind": "kind", "status": "status", "title": "title", "evidence": "superseded_because"}},
-      {"type": "user", "table": "users", "columns": ["name", "kind", "can", "live"], "json": ["can", "live"], "rest": "details"}
+      {"type": "user", "table": "users", "columns": ["name", "kind", "can", "live"], "json": ["can", "live"], "rest": "details"},
+      {"type": "grade_rule", "table": "things", "columns": ["kind", "title", "state", "head", "facts"], "json": ["facts"], "rest": "set_by", "changed_at": "changed_at", "why": "A task's acceptance may target a measured rule, read where its owner keeps it: things, kind grade_rule, written by workflow:keep-a-thing, never by a task move. Its value is the row as its owner names it, so a rule reads facts.<field> as every reader of things does (Dec 17 2026: finding-4k-accept-render-has-no-timed-step saved path facts.checker.step on grade_rule:a-short-renders-in-minutes, and its finish answered 'The requested consumer record is unavailable')."}
     ]
   }
 }
