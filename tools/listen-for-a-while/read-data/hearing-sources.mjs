@@ -22,9 +22,13 @@ import { hearWithPrograms } from '../../audio-transcription/read-data/hear-with-
 import { hearingHere } from '../../computer-programs/read-data/program-here.mjs';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
+import { supportPlaceMovedFrom } from '../support-folder-of-listen-for-a-while/read-data/support-folder.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const expand = (place, home = os.homedir()) => String(place).replace(/^~(?=\/|$)/, home);
+/** The session record's file: {support}/<name> in this computer's support folder, taking the file an older install kept at
+ *  ~/.trillion/<name> once, by rename, the first time it is asked for (Dec 17 2026: the home dot-folder is retired). */
+const sessionFileOf = settings => supportPlaceMovedFrom(settings.session_file, `~/.trillion/${settings.session_file.slice('{support}/'.length)}`).place;
 const fill = (template, values) => String(template ?? '').replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
 export const sourcesSettings = () => JSON.parse(readFileSync(path.join(HERE, 'hearing-sources.json'), 'utf8'));
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
@@ -51,7 +55,7 @@ export async function hearSources(inputs, { hear, settings = sourcesSettings(), 
 }
 
 /** Appends the session's record (program, flags, sources, time) to the record file; returns it. Flags that look like secrets are refused. */
-export function recordSession({ program, flags = {}, sources, at = Date.now() }, { settings = sourcesSettings(), file = expand(settings.session_file) } = {}) {
+export function recordSession({ program, flags = {}, sources, at = Date.now() }, { settings = sourcesSettings(), file = sessionFileOf(settings) } = {}) {
   for (const key of Object.keys(flags)) if (/token|key|secret|password/i.test(key)) throw fail(`The flag ${key} looks like a secret and is not recorded.`);
   const body = { program, flags, sources, at };
   const record = { id: bytesToHex(blake3(new TextEncoder().encode(JSON.stringify(body)))).slice(0, 16), ...body };

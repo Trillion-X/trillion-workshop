@@ -36,3 +36,23 @@ test('the session record names the program and flags with a content id, refuses 
   assert.equal(statSync(file).mode & 0o777, 0o600);
   console.log('REAL readback of the session record file:', JSON.stringify(kept[0]));
 });
+
+test('the session record lives in the support folder, and the first record takes the one an older install kept in the home folder', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const { mkdirSync, mkdtempSync, readFileSync: read, writeFileSync: write, existsSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const person = mkdtempSync(join(tmpdir(), 'hearing-home-'));
+  const support = join(person, 'support');
+  mkdirSync(join(support, 'cli'), { recursive: true });
+  write(join(support, 'cli', 'site.json'), JSON.stringify({ cli: 'trillion', site_name: 'Trillion' }));
+  mkdirSync(join(person, '.trillion', 'hearing'), { recursive: true });
+  write(join(person, '.trillion', 'hearing', 'sessions.json'), JSON.stringify({ sessions: [{ id: 'older', program: 'p', flags: {}, sources: [], at: 1 }] }));
+  const script = `const m = await import(${JSON.stringify(new URL('../read-data/hearing-sources.mjs', import.meta.url).href)});
+m.recordSession({ program: 'p', sources: ['microphone'], at: 2 });`;
+  const ran = spawnSync(process.execPath, ['--input-type=module', '-e', script], { env: { HOME: person, PATH: process.env.PATH, TRILLION_SUPPORT: support }, encoding: 'utf8' });
+  assert.equal(ran.status, 0, ran.stderr);
+  const kept = JSON.parse(read(join(support, 'hearing', 'sessions.json'), 'utf8')).sessions.map(row => row.at);
+  assert.deepEqual(kept, [1, 2], 'the older record moved in and the new one was added to it');
+  assert.equal(existsSync(join(person, '.trillion', 'hearing', 'sessions.json')), false);
+});

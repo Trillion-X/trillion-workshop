@@ -5072,6 +5072,14 @@
    "at": "/opt/know-who-is-in-this"
   },
   {
+   "package": "listen-for-a-while",
+   "paths": [
+    "support-folder-of-listen-for-a-while/read-data/support-folder.json",
+    "support-folder-of-listen-for-a-while/read-data/support-folder.mjs"
+   ],
+   "at": "/opt/listen-for-a-while"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -7139,6 +7147,14 @@
     "read-data/who_is_in.py"
    ],
    "at": "/opt/know-who-is-in-this"
+  },
+  {
+   "package": "listen-for-a-while",
+   "paths": [
+    "support-folder-of-listen-for-a-while/read-data/support-folder.json",
+    "support-folder-of-listen-for-a-while/read-data/support-folder.mjs"
+   ],
+   "at": "/opt/listen-for-a-while"
   },
   {
    "package": "records-door",
@@ -24984,6 +25000,14 @@
    "at": "/opt/generate-speech"
   },
   {
+   "package": "listen-for-a-while",
+   "paths": [
+    "support-folder-of-listen-for-a-while/read-data/support-folder.json",
+    "support-folder-of-listen-for-a-while/read-data/support-folder.mjs"
+   ],
+   "at": "/opt/listen-for-a-while"
+  },
+  {
    "package": "read-a-videos-shape",
    "paths": [
     "do-work/read-frame-grid.mjs",
@@ -25270,6 +25294,14 @@
     "read-data/speak.mjs"
    ],
    "at": "/opt/generate-speech"
+  },
+  {
+   "package": "listen-for-a-while",
+   "paths": [
+    "support-folder-of-listen-for-a-while/read-data/support-folder.json",
+    "support-folder-of-listen-for-a-while/read-data/support-folder.mjs"
+   ],
+   "at": "/opt/listen-for-a-while"
   },
   {
    "package": "read-a-videos-shape",
@@ -28852,6 +28884,14 @@
     "read-data/who_is_in.py"
    ],
    "at": "/opt/know-who-is-in-this"
+  },
+  {
+   "package": "listen-for-a-while",
+   "paths": [
+    "support-folder-of-listen-for-a-while/read-data/support-folder.json",
+    "support-folder-of-listen-for-a-while/read-data/support-folder.mjs"
+   ],
+   "at": "/opt/listen-for-a-while"
   },
   {
    "package": "run-on-a-persons-computer",
@@ -34809,6 +34849,14 @@
     "read-data/speak.mjs"
    ],
    "at": "/opt/generate-speech"
+  },
+  {
+   "package": "listen-for-a-while",
+   "paths": [
+    "support-folder-of-listen-for-a-while/read-data/support-folder.json",
+    "support-folder-of-listen-for-a-while/read-data/support-folder.mjs"
+   ],
+   "at": "/opt/listen-for-a-while"
   },
   {
    "package": "read-a-videos-shape",
@@ -41377,6 +41425,14 @@
     "read-data/who_is_in.py"
    ],
    "at": "/opt/know-who-is-in-this"
+  },
+  {
+   "package": "listen-for-a-while",
+   "paths": [
+    "support-folder-of-listen-for-a-while/read-data/support-folder.json",
+    "support-folder-of-listen-for-a-while/read-data/support-folder.mjs"
+   ],
+   "at": "/opt/listen-for-a-while"
   },
   {
    "package": "records-door",
