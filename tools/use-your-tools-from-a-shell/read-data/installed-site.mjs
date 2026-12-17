@@ -2,8 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { installedSites } from '../do-work/command.mjs';
-import settings from '../do-work/command.json' with { type: 'json' };
+import { installedSites } from './support-folder.mjs';
+import settings from './support-folder.json' with { type: 'json' };
 
 function siteData(bytes) {
   // Keep the actual bytes authoritative: neither replacement decoding nor last-member wins.

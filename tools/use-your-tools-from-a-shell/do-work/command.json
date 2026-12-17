@@ -3,21 +3,6 @@
   "mac_app": "/Applications/{site_name}.app",
   "keychain_item": "{cli}-agent-work-key",
   "keychain_account": "{cli}",
-  "key_file": "{support}/cli/key",
-  "_key_file_why": "Read and written only where the computer has no Keychain (any system but macOS; on a Mac the key is the Keychain item above and no file is made, checked on a Mac in Nov 2026). A headless computer has no OS secret store a program can reach without a person, and the key is what signs this command in to the vault, so it cannot be kept in the vault. The file is written 0600 in a 0700 folder, and a computer that can hand the key another way gives it in the environment name below, which is read before the file.",
-  "state_folder": "{support}/cli",
-  "support": {
-    "_what": "The one folder on this computer under which this command and every tool, recipe and service of its site keep their local state ({support} in any path of these settings; expand() in command.mjs resolves it). It is the folder the variable `variable` names when that is an absolute path, else the first way of this platform (`platforms`, keyed by Node's process.platform; `other` for any platform not listed) whose base is there: `in` home is the home folder, `in` variable is the absolute path the environment variable `variable` holds (XDG and Windows ignore a relative one). macOS uses the folder the site's Mac app already keeps its computer/ and programs/ in (the app's computer settings, computer.folder); Linux the XDG state folder. Decided Dec 17 2026 6:34 AM CST, when the folder named for the command in the home folder was retired.",
-    "variable": "{CLI}_SUPPORT",
-    "platforms": {
-      "darwin": [{ "in": "home", "path": "Library/Application Support/{site_name}" }],
-      "linux": [{ "in": "variable", "variable": "XDG_STATE_HOME", "path": "{cli}" }, { "in": "home", "path": ".local/state/{cli}" }],
-      "win32": [{ "in": "variable", "variable": "LOCALAPPDATA", "path": "{site_name}" }, { "in": "home", "path": "AppData/Local/{site_name}" }]
-    },
-    "other": [{ "in": "variable", "variable": "XDG_STATE_HOME", "path": "{cli}" }, { "in": "home", "path": ".local/state/{cli}" }],
-    "_moved_from_what": "Where an older install kept `state_folder`. Each folder here that is still on this computer is moved into `state_folder` once, by rename (moveOlderState in command.mjs, run by every command and by the install line), so no key, sign-in or held task is lost; the folder that held it is then removed when nothing else is in it, and a link `install.link` that pointed into it is pointed at the same file in its new place.",
-    "moved_from": [{ "in": "home", "path": ".{cli}/cli" }]
-  },
   "local_state": {
     "_what": "JSON is local state truth. A same-executable Node child with the public --experimental-sqlite flag (Node22.6+) performs one full-byte expected-current comparison and atomic JSON replacement under SQLite BEGIN IMMEDIATE; its coordination file stores no application rows. max_bytes bounds complete state reads and publication. writer_wait_ms bounds SQLite lock waiting; no PID/age takeover occurs. helper_timeout_ms bounds the whole child including startup; a missing reply is an unknown publication outcome and the caller rereads before retry. cas_attempts bounds pure-proposal retries when another writer changes the expected bytes. Existing deadline reads need no helper; concurrent misses may compute discarded pure clock candidates but return the one committed deadline. One permanent coordination inode and at most one unpublished temporary per state file replace participant claims. Shared-network-filesystem locking and power-loss durability are not qualified. in_process: the same exchange runs in the command's own process when its node has SQLite without a flag (Node 22.13 and later), with no child node: each node start cost whole seconds on a loaded Mac (Dec 2 2026, load 52); false always uses the child (its transport is what the lost-reply and failed-provider tests exercise).",
     "max_bytes": 4194304,
@@ -26,7 +11,6 @@
     "cas_attempts": 64,
     "in_process": true
   },
-  "site_file": "site.json",
   "env": {"_what": "The environment names this command reads and sets, filled from the site ({CLI} is its command in capitals): a key given to a computer with no Keychain or file, the address of another engine, the AI it acts as, the task a serve run is working and the terms it is handed, and the mark a run started again under the app\u0027s own node carries, so it never starts another.", "key": "{CLI}_KEY", "origin": "{CLI}_ORIGIN", "agent": "{CLI}_AGENT", "task_id": "{CLI}_TASK_ID", "task_context": "{CLI}_TASK_CONTEXT", "rerun": "{CLI}_RERUN"},
   "made_key_file": "made-key.json",
   "connection": {
@@ -132,6 +116,8 @@
     "folder": "{support}/cli/program",
     "files": [
       "command.mjs",
+      "packs/tools/use-your-tools-from-a-shell/read-data/support-folder.mjs",
+      "packs/tools/use-your-tools-from-a-shell/read-data/support-folder.json",
       "local-state-transaction.mjs",
       "keep-the-connection.mjs",
       "packs/read-data/identity.mjs",
@@ -758,6 +744,8 @@
   "packs": {
     "_what": "Files this program carries from the tool that owns them, so the installed command stands alone. Each row names the owner's file (relative to the tools folder) and where its bytes sit here; pack-from-owners.mjs writes them, never by hand, and a test fails when a packed file differs from its owner's, imports a file that is not packed, or is missing from install.files.",
     "files": [
+      { "owner": "use-your-tools-from-a-shell/read-data/support-folder.mjs", "packed": "packs/tools/use-your-tools-from-a-shell/read-data/support-folder.mjs" },
+      { "owner": "use-your-tools-from-a-shell/read-data/support-folder.json", "packed": "packs/tools/use-your-tools-from-a-shell/read-data/support-folder.json" },
       { "owner": "content-identity/read-data/identity.mjs", "packed": "packs/read-data/identity.mjs" },
       { "owner": "content-identity/read-data/blake3.mjs", "packed": "packs/read-data/blake3.mjs" },
       { "owner": "plan-tasks-and-todo-lists/task-moves.json", "packed": "packs/tools/plan-tasks-and-todo-lists/task-moves.json" },

@@ -4,9 +4,9 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { installedSiteCommand } from '../read-data/installed-site.mjs';
-import settings from '../do-work/command.json' with { type: 'json' };
+import settings from '../read-data/support-folder.json' with { type: 'json' };
 
-// The sites a Linux computer keeps: each in the XDG state folder named for its command ({support}/cli, command.json support).
+// The sites a Linux computer keeps: each in the XDG state folder named for its command ({support}/cli, support-folder.json support).
 const rules = { state_folder: '{support}/cli', site_file: 'site.json', support: settings.support };
 const where = { env: {}, platform: 'linux' };
 function fixture(t) {
