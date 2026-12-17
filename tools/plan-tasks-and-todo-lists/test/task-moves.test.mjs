@@ -642,6 +642,32 @@ test('a finish of a task with no saved acceptance says how its taker saves one, 
   } finally { await fake.close(); }
 });
 
+test('a task given with the shape of its answer (asks) finishes with that answer, checked against the task itself; no answer, no finish', async () => {
+  const { fake, store } = await account();
+  const id = `${TASK}turn-1`;
+  const REPLY = { type: 'object', required: ['reply'], properties: { reply: { type: 'string', minLength: 1 } } };
+  try {
+    await give({ input: { as: 'ai:east', description: 'Please reply with just the word ready.', asks: { submit: REPLY }, source: { kind: 'chat', ref: 'claude-code:new' }, key: 'turn-1' } }, { store: store(), now: at(0) });
+    assert.deepEqual(task(fake, id).asks, { submit: REPLY }, 'the answer shape is kept on the task');
+    await take({ input: { as: 'ai:north', id } }, { store: store(), now: at(1) });
+    const outcome = requestedOutcome(task(fake, id));
+    const self = { outcome, target: { type: 'calendar-task', id }, rules: [{ id: 'outcome', path: 'answer', required: true }] };
+    // Before an answer is on the task its own acceptance selects nothing, so it can be neither planned nor finished.
+    await assert.rejects(move({ input: { as: 'ai:north', id, action: 'plan', acceptance: self } }, { store: store(), now: at(2) }), /selects nothing/);
+    // The taker writes its answer on the task (keep-and-wake-ai-sessions-on-this-computer /handoffs/answer), then plans and finishes.
+    const held = fake.kept.get(id);
+    fake.kept.set(id, { ...held, value: { ...held.value, answer: { reply: 'ready' } } });
+    await move({ input: { as: 'ai:north', id, action: 'plan', acceptance: self } }, { store: store(), now: at(2) });
+    const check = { target: self.target, outcome, checked_at: at(3)().toISOString(), evidence: [{ ref: 'fixture:run-log', observation: 'The chat replied in 5 characters.' }], obligations: [] };
+    const done = await move({ input: { as: 'ai:north', id, action: 'finish', result: JSON.stringify({ reply: 'ready' }), check } }, { store: store(), now: at(3) });
+    assert.equal(done.to, 'Done');
+    assert.equal(JSON.parse(task(fake, id).result).reply, 'ready', 'the giver reads the reply as the result');
+    for (const asks of [{}, { submit: [] }, { submit: REPLY, extra: 1 }, { submit: { big: 'x'.repeat(RULES.limits.asks_chars) } }]) {
+      await assert.rejects(give({ input: { as: 'ai:east', description: 'x', asks, key: `bad-${Object.keys(asks).length}-${JSON.stringify(asks).length}` } }, { store: store(), now: at(4) }), /asks/);
+    }
+  } finally { await fake.close(); }
+});
+
 test('a person gives a task to an AI, the AI takes it and hands it on to a person, and the person takes and finishes it', async () => {
   const { fake, store } = await account([...AIS, { id: 'person:someone', type: 'person', value: { label: 'Someone' } }]);
   const id = `${TASK}invoice`;
