@@ -111,7 +111,7 @@ test('an older install\'s state moves into the support folder once, by rename, w
   symlinkSync(join(older, 'program/command.mjs'), join(person, '.local/bin/acmeco'));
   const inode = statSync(join(older, 'key')).ino;
   const to = expand(rules.state_folder, person, mac);
-  assert.deepEqual(moveOlderState(mac), [{ from: older, to, outcome: 'moved', link: join(person, '.local/bin/acmeco') }]);
+  assert.deepEqual(moveOlderState(mac), [{ from: older, to, outcome: 'moved', moved: ['*'], link: join(person, '.local/bin/acmeco') }]);
   assert.equal(statSync(join(to, 'key')).ino, inode, 'moved by rename: the same file');
   assert.equal(readFileSync(join(to, 'held.json'), 'utf8'), '{"held":1}');
   assert.ok(!existsSync(join(person, '.acmeco')), 'the emptied folders are removed');
@@ -167,11 +167,15 @@ test('a carrier that ran from the moved folder is installed again from the new p
   assert.equal(await carryAgainAfterMove([], { rules, home: person, carry }), null, 'nothing moved: nothing installed again');
   mkdirSync(join(state, rules.carry.state), { recursive: true });
   writeFileSync(join(state, rules.site_file), JSON.stringify({ origin: 'https://acme.test', site_name: 'Acme Co', cli: 'acmeco' }));
-  assert.deepEqual(await carryAgainAfterMove([{ outcome: 'moved' }], { rules, home: person, carry }), { installed: true });
+  assert.equal(await carryAgainAfterMove([{ outcome: 'moved', moved: ['run-untils.json', 'kept-connection.sock'] }], { rules, home: person, carry }), null,
+    'an older program\'s files moved again never reinstall the carrier');
+  assert.equal(asked.length, 0);
+  assert.deepEqual(await carryAgainAfterMove([{ outcome: 'moved', moved: [rules.carry.state] }], { rules, home: person, carry }), { installed: true });
+  assert.deepEqual(await carryAgainAfterMove([{ outcome: 'moved', moved: ['*'] }], { rules, home: person, carry }), { installed: true });
   assert.equal(asked[0].site, 'https://acme.test');
   assert.equal(asked[0].program.at(-1), join(person, '.local/bin/acmeco'));
   const failing = async () => { throw new Error('no init row'); };
-  assert.equal(await carryAgainAfterMove([{ outcome: 'moved' }], { rules, home: person, carry: failing }), null, 'a carrier that cannot be installed again leaves the move standing');
+  assert.equal(await carryAgainAfterMove([{ outcome: 'moved', moved: ['*'] }], { rules, home: person, carry: failing }), null, 'a carrier that cannot be installed again leaves the move standing');
 });
 
 test('with no older folder, or a link that is not this command\'s, nothing is moved or changed', t => {

@@ -202,7 +202,7 @@ export function moveOlderState({ rules = settings, home = homedir(), env = proce
     const from = supportWay(way, { home, env });
     if (from === null || named(from) || resolvePath(from) === resolvePath(to) || !folderAt(from)) continue;
     mkdirSync(dirname(to), { recursive: true, mode: 0o700 });
-    const left = [];
+    const left = [], things = [];
     let whole = false;
     if (!existsSync(to)) {
       try { move(from, to); whole = true; } catch (error) { if (!doneByAnother(error)) throw error; }
@@ -212,13 +212,14 @@ export function moveOlderState({ rules = settings, home = homedir(), env = proce
       try { names = readdirSync(from); } catch (error) { if (!doneByAnother(error)) throw error; continue; }
       for (const name of names) {
         if (existsSync(join(to, name))) { if (existsSync(join(from, name))) left.push(name); continue; }
-        try { move(join(from, name), join(to, name)); } catch (error) { if (!doneByAnother(error)) throw error; }
+        try { move(join(from, name), join(to, name)); things.push(name); } catch (error) { if (!doneByAnother(error)) throw error; }
       }
     }
     for (let folder = from; left.length === 0 && folder !== home && !relative(home, folder).startsWith('..'); folder = dirname(folder)) {
       try { if (existsSync(folder)) rmdirSync(folder); } catch { break; }
     }
-    const row = { from, to, outcome: left.length === 0 ? 'moved' : 'moved_except', ...(left.length ? { left } : {}) };
+    // `moved` names what this run moved: the whole folder (`*`), else each thing in it, so a caller acts only on what moved.
+    const row = { from, to, outcome: left.length === 0 ? 'moved' : 'moved_except', moved: whole ? ['*'] : things, ...(left.length ? { left } : {}) };
     const link = expand(rules.install.link, home, where);
     try {
       const target = readlinkSync(link), part = relative(from, target);
@@ -234,11 +235,14 @@ export function moveOlderState({ rules = settings, home = homedir(), env = proce
   return rows;
 }
 
-/** After moveOlderState moved a folder that held an installed carrier (`carry.state`), that carrier's unit still names the folder
- *  that moved, so the carrier is installed again from the new place (carryThisComputer, under this computer's init row), run as the
- *  command's link. A carrier that cannot be installed again is said on standard error; the move stands. */
+/** After moveOlderState moved an installed carrier (`carry.state`, alone or with the whole folder), that carrier's unit still names the
+ *  folder it moved from, so the carrier is installed again from the new place (carryThisComputer, under this computer's init row), run
+ *  as the command's link. A move of anything else installs nothing: an older program that still writes the older folder must never
+ *  restart the carrier on every command (Dec 17 2026 8:05 AM CST: each run that moved such a file reinstalled the carrier, and this Mac
+ *  stopped being carried). A carrier that cannot be installed again is said on standard error; the move stands. */
 export async function carryAgainAfterMove(moved, { rules = settings, home = homedir(), carry = carryThisComputer } = {}) {
-  if (moved.length === 0 || !existsSync(join(expand(rules.state_folder, home, { rules }), rules.carry.state))) return null;
+  const carrierMoved = moved.some(row => row.moved?.includes('*') || row.moved?.includes(rules.carry.state));
+  if (!carrierMoved || !existsSync(join(expand(rules.state_folder, home, { rules }), rules.carry.state))) return null;
   const program = [appNodeToRunUnder({ rules }) ?? process.execPath, expand(rules.install.link, home, { rules })];
   try { return await carry({ state: stateOf({ rules, home }) }, { rules, home, program }); } catch (error) {
     process.stderr.write(`${fill(rules.words.not_carried, { why: error.message })}\n`);
