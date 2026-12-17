@@ -78,6 +78,15 @@ test('a point from a fresh look resolves to the element under it, smallest first
   assert.match(off.error, /target|found|match/i, 'a point on no display finds nothing');
 });
 
+test('a point read off a picture in the 0-1000 space lands on the same global point and is refused off the display', async () => {
+  const mac = pretend();
+  const answer = await click(mac, { action: 'click', app: 'Notes', target: { at: { nx: 150, ny: 50 } } });
+  assert.equal(answer.dispatched, true);
+  assert.ok(mac.acts[0].some(event => event.x === 150 && event.y === 30), '150/1000 of 1000 points across, 50/1000 of 600 down');
+  const off = await click(pretend(), { action: 'click', app: 'Notes', target: { at: { nx: 1001, ny: 5 } } });
+  assert.match(off.error, /target|found|match/i, 'a normalized point past 1000 finds nothing');
+});
+
 test('a click aimed at the Screen Recording pane is refused before the screen is read, by name or by its pane', async () => {
   const mac = pretend();
   refusedBy(await click(mac, { action: 'click', app: 'System Settings', target: 'Screen & System Audio Recording' }), 'privacy-and-security-settings');
