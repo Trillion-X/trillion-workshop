@@ -932,7 +932,7 @@ test('replace-overlay refuses captions with words without times, a spec longer t
   const draw = (events, spec, request = captionRequest(at, events, spec)) => applyEditOperations(base, [{ op: 'replace-overlay', overlay: 0, captions: { workshop, ...request }, why: 'w' }], { out: join(at, 'drawn'), geometryOf: wholeFrame });
   assert.throws(() => draw([captionLine({ times: [0.1, 0.4] })]), /time each of its words/);
   assert.throws(() => draw([captionLine({ out: 9 })]), /ends after the cut/);
-  assert.throws(() => draw([captionLine()], { duration_s: 12 }), /the spec lasts 12 s, the cut 7.5 s/);
+  assert.throws(() => draw([captionLine()], { duration_s: 12 }), /the spec lasts 12 s from 0 s, past the cut's 7.5 s/);
   assert.throws(() => draw([]), /spec.events is empty/);
   const request = captionRequest(at);
   writeFileSync(join(at, 'overlay-request.json'), '{"changed": true}');
@@ -949,7 +949,7 @@ const endCard = (extra = {}) => [
 
 test('replace-overlay draws any pinned overlay request through the captions route: an end card with no caption passes, and an event that ends after the cut is refused', t => {
   const at = opsFolder(t), base = twoOverlays(at), workshop = overlayWorkshop(at, 'end card');
-  const replace = (events, spec, context) => applyEditOperations(base, [{ op: 'replace-overlay', overlay: 0, start: 5, captions: { workshop, ...captionRequest(at, events, spec) }, why: 'w' }], context);
+  const replace = (events, spec, context) => applyEditOperations(base, [{ op: 'replace-overlay', overlay: 0, start: 5, captions: { workshop, ...captionRequest(at, events, { duration_s: 2.5, ...spec }) }, why: 'w' }], context);
   const dry = replace(endCard(), {}, { dryRun: true });
   assert.equal(dry.changes[0].captions.drawn, null, 'a dry run draws nothing');
   assert.equal(dry.edl.video_overlays[0].start, 5);
@@ -958,8 +958,24 @@ test('replace-overlay draws any pinned overlay request through the captions rout
   assert.throws(() => replace(endCard({ until: 9 }), {}, { dryRun: true }), /event end-card-site ends after the cut \(7.5 s\)/);
   assert.throws(() => replace([endCard()[0], { ...endCard()[1], until: 'later' }], {}, { dryRun: true }), /event end-card-site ends after the cut/);
   assert.throws(() => replace([{ ...endCard()[0], out: 8 }], {}, { dryRun: true }), /event end-card-backing ends after the cut/);
-  assert.throws(() => replace(endCard(), { duration_s: 12 }, { dryRun: true }), /the spec lasts 12 s, the cut 7.5 s/);
+  assert.throws(() => replace(endCard(), { duration_s: 3 }, { dryRun: true }), /the spec lasts 3 s from 5 s, past the cut's 7.5 s/);
   assert.throws(() => replace(['not an event'], {}, { dryRun: true }), /holds an entry that is not an event/);
+});
+
+test('replace-overlay draws a layer for where it sits on the cut: from its start (given, else the entry\'s), lasting the entry\'s end when it names one', t => {
+  const at = opsFolder(t), base = twoOverlays(at), workshop = overlayWorkshop(at, 'layer');
+  base.video_overlays[0].end = 4;
+  const replace = (overlay, events, spec, extra = {}) => applyEditOperations(base, [{ op: 'replace-overlay', overlay, ...extra, captions: { workshop, ...captionRequest(at, events, spec) }, why: 'w' }], { out: join(at, `drawn-${overlay}-${extra.start ?? 'kept'}-${spec.duration_s}`), geometryOf: wholeFrame });
+  const sentOf = (overlay, extra, duration) => JSON.parse(readFileSync(join(at, `drawn-${overlay}-${extra.start ?? 'kept'}-${duration}/overlay-0/overlay-request.json`), 'utf8')).spec;
+  replace(0, [captionLine()], { duration_s: 4 });
+  assert.equal(sentOf(0, {}, 4).geometry_at_s, 0, 'a layer from 0 to 4 s is drawn from 0 s');
+  assert.throws(() => replace(0, [captionLine()], { duration_s: 7.5 }), /the spec lasts 7.5 s, its layer \(0-4 s\) 4 s/);
+  assert.throws(() => replace(0, [captionLine({ out: 4.5 })], { duration_s: 4 }), /caption cap ends after its layer \(0-4 s\)/);
+  replace(1, endCard(), { duration_s: 2.5 });
+  assert.equal(sentOf(1, {}, 2.5).geometry_at_s, 2, 'the entry\'s own start places the layer when no start is given');
+  replace(1, endCard(), { duration_s: 2.5 }, { start: 5 });
+  assert.equal(sentOf(1, { start: 5 }, 2.5).geometry_at_s, 5, 'a start given places the layer there');
+  assert.throws(() => replace(1, endCard(), { duration_s: 2.5 }, { start: 5.5 }), /event end-card-backing ends after the cut \(7.5 s\)/);
 });
 
 test('add-overlay draws an end card from its start and refuses one whose words end after what is left of the cut', t => {
