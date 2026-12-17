@@ -280,13 +280,6 @@
               ]
             }
           }
-        },
-        {
-          "after": {
-            "from": "check-the-command",
-            "kind": "on_failure",
-            "to": "ended-command-refused"
-          }
         }
       ]
     }
