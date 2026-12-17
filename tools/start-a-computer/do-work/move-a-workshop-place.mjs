@@ -572,10 +572,20 @@ export function switchesFell(standing, listed, sinceMs) {
   };
 }
 
-function wakeList(command, pin, { run = spawnSync, reads = 2 } = {}) {
+/**
+ * One read of the engine's wake list, asked up to `reads` times, each given `read_ms` and `between_ms` apart. A read takes
+ * seconds (1.6 s on the Mac at load 32, 11:18 AM CST Dec 17 2026), so a read that has not answered in WAKE_LIST_READ_MS is
+ * an engine that is not there, and the next read, a little later, finds the engine started again. Until Dec 17 2026 each read
+ * waited 300 s: place_moves 7593 spent 11:03 to 11:13 AM CST on two reads while the Mac app was quit and opened again
+ * (keep-the-mac-engine-running.log: not running at 11:07:09, its engine up at 11:07:24), and refused the move.
+ */
+const WAKE_LIST_READ_MS = 30_000, WAKE_LIST_READS = 8, WAKE_LIST_BETWEEN_MS = 15_000;
+function wakeList(command, pin, { run = spawnSync, reads = WAKE_LIST_READS, read_ms: readMs = WAKE_LIST_READ_MS,
+  between_ms: betweenMs = WAKE_LIST_BETWEEN_MS, sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms) } = {}) {
   let ran, listed;
   for (let read = 1; read <= reads; read += 1) {
-    ran = run(command, ['list-the-tool-wakes', '--pin', pin], { encoding: 'utf8', timeout: 300_000, maxBuffer: 256 * 1024 * 1024 });
+    if (read > 1) sleep(betweenMs);
+    ran = run(command, ['list-the-tool-wakes', '--pin', pin], { encoding: 'utf8', timeout: readMs, maxBuffer: 256 * 1024 * 1024 });
     const printed = String(ran.stdout ?? '');
     try {
       listed = JSON.parse(printed.slice(printed.indexOf('{')));
