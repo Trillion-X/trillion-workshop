@@ -1,8 +1,10 @@
 {
   "exports": {
-    "local-door": "do-work/local-door.mjs"
+    "local-door": "do-work/local-door.mjs",
+    "support-folder": "read-data/support-folder.mjs"
   },
   "public": [
-    "do-work/local-door.mjs"
+    "do-work/local-door.mjs",
+    "read-data/support-folder.mjs"
   ]
 }

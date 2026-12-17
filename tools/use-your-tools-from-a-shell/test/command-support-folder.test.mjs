@@ -4,7 +4,7 @@
 // {CLI}_SUPPORT names, else macOS's Library/Application Support/{site_name}, Linux's XDG state folder, Windows' LOCALAPPDATA. The
 // command finds its site there by the site's own name, and an older install's state is moved there once, by rename.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -176,6 +176,21 @@ test('a carrier that ran from the moved folder is installed again from the new p
   assert.equal(asked[0].program.at(-1), join(person, '.local/bin/acmeco'));
   const failing = async () => { throw new Error('no init row'); };
   assert.equal(await carryAgainAfterMove([{ outcome: 'moved', moved: ['*'] }], { rules, home: person, carry: failing }), null, 'a carrier that cannot be installed again leaves the move standing');
+});
+
+test('the published resolver names any tool\'s place under the support folder, as the command names its own', async t => {
+  const person = home(t);
+  const part = JSON.parse(readFileSync(new URL('../part.json', import.meta.url), 'utf8'));
+  assert.ok(part.public.includes('read-data/support-folder.mjs'), 'other tools import it by its published address');
+  // Its own process: the resolver speaks for the site installed in that process's home, as a tool run on a computer does.
+  keepSite(join(person, '.local/state/example/cli'), { origin: 'https://example.test', site_name: 'Example', cli: 'example' });
+  const script = `const m = await import(${JSON.stringify(new URL('../read-data/support-folder.mjs', import.meta.url).href)});
+const where = { platform: 'linux', env: {} };
+process.stdout.write(JSON.stringify([m.supportRoot(where), m.supportPlace('{support}/hearing/sessions.json', where), m.commandPlace('key_file', where)]));`;
+  const ran = spawnSync(process.execPath, ['--input-type=module', '-e', script], { env: { HOME: person, PATH: process.env.PATH }, encoding: 'utf8' });
+  assert.equal(ran.status, 0, ran.stderr);
+  const root = join(person, '.local/state/example');
+  assert.deepEqual(JSON.parse(ran.stdout), [root, join(root, 'hearing/sessions.json'), join(root, 'cli/key')]);
 });
 
 test('with no older folder, or a link that is not this command\'s, nothing is moved or changed', t => {

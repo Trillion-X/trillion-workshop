@@ -2043,10 +2043,10 @@ export function installedCli({ home = homedir(), rules = settings, env = process
 
 /** Makes this program speak for the site installed on this computer, once, for a tool that imports this file and runs under its own
  *  name: its sentences, its state folder (the kept sign-in) and its environment names are the site's, as when the command itself runs. */
-export function speakAsInstalledSite({ home = homedir(), rules = settings } = {}) {
+export function speakAsInstalledSite({ home = homedir(), rules = settings, env = process.env, platform = process.platform } = {}) {
   if (rules.site) return;
-  const cli = installedCli({ home, rules });
-  speakFor(siteOf({ invoked: cli ?? process.argv[1] ?? '', home, rules }), rules);
+  const cli = installedCli({ home, rules, env, platform });
+  speakFor(siteOf({ invoked: cli ?? process.argv[1] ?? '', home, rules, env, platform }), rules);
 }
 
 /** Fills {site_name} and {cli} in this program's settings, once: the sentences a person reads and the places it keeps. */
