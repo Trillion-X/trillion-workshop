@@ -100,6 +100,17 @@ test('a clone voice is said with the clone model the caller gives, each of two m
   assert.equal(asked[0].say.model, settings.engines.find(engine => engine.takes === 'speaker').model);
 });
 
+test("a speaker voice is said in its own row's language (Kokoro bm_george, British b), else its engine's", async () => {
+  const clive = { id: 'clive', values: { label: 'Clive', engine: 'kokoro', speaker: 'bm_george', lang_code: 'b' } };
+  const asked = [];
+  await sayHere({ text: 'Hello there.', voice: 'clive', out: path.join(folder, 'speaker-language.wav') }, { settings, person: personFromRows({ voices: [clive] }, settings), allowFallback: false, ask: modelFor([], asked) });
+  assert.equal(asked[0].say.speaker, 'bm_george');
+  assert.equal(asked[0].say.lang_code, 'b');
+  const neutral = [];
+  await sayHere({ text: 'Hello there.', voice: 'neutral', out: path.join(folder, 'speaker-language-engine.wav') }, { settings, person: personFromRows({}, settings), allowFallback: false, ask: modelFor([], neutral) });
+  assert.equal(neutral[0].say.lang_code, settings.engines.find(engine => engine.id === 'kokoro').lang_code);
+});
+
 // One clone engine (speak.mjs invariant 7): Ming-3.0-TTS Tiny is the only engine that takes a reference, no Qwen engine
 // or fallback is left, and a voice row made before (engine qwen3-tts) is said with Ming from its own reference.
 test('exactly one engine takes a reference, it is Ming Tiny said one sentence a call, and no engine is Qwen', () => {
