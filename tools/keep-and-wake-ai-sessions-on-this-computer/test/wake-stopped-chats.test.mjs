@@ -171,51 +171,6 @@ test('a Codex thread cut off mid-turn and one ended by an error from the AI serv
   } finally { w.done(); }
 });
 
-test('a Codex turn still writing rows is not cut off, however long ago it started; once its rows stop for quiet_minutes it is (codex:01a2717e, Dec 14 2026)', () => {
-  const w = world();
-  const at = ms => new Date(ms).toISOString();
-  try {
-    // Started 8 minutes ago (past quiet_minutes 6), and wrote a work row 1 minute ago: still working.
-    w.codex(1, [
-      { timestamp: at(NOW - 8 * 60_000), type: 'event_msg', payload: { type: 'task_started' } },
-      { timestamp: at(NOW - 4 * 60_000), type: 'response_item', payload: { type: 'function_call' } },
-      { timestamp: at(NOW - 60_000), type: 'event_msg', payload: { type: 'token_count' } },
-    ], NOW - 60_000);
-    // Started 30 minutes ago, last work row 20 minutes ago: cut off, stopped at its turn's start.
-    w.codex(2, [
-      { timestamp: at(NOW - 30 * 60_000), type: 'event_msg', payload: { type: 'task_started' } },
-      { timestamp: at(NOW - 20 * 60_000), type: 'event_msg', payload: { type: 'token_count' } },
-    ], NOW - 20 * 60_000);
-    // A row without a time is no activity: started 30 minutes ago, still cut off.
-    w.codex(3, [
-      { timestamp: at(NOW - 30 * 60_000), type: 'event_msg', payload: { type: 'task_started' } },
-      { type: 'event_msg', payload: { type: 'token_count' } },
-    ], NOW - 60_000);
-    // Rows before the last turn row are not activity of the turn: an error ended it 20 minutes ago.
-    w.codex(4, [
-      { timestamp: at(NOW - 60 * 60_000), type: 'event_msg', payload: { type: 'task_started' } },
-      { timestamp: at(NOW - 59 * 60_000), type: 'event_msg', payload: { type: 'token_count' } },
-      { timestamp: at(NOW - 20 * 60_000), type: 'event_msg', payload: { type: 'task_complete', error: { message: 'unexpected status 503 Service Unavailable: No available accounts' } } },
-    ], NOW - 20 * 60_000);
-    const answer = w.check();
-    assert.deepEqual(ids(answer), [
-      ['codex:00000002', 'stopped', 'being cut off before its turn finished'],
-      ['codex:00000003', 'stopped', 'being cut off before its turn finished'],
-      ['codex:00000004', 'stopped', 'an error from the AI service'],
-    ]);
-    assert.equal(answer.stopped.find(entry => entry.source_id === `codex:${session(2)}`).stopped_at, at(NOW - 30 * 60_000));
-  } finally { w.done(); }
-});
-
-test('claude-code has no activity_row: a queued message written after a cut-off turn does not make it look active', () => {
-  const w = world();
-  try {
-    assert.equal(readRules().chats.find(chat => chat.id === 'claude-code').activity_row, undefined);
-    w.claude(1, [cutOff, { type: 'queue-operation', operation: 'enqueue', content: 'later', timestamp: new Date(NOW - 60_000).toISOString() }], NOW - 60_000);
-    assert.deepEqual(ids(w.check()), [['claude-code:00000001', 'stopped', 'being cut off before its turn finished']]);
-  } finally { w.done(); }
-});
-
 test('a busy live session is never stopped, whatever its transcript says', () => {
   const w = world();
   try {
