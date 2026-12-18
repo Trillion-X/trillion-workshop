@@ -64,17 +64,26 @@
     }
   },
   "reading": {
-    "comment": "The words of a source row the writer reads, by default: these fields first, then any other string field, each cut to max_chars, the whole row to row_max_chars. Rows per call and the nearest existing terms shown per row (the model reuses them when they mean the same). A request lays its own `reading` over these for the shape of its rows.",
+    "comment": "The words of a source row the writer reads, by default: these fields first, then other source fields, including nested objects, arrays and JSON text. Field names and scalar facts are retained, web-address-only values are omitted, and first/skip apply inside structured values too. Each field is cut to max_chars, the whole row to row_max_chars, with depth and visited-node bounds. Derived crossing fields are removed by the library describer using the source column types before this reading. Rows per call and the nearest existing terms shown per row (the model reuses them when they mean the same). A request lays its own `reading` over these for the shape of its rows.",
     "first": [
       "name",
       "kind",
       "description"
     ],
     "skip": [
-      "id"
+      "id",
+      "crossing_stamp",
+      "crossing_mechanism",
+      "crossing_operates_on",
+      "crossing_needs",
+      "crossing_produces",
+      "crossing_from_medium",
+      "proposed"
     ],
     "max_chars": 500,
     "row_max_chars": 1100,
+    "max_depth": 8,
+    "max_nodes": 512,
     "rows_per_call": 5,
     "nearest_shown": 6
   },

@@ -18,7 +18,7 @@ Keeps every technique a person captures by **why it works**, in words shared by 
 
 Which fields are vocabulary-bound is DATA: `bound.why` and `bound.changes` in `do-work/technique-conventions.json`.
 
-Nothing about any person's techniques ships here: their rows, vocabulary and row shape come with each request. By default the writer reads `name`, `kind` and `description` first, then every other words field; a request names its own with `reading` (`first`, `skip`, ...), and `say-why-for-files.mjs` also takes `carry`, the source fields copied onto crossing rows. The worked examples the writer sees are made up.
+Nothing about any person's techniques ships here: their rows, vocabulary and row shape come with each request. By default the writer reads `name`, `kind` and `description` first, then every other source field, including nested objects, arrays and their JSON text. Structured fields retain their names, readable words and scalar facts; first/skip apply within them too, URL-only values stay out, and the configured character, depth and node bounds apply. The library crossing uses the same reader for its first source words field, so structured content reaches both the describer and the crossing itself. A request names its own shape with `reading` (`first`, `skip`, ...), and `say-why-for-files.mjs` also takes `carry`, the source fields copied onto crossing rows. The library describer removes the derived crossing columns it owns using the source table's column types before asking the writer, so an old inference is not mistaken for source content and original text columns remain intact. The worked examples the writer sees are made up.
 
 ## The vocabulary rule (code-enforced)
 
