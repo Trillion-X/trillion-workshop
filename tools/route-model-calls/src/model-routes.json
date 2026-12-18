@@ -426,8 +426,21 @@
     },
     "hearing": {
       "_what": "Speech to text of the whole line, started at the first quiet point (audio/early.py), so its words are ready about when the turn is judged over.",
+      "runner": "parakeet-mlx",
       "model": "mlx-community/parakeet-tdt-0.6b-v3",
-      "runner": "parakeet-mlx"
+      "revision": "ed2b7e8c15f9aaa0b5772e2efb986255eaef7e15",
+      "files": {
+        "config.json": {"bytes": 244093, "sha256": "f320f1292511f34ec47f513755fe20fd01dbfc09a925d42730e66059a6e1ef4c"},
+        "model.safetensors": {"bytes": 2508288736, "sha256": "05e01c7f396c298cf7d23f61da7b504adeab698f0aaeafd9c82d198625464592"}
+      }
+    },
+    "vad": {
+      "_what": "Silero VAD: the energy gate asks it whether each 32 ms window is speech (audio/vad.py SileroGate). The file the Mac already keeps.",
+      "model": "onnx-community/silero-vad",
+      "file": "onnx/model.onnx",
+      "revision": "e71cae966052b992a7eca6b17738916ce0eca4ec",
+      "sha256": "a4a068cd6cf1ea8355b84327595838ca748ec29a25bc91fc82e6c299ccdc5808",
+      "threshold": 0.5
     },
     "first_sound": {
       "_what": "The first sound of a reply is a short acknowledgement already made in the answering actor's voice, played from memory into an output stream that stays open; the model's sentences follow it.",
