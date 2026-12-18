@@ -200,8 +200,12 @@ wfTest('rows are read through every computer\'s pin, one place per database, and
   const before = readFileSync(log, 'utf8').trim().split('\n').length;
   const third = await checkStoredRows({ ...input, roads_kept_hours: 26 });
   const calls = readFileSync(log, 'utf8').trim().split('\n').slice(before).map(line => JSON.parse(line));
-  // The two computers are read together, so their calls arrive in no fixed order.
-  assert.deepEqual(calls.map(call => `${call.pin} ${call.method} ${call.input.input?.credential_name ?? ''}`).sort(), [
+  // Each kept road gets its connect probe (select 1) and then its listing; the two computers are read together, so their calls arrive
+  // in no fixed order.
+  const probes = calls.filter(call => call.input.input?.statements?.[0]?.sql === 'select 1');
+  assert.deepEqual(probes.map(call => `${call.pin} ${call.input.input.credential_name}`).sort(), ['box only-on-box-connection', 'mac shared-connection']);
+  const listings = calls.filter(call => call.input.input?.statements?.[0]?.sql !== 'select 1');
+  assert.deepEqual(listings.map(call => `${call.pin} ${call.method} ${call.input.input?.credential_name ?? ''}`).sort(), [
     'box tools:run only-on-box-connection', 'mac tools:run shared-connection']);
   assert.deepEqual(third.failing, first.failing);
 });
@@ -491,4 +495,50 @@ test('two roads to one database of one server are one place, read by the quickes
   assert.deepEqual(one[0].roads[0], { pin: 'server', credential: 'db-connection' });
   assert.equal(one[0].rows.length, 1);
   assert.equal(places.length, 2, 'the road with no identifier is its own place, by its address');
+});
+
+// A full listing saves its roads and the roads it could not read, named with their reasons (Dec 17 2026: the roads file was never
+// written, so the 26-hour reuse never applied); the next check reads the kept roads only and still names the unreadable one.
+test('a full listing saves its roads and the roads it could not read; the next check reads the kept roads and still names the unreadable one', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'roads-kept-'));
+  const world = join(folder, 'world.json');
+  writeFileSync(world, JSON.stringify({ computers: { mac: ['good-connection', 'refused-connection'] }, roads: { 'mac/good-connection': 'one/good' },
+    databases: { 'one/good': { rows: [{ recipe: 'workflow:fixed', text: JSON.stringify(V17) }] } } }));
+  process.env.FAKE_OP_WORLD = world;
+  const input = { computers: [{ pin: 'mac' }], judge_with: [{ label: 'none', unknown: 'no wf in this test' }], keep_folder: join(folder, 'keep'), roads_kept_hours: 26 };
+  process.env.FAKE_OP_LOG = join(folder, 'first.jsonl');
+  const first = await checkStoredRows(input);
+  assert.ok(first.unread.some(entry => entry.credential === 'refused-connection'), JSON.stringify(first.unread));
+  const saved = JSON.parse(readFileSync(join(folder, 'keep', 'roads.json'), 'utf8'));
+  assert.equal(saved.roads.length, 1);
+  assert.deepEqual(saved.roads[0], { pin: 'mac', credential: 'good-connection' });
+  assert.deepEqual(saved.unreached.map(entry => entry.credential), ['refused-connection']);
+  process.env.FAKE_OP_LOG = join(folder, 'second.jsonl');
+  const second = await checkStoredRows(input);
+  const calls = readFileSync(join(folder, 'second.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line));
+  assert.equal(calls.some(call => call.method === 'secrets:names'), false, 'a check within the window lists no connections');
+  assert.ok(second.unread.some(entry => entry.credential === 'refused-connection' && /no held connection/.test(entry.said)), JSON.stringify(second.unread));
+  assert.equal(second.places.length, 1);
+  assert.equal(second.places[0].rows, 1);
+  // The saved roads are the same afterwards: a kept check does not renew the window (it saves nothing).
+  assert.equal(JSON.parse(readFileSync(join(folder, 'keep', 'roads.json'), 'utf8')).at_ms, saved.at_ms);
+});
+
+// The connect probe: eight roads that cannot answer within the connect deadline are each named as not judged, and they all fail
+// together in about one deadline, not one after another (serially they would take eight).
+test('roads that cannot answer within the connect deadline are each named as not judged, and they fail together', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'connect-probe-'));
+  const names = Array.from({ length: 8 }, (_, at) => `slow${at}-connection`);
+  const world = join(folder, 'world.json');
+  writeFileSync(world, JSON.stringify({ computers: { mac: names }, roads: Object.fromEntries(names.map(name => [`mac/${name}`, 'one/x'])),
+    slow: Object.fromEntries(names.map(name => [`mac/${name}`, 3000])), databases: { 'one/x': { rows: [] } } }));
+  process.env.FAKE_OP_WORLD = world;
+  process.env.FAKE_OP_LOG = join(folder, 'calls.jsonl');
+  const started = Date.now();
+  const { places, unread } = await listPlaces({ command: OP, computers: [{ pin: 'mac' }], width: 8, connectSeconds: 1 });
+  const took = Date.now() - started;
+  assert.equal(unread.length, 8, JSON.stringify(unread));
+  for (const entry of unread) assert.match(entry.said, /did not answer in 1 s/);
+  assert.equal(places.length, 0);
+  assert.ok(took < 5000, `eight roads with a 1 s connect deadline took ${took} ms`);
 });

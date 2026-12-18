@@ -53,6 +53,7 @@
 //                 computers.
 //   width         optional: how many `wf check` starts run at once (default 6).
 //   only_failing  optional: answer `failing` and the count `passing`, not every row (a workflow step's answer stays small).
+//   connect_seconds optional: a road that cannot answer a one-row probe within this long is not judged and named as such (default 10).
 //   roads_kept_hours  optional: read only the road of each place that held rows at the last full listing (kept in
 //                 keep_folder/roads.json), when that listing is younger than this many hours; a run without it lists every
 //                 connection and keeps the roads. A database whose first workflow row is newer than that listing is read
@@ -88,11 +89,15 @@ const commitOf = ({ repo, ref, place_folder: placeFolder }) => {
 };
 const ROADS = 'roads.json';
 
-/** After a full listing: the first road of each place that held rows, with the time, so a later run may read only those. */
-function keepRoads({ keep, places }) {
+/** After a full listing: the first road of each place that held rows, and each road that could not be read (named with its
+ *  reason), with the time, so a later run may read only those. Kept only when every computer's connections were listed: a
+ *  computer whose list failed is listed again by the next check. */
+function keepRoads({ keep, places, unread }) {
+  if (unread.some(entry => entry.credential === undefined)) return;
   mkdirSync(keep, { recursive: true });
   const roads = places.filter(place => place.rows).map(place => place.roads[0]);
-  keepFile(join(keep, ROADS), JSON.stringify({ at_ms: Date.now(), roads }));
+  const unreached = unread.map(({ pin, credential, said }) => ({ pin, credential, said }));
+  keepFile(join(keep, ROADS), JSON.stringify({ at_ms: Date.now(), roads, unreached }));
 }
 
 /** The kept roads when `hours` is given and a full listing of these computers is younger than that; else null (read all). */
@@ -103,7 +108,7 @@ function keptRoads({ keep, hours, computers }) {
   const kept = JSON.parse(readFileSync(path, 'utf8'));
   const pins = new Set(computers.map(computer => computer.pin));
   if (Date.now() - kept.at_ms > hours * 3600 * 1000 || !kept.roads.every(road => pins.has(road.pin))) return null;
-  return kept.roads;
+  return { roads: kept.roads, unreached: kept.unreached ?? [] };
 }
 
 /** The whole check, as the tool answers it. */
@@ -170,9 +175,13 @@ export async function checkStoredRows(input, home = undefined) {
       throw new Error('recipes names at least one workflow row, each a recipe such as "workflow:the-row"');
     }
     if (recipes && input.roads_kept_hours) throw new Error('recipes reads named rows only, so it cannot read or keep the roads of a full listing (roads_kept_hours)');
+    // A full listing (no kept roads) reads every connection, and saves its roads for the next check within roads_kept_hours. A
+    // check that reads the kept roads names the roads that could not be read at the full listing, so none is silently passed.
+    const kept = keptRoads({ keep, hours: input.roads_kept_hours, computers: input.computers });
     ({ places, unread } = await listPlaces({ command, computers: input.computers, only: input.connections ?? null,
-      roads: keptRoads({ keep, hours: input.roads_kept_hours, computers: input.computers }), recipes, width: readWidth }));
-    if (!input.roads_kept_hours && !recipes) keepRoads({ keep, places });
+      roads: kept?.roads ?? null, recipes, width: readWidth, connectSeconds: input.connect_seconds ?? undefined }));
+    if (kept) unread.push(...kept.unreached);
+    else if (!recipes) keepRoads({ keep, places, unread });
     if (input.save_triggers) saved = await saveRefusals({ command, places, width: readWidth });
     const read = await eachAtMost(places, readWidth, place => definitionsOf({ command, place, keep, recipes }));
     places.forEach((place, at) => {

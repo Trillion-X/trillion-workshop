@@ -50,6 +50,9 @@ const FETCH_ROW_OVERHEAD = 80;
 const LIST_ROW_OVERHEAD = 160;
 const SLICE_WIDTH = 6;
 const CALL_SECONDS = 300;
+// A road must answer a one-row probe within this long, or it is not judged (named, never silently passed). Dec 17 2026: a road that
+// cannot reach its server waited for the command's own 120 s reply, twice per road, serially (28 such waits in one check).
+const CONNECT_SECONDS = 10;
 const CONNECTION = /-connection$/;
 
 /** One engine operation by the person's command, pinned: the answer's JSON. */
@@ -77,8 +80,8 @@ export function operation({ command, pin, method, input, seconds = CALL_SECONDS 
 }
 
 /** The statements' answers of one read-only SQL call, in order: each {rows} or {error}. Raises when the tool refused. */
-export async function readSql({ command, pin, credential, statements }) {
-  const answer = await operation({ command, pin, method: 'tools:run', input: { tool: 'tool:run-sql-in-my-database', input: { credential_name: credential, statements, then: 'rollback' } } });
+export async function readSql({ command, pin, credential, statements, seconds }) {
+  const answer = await operation({ command, pin, method: 'tools:run', input: { tool: 'tool:run-sql-in-my-database', input: { credential_name: credential, statements, then: 'rollback' } }, seconds });
   if (answer.exit_code !== 0 || !answer.result) throw new Error(String(answer.error ?? answer.said ?? JSON.stringify(answer)).slice(0, 400));
   return answer.result.rows.map(one => (one.error ? { error: String(one.error) } : { rows: one.rows }));
 }
@@ -130,20 +133,24 @@ async function restOfListing({ command, road, first, recipes }) {
  *  held rows at a full listing, kept by the caller). They are read `width` at once. A place is one database of one server
  *  (its system identifier), however many roads reach it; it takes its rows from the quickest road that could list them (one
  *  login may not read the table another can), and that road is first in its `roads`. */
-export async function listPlaces({ command, computers, only = null, roads = null, recipes = null, width = 8 }) {
+export async function listPlaces({ command, computers, only = null, roads = null, recipes = null, width = 8, connectSeconds = CONNECT_SECONDS }) {
   const unread = [];
   let pairs = roads;
   if (!pairs) {
     pairs = [];
-    for (const { pin } of computers) {
-      try {
-        for (const credential of await connectionsOf({ command, pin })) if (!only || only.includes(credential)) pairs.push({ pin, credential });
-      } catch (error) { unread.push({ pin, said: error.message }); }
+    const lists = await eachAtMost(computers, width, async ({ pin }) => {
+      try { return { pin, names: await connectionsOf({ command, pin }) }; } catch (error) { return { pin, said: error.message }; }
+    });
+    for (const { pin, names, said } of lists) {
+      if (said) { unread.push({ pin, said }); continue; }
+      for (const credential of names) if (!only || only.includes(credential)) pairs.push({ pin, credential });
     }
   }
   const read = await eachAtMost(pairs, width, async road => {
     const started = Date.now();
     try {
+      // The connect probe: a road that cannot be reached within connectSeconds is not judged, and waits for no more.
+      await readSql({ command, ...road, seconds: connectSeconds, statements: [{ sql: 'select 1', params: [] }] });
       const answers = await readSql({ command, ...road, statements: [{ sql: WHERE, params: [] }, { sql: LIST_PAGE, params: [null, REPLY_BYTES, recipes] }, { sql: SERVER, params: [] }] });
       return { road, answers, ms: Date.now() - started };
     } catch (error) { return { road, said: error.message }; }
