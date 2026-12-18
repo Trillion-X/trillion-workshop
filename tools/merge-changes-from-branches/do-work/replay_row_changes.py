@@ -10,8 +10,9 @@
     replay_row_changes.py keep  BATCH TOLD_AT AFTER>THROUGH [...] record ranges told before this program kept them
 
 AFTER and THROUGH are change places "txid:position" (row-changes.mjs): a range is (AFTER, THROUGH]. The copy is
-`<declared wake>/<BATCH>` (settings: declared_wake) with the live row-changes waiter's input (settings: live_wake), with that waiter's own input and one waiter per
-range carrying replay_after / replay_through, so the live waiter's kept place is neither used nor moved.
+`<declared wake>/<BATCH>` (settings: declared_wake) with the live row-changes wake's input (settings: live_wake) and one
+waiter per range: a copy of the live waiter that reads the settings' database, carrying replay_after / replay_through and
+without kept_as or keep_place_in_its_database, so the live waiter's kept place is neither used nor moved.
 
 Every range is kept first as a row of replay_ranges (from, through, told_at, by, batch, outcome) in the watched database,
 all of a batch or none, in one transaction under one advisory lock: a range that overlaps a range told, or told and started,
@@ -23,6 +24,11 @@ happen. Range 1 (1255543:60938 -> 1259776:61154, 216 changes) was told at 1:15 A
 wake a-row-changed/elestio keeps one live cause per read_with and folds a new fact into a waiting one keeping only the first
 and the last (trillion-rust tools/wake/src/arrivals.rs take_fact), so the replay fact, sharing the live waiter's read_with,
 was read as an empty range. It is kept as dropped; the replay waits for a fold that keeps each range.
+
+Why the copy picks its waiter (Dec 17 2026): the Elestio router a-row-changed/elestio-router was refused (NotGranted) from
+1:31 to 5:44 AM CST, and changes of that window started no workflow. The replay refused at 5:49 AM: its settings named
+keep-noticing-row-changes/trillion-own, switched off Dec 14, and the live wake keep-noticing-one-source/row-changes-elestio
+holds one waiter per database, whose first is another database's; each also carries kept_as naming the live place.
 """
 import json
 import os
@@ -107,20 +113,32 @@ def keep_ranges(rules, batch, pairs, told_at=None, dry=False, ask=sql):
     return len(pairs)
 
 
+# The fields that tie a waiter's place to the live one: a copy that kept them would read and claim the live waiter's kept
+# place (tell-the-engine.mjs keyPartsOf and waitersOwnPlaces), and the run that claims a place last holds it, so a replay
+# would stop the live waiter. A copy keeps its place under its own wake and id instead.
+LIVE_PLACE_FIELDS = ("kept_as", "keep_place_in_its_database")
+
+
 def copy_input(rules, pairs, ask=engine):
-    """The live waiter's own input with one waiter per range carrying replay_after and replay_through."""
+    """The live wake's input with one waiter per range carrying replay_after and replay_through, each a copy of the live
+    waiter that watches the settings' database (its credential_name is `<database>-connection`) without the fields that
+    tie its place to the live one. The live wake may carry one waiter per database (Dec 14 2026: one session for all)."""
     listed = ask("wake:list", {"tool": rules["tool"], "wake": rules["live_wake"], "inputs": True}, rules["pin"])
     live = [w for w in listed.get("wakes", []) if w.get("id") == rules["live_wake"]]
     if len(live) != 1 or not isinstance(live[0].get("input"), dict):
         raise SystemExit(f"refused: the live waiter {rules['live_wake']} and its input were not read: {json.dumps(listed)[:300]}")
     model = live[0]["input"]
+    credential = f"{rules['database']}-connection"
+    own = [w for w in model.get("waiters", []) if w.get("credential_name", model.get("credential_name")) == credential]
+    if len(own) != 1:
+        raise SystemExit(f"refused: the live wake {rules['live_wake']} holds {len(own)} waiters reading {credential}, not one")
     waiters = []
     for n, pair in enumerate(pairs, 1):
         after, through = pair.split(">")
-        waiter = json.loads(json.dumps(model["waiters"][0]))
+        waiter = {k: v for k, v in json.loads(json.dumps(own[0])).items() if k not in LIVE_PLACE_FIELDS}
         waiter["id"] = f"waiter:row-changes-replay-{n}"
         waiter["mechanism_settings"].update({"replay_after": after, "replay_through": through})
-        waiter["why"] = f"Replay of ({after}, {through}] by .claude/hooks/lib/replay_row_changes.py, kept in replay_ranges."
+        waiter["why"] = f"Replay of ({after}, {through}] by replay_row_changes.py, kept in replay_ranges."
         waiters.append(waiter)
     return {**{k: v for k, v in model.items() if k != "waiters"}, "waiters": waiters}
 
