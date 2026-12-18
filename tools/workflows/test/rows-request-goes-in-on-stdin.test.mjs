@@ -8,7 +8,7 @@ test('a 3 MB parameter travels as input, never as an argument', () => {
   const big = 'x'.repeat(3 * 1024 * 1024);
   let seen;
   const run = (command, args, options) => { seen = { command, args, options }; return JSON.stringify({ result: { rows: [{ ok: 1 }] } }); };
-  const rows = sqlRows('select $1', [big], { run, setting: { database: 'owner_for_who_runs_it', command: 'trillion', tries: 1 } });
+  const rows = sqlRows('select $1', [big], { run, setting: { database: 'owner_for_who_runs_it', command: 'engine', tries: 1 }, names: [] });
   assert.deepEqual(rows, [{ ok: 1 }]);
   assert.deepEqual(seen.args, ['run-a-tool', 'tool:run-sql-in-my-database', '-']);
   assert.equal(JSON.parse(seen.options.input).params[0].length, big.length);
