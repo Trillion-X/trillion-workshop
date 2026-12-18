@@ -65,7 +65,9 @@ export function rowsOf(text) {
 
 /**
  * What a chat's transcript says about its last turn, from its rows in order.
- * → null (no turn row: nothing to judge) | { finished: true, row, intentional_stop? } | { stopped: reason, row, resumes_at_ms | null, idle_too }
+ * → null (no turn row: nothing to judge) | { finished: true, row, intentional_stop? } | { stopped: reason, row, resumes_at_ms | null, idle_too, active_ms? }
+ * active_ms: with the chat's `activity_row`, the newest time of a row after the last turn row that the test holds (a
+ * turn still writing rows is not quiet, however long ago it started).
  */
 export function judge(rows, chat) {
   const last = rows.findLast(row => holds(row, chat.turn_row));
@@ -73,12 +75,23 @@ export function judge(rows, chat) {
   const rule = chat.rows.find(item => item.when.every(test => holds(last, test)));
   if (!rule || rule.finished) return { finished: true, row: last, ...(rule?.intentional_stop ? { intentional_stop: true } : {}) };
   const stoppedMs = Date.parse(last.timestamp ?? '') || null;
+  const activeMs = chat.activity_row ? activeAfter(rows, last, chat.activity_row) : null;
   let resumesMs = null;
   if (rule.resumes_at) {
     const value = Number(at(last, rule.resumes_at.path));
     if (Number.isFinite(value) && value > 0) resumesMs = rule.resumes_at.unit === 'seconds' ? value * 1000 : value;
   } else if (rule.wait_minutes && stoppedMs) resumesMs = stoppedMs + rule.wait_minutes * 60_000;
-  return { stopped: rule.stopped, row: last, resumes_at_ms: resumesMs, idle_too: rule.idle_too === true };
+  return { stopped: rule.stopped, row: last, resumes_at_ms: resumesMs, idle_too: rule.idle_too === true, ...(activeMs ? { active_ms: activeMs } : {}) };
+}
+
+/** The newest time of a row after `last` that holds `test`, or null. */
+function activeAfter(rows, last, test) {
+  let newest = null;
+  for (let index = rows.lastIndexOf(last) + 1; index < rows.length; index += 1) {
+    const ms = holds(rows[index], test) ? Date.parse(rows[index].timestamp ?? '') : NaN;
+    if (Number.isFinite(ms) && (newest == null || ms > newest)) newest = ms;
+  }
+  return newest;
 }
 
 function readRange(path, start, length) {
@@ -129,8 +142,11 @@ export function filesOf(segments, { home, readDir = readdirSync } = {}) {
 
 const statOf = path => { try { return statSync(path); } catch { return null; } };
 
-/** When a transcript was last quiet: its last turn row's time, or its mtime when no turn row has a time. */
-const quietOf = (verdict, stat) => Date.parse(verdict?.row?.timestamp ?? '') || stat.mtimeMs;
+/**
+ * When a transcript was last quiet: its last turn row's time, or the newest activity row after it (`active_ms`) when
+ * that is later, or its mtime when no turn row has a time.
+ */
+const quietOf = (verdict, stat) => Math.max(Date.parse(verdict?.row?.timestamp ?? '') || 0, verdict?.active_ms ?? 0) || stat.mtimeMs;
 
 /**
  * Whether a process is running. Signal 0 checks without sending: no such process is ESRCH; a process this run may not
