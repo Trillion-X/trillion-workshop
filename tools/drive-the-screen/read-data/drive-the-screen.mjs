@@ -587,7 +587,7 @@ export function makeScreenDriver({ settings = screenSettings(), home = homedir()
     rejectCarriedConsent(settings, input);
     const action = Object.hasOwn(settings.actions, input.action) ? settings.actions[input.action] : null;
     if (!action) throw refuse(settings, 'unknown_action', { action: input.action }, 404);
-    const allowedKeys = new Set(['action', 'target', 'app', 'expect', 'dry_run', 'session', 'background', 'record_captures', ...Object.keys(action.inputs ?? {})]);
+    const allowedKeys = new Set(['action', 'target', 'app', 'expect', 'dry_run', 'session', 'background', 'record_captures', 'abstain', ...Object.keys(action.inputs ?? {})]);
     const extra = Object.keys(input).find(name => !allowedKeys.has(name));
     if (extra) throw refuse(settings, 'takes_not', { action: input.action, name: extra }, 400);
     // The hard deny list on what is asked, before the screen is read (invariant 9).
@@ -638,7 +638,9 @@ export function makeScreenDriver({ settings = screenSettings(), home = homedir()
       }
       const nth = Number.isInteger(input[name]?.nth) ? input[name].nth : 0;
       if (nth < 0 || nth >= found.length) throw refuse(settings, 'bad_input', { name: `${name}.nth`, type: `an index from 0 to ${found.length - 1}` }, 400);
-      if (settings.abstain?.enabled && input[name]?.nth === undefined && found.length > 1 && found[0].score - found[1].score < settings.abstain.margin) {
+      // A point is not a label: several things under one point are one target, so the ambiguity refusal is for labels and roles.
+      const aPoint = typeof input[name] === 'object' && input[name] !== null && input[name].at !== undefined;
+      if ((settings.abstain?.enabled || input.abstain === true) && input[name]?.nth === undefined && !aPoint && found.length > 1 && found[0].score - found[1].score < settings.abstain.margin) {
         throw refuse(settings, 'ambiguous_refusal', { count: found.length, target: JSON.stringify(input[name]), last: found.length - 1 }, 409, false);
       }
       const chosen = found[nth];
@@ -833,7 +835,7 @@ export function clickInput(settings, input) {
   if (extra !== undefined) throw refuse(settings, 'takes_not', { action, name: extra }, 400);
   if (typeof app !== 'string' || !app.trim()) throw refuse(settings, 'needs_input', { action, name: 'app' }, 400);
   if (row.target === 'required' && target === undefined) throw refuse(settings, 'needs_input', { action, name: 'target' }, 400);
-  return { action: row.drive, app, ...(row.target !== 'none' && target !== undefined ? { target } : {}), ...(row.input === 'text' ? { text } : {}),
+  return { action: row.drive, app, ...(row.abstain === true ? { abstain: true } : {}), ...(row.target !== 'none' && target !== undefined ? { target } : {}), ...(row.input === 'text' ? { text } : {}),
     ...(row.input === 'keys' ? { keys } : {}), ...(expect !== undefined ? { expect } : {}), ...(dryRun !== undefined ? { dry_run: dryRun } : {}),
     record_captures: true, ...(folder !== undefined ? { settings_folder: folder } : {}) };
 }

@@ -109,6 +109,30 @@ export function makePlaces({ settings = placeSettings(), home = homedir(), now =
     write(kept);
     return notice;
   };
+  /** Hands win (one act): refuses while the person's own keyboard or pointer input is younger than `limits.person_busy_ms`,
+   *  unless that input is inside the AI's own action (acted_slack_ms). It never holds a place; the place hold stays with handsOn. */
+  const handsWin = async name => {
+    const kept = read();
+    const { place, kind } = find(kept, String(name));
+    if (!kind.person_input) return null;
+    const idle = await personIdle();
+    if (idle === null) return null;
+    const acting = kept.places[place.id]?.acting;
+    const input = now() - idle;
+    const theAis = acting && input >= Date.parse(acting.since) - limits.acted_slack_ms
+      && input <= Date.parse(acting.until ?? acting.since) + limits.acted_slack_ms;
+    if (!theAis && idle < limits.person_busy_ms) {
+      throw refuse(settings, 'person_busy', { place: place.name, seconds: (idle / 1000).toFixed(1), wait: Math.ceil((limits.person_busy_ms - idle) / 1000) }, 423,
+        { reaction: 'retry', retry: true, retry_after_ms: Math.ceil(limits.person_busy_ms - idle) });
+    }
+    // The AI is about to act: its own input from now on is not the person's (acted() ends the mark).
+    const record = kept.places[place.id] ?? { ...place };
+    record.acting = { since: new Date(now()).toISOString() };
+    kept.places[place.id] = record;
+    write(kept);
+    return null;
+  };
+
   /** Marks the end of an AI action on a place, so input it made is never read as the person's. */
   const acted = placeId => {
     const kept = read();
@@ -133,6 +157,9 @@ export function makePlaces({ settings = placeSettings(), home = homedir(), now =
       write(kept);
       return { place: place.name, until: record.lease.until, hand_back_key: handBack, said: fill(settings.words.taken_over, { place: place.name, until: local(Date.parse(record.lease.until)) }) };
     },
+
+    /** Hands win for one act on a place: throws while the person's input is younger than person_busy_ms (no place hold). */
+    handsWin,
 
     /** The person hands the place back with the key they were given; the next AI action there is told. */
     async hand_back(input = {}) {

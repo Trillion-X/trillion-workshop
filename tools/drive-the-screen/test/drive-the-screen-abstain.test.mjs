@@ -25,3 +25,11 @@ test('the screen driver abstains from an ambiguous target only when the person t
   await make(strict).drive({ action: 'press', target: { match: { label: 'Save' }, nth: 1 } });
   assert.equal(sent.length, 2, 'naming which one removes the ambiguity');
 });
+
+test('a click on a label that matches equally well is refused by the click row (abstain), with nothing done', async () => {
+  const { clickInput, screenSettings } = await import('../read-data/drive-the-screen.mjs');
+  const settings = screenSettings();
+  assert.equal(settings.click_actions.click.abstain, true, 'the click row names abstain');
+  assert.equal(clickInput(settings, { action: 'click', app: 'Notes', target: 'New Note' }).abstain, true, 'the row passes abstain to the driver');
+  assert.equal(clickInput(settings, { action: 'type', app: 'Notes', text: 'hi' }).abstain, undefined, 'other rows do not');
+});
