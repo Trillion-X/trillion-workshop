@@ -45,9 +45,39 @@ export class NoRowsReachable extends Error {
   constructor(why) { super(`no workflow rows reachable: ${why}`); this.name = 'NoRowsReachable'; }
 }
 
-// One statement through the trillion command; `run` is replaceable so the fixture test needs no database.
-export function sqlRows(sql, params, { run = execFileSync, setting = SETTING } = {}) {
-  const request = JSON.stringify({ database: databaseOf(setting), sql, params });
+// The names of the connections this computer's engine holds (secrets:names), read once per process. A held connection is
+// reached by credential_name; tool:run-sql-in-my-database would take its name as a database and append "-connection".
+let heldOnThisComputer = null;
+export function heldConnectionNames({ run = execFileSync, command = SETTING.command } = {}) {
+  if (heldOnThisComputer && run === execFileSync) return heldOnThisComputer;
+  let text;
+  try {
+    text = run(command, ['run-an-engine-operation', 'secrets:names', '{}'], { encoding: 'utf8', maxBuffer: 1 << 26 });
+  } catch (error) {
+    if (error.code === 'ENOENT') throw new NoRowsReachable(`the ${command} command is not on this computer`);
+    throw new NoRowsReachable(`${command} answered no held names: ${String(error.stderr || error.stdout || error.message).trim().slice(0, 300)}`);
+  }
+  let answer;
+  try { answer = JSON.parse(text.slice(text.indexOf('{'))); } catch { throw new NoRowsReachable(`${command} answered no JSON for the held names: ${String(text).slice(0, 200)}`); }
+  if (!Array.isArray(answer?.names)) throw new NoRowsReachable(`${command} answered no held names list: ${JSON.stringify(answer).slice(0, 300)}`);
+  if (run === execFileSync) heldOnThisComputer = answer.names;
+  return answer.names;
+}
+
+// Where one call goes: a setting's credential_name, or a name the engine holds as a connection (as credential_name), else the
+// database the setting names.
+export function targetOf(setting, names) {
+  if (setting.credential_name) return { credential_name: setting.credential_name };
+  if (names.includes(setting.database)) return { credential_name: setting.database };
+  return { database: databaseOf(setting) };
+}
+
+// One statement through the engine command (setting.command); `run` is replaceable so the fixture test needs no database. `names` is the held
+// connection names (a test may give them; a process reads them once through the engine).
+export function sqlRows(sql, params, { run = execFileSync, setting = SETTING, names = null } = {}) {
+  const target = targetOf(setting, names ?? heldConnectionNames({ run, command: setting.command }));
+  const label = target.credential_name ?? target.database;
+  const request = JSON.stringify({ ...target, sql, params });
   // A door that took the call but could not say its outcome names a request key; the same call is asked again under that
   // key (the door never runs it twice), up to the setting's tries.
   let text;
@@ -66,15 +96,15 @@ export function sqlRows(sql, params, { run = execFileSync, setting = SETTING } =
   }
   let answer;
   try { answer = JSON.parse(text); } catch { throw new NoRowsReachable(`${setting.command} answered no JSON: ${String(text).slice(0, 200)}`); }
-  if (!Array.isArray(answer?.result?.rows)) throw new NoRowsReachable(`${databaseOf(setting)} answered no rows: ${JSON.stringify(answer).slice(0, 300)}`);
+  if (!Array.isArray(answer?.result?.rows)) throw new NoRowsReachable(`${label} answered no rows: ${JSON.stringify(answer).slice(0, 300)}`);
   return answer.result.rows;
 }
 
 let held = null;
 
-export function workflowRows({ run = execFileSync, setting = SETTING, cacheDir = join(homedir(), '.cache', 'trillion-workshop') } = {}) {
+export function workflowRows({ run = execFileSync, setting = SETTING, cacheDir = join(homedir(), '.cache', 'trillion-workshop'), names = null } = {}) {
   if (held && run === execFileSync) return held;
-  const sql = (q, p = []) => sqlRows(q, p, { run, setting });
+  const sql = (q, p = []) => sqlRows(q, p, { run, setting, names });
   // One small read names every row and the md5 of its text; only a row whose md5 differs from the last read is read again.
   const marks = sql(`select recipe, md5(t::text) mark from ${setting.table} t order by recipe`);
   if (!marks.length) throw new NoRowsReachable(`${databaseOf(setting)}.${setting.table} holds no rows`);
