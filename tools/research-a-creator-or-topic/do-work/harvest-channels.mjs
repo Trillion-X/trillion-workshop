@@ -21,6 +21,7 @@
 //
 //   node /opt/workflows/do-work/run-a-function.mjs /opt/research-a-creator-or-topic/do-work/harvest-channels.mjs keepChannelsLatestVideosAndCaptions < input.json
 import { execFile } from 'node:child_process';
+import { environmentArguments } from '../../audio-transcription/read-data/run-link-fetcher.mjs';
 import { accessSync, constants, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir, userInfo } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
@@ -199,8 +200,9 @@ export function pickCaptionFile(names, videoId, languages) {
   return found.sort((a, b) => a.rank - b.rank || a.language.length - b.language.length || kinds.indexOf(a.kind) - kinds.indexOf(b.kind) || a.name.localeCompare(b.name))[0] ?? null;
 }
 
-// What every request is given: the settings' `always`, and the run's own node as the program's JavaScript runtime.
-const alwaysArguments = settings => [...settings.program.always, ...(settings.program.js_runtime_option ? [settings.program.js_runtime_option, `node:${process.execPath}`] : [])];
+// What every request is given: the settings' `always`, host-declared trust choices through the shared fetcher owner,
+// and the run's own node as the program's JavaScript runtime. Certificate verification always remains enabled.
+const alwaysArguments = settings => [...settings.program.always, ...environmentArguments(settings.program), ...(settings.program.js_runtime_option ? [settings.program.js_runtime_option, `node:${process.execPath}`] : [])];
 
 /** The top comments of one video, at most `count`, in the site's own top order, as the site describes them (each with its
  *  id and text): one request, with the program, arguments and settings this harvest reads comments with. Used where a

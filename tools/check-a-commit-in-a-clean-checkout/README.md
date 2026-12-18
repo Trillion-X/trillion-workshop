@@ -36,6 +36,8 @@ The card declares `github.com` for its documented HTTPS Git fetch and `registry.
 
 The card also declares exactly three private targets, all on `127.0.0.1`: port `3106` for a checked site's local preview, `11434` for its existing local model server, and `8099` for its existing local judge server. A committed picture step must bind its preview to port `3106` and fail if another service already owns that port; an arbitrary preview port is not authorized. The canonical headless browser continues to send loopback requests through the engine's proxy. These declarations let the proxy judge the three exact destinations; they do not disable it, change a permission store, open another loopback or private destination, or hand this keyless tool a held key. The preview port is the Ethos image's existing configured port, and the two model ports are the existing judge providers' endpoints.
 
+The declared hosts above are the run's network boundary. A `may_reach` list that is present but empty would start the engine's proxy with no named host and refuse every host, so the committed source proof below reports `empty_network_override` from the row it checked out and fails when that list is empty.
+
 ## Source and checks
 
 `do-work/check-a-commit.mjs` uses Node's own `child_process` and the system git, with no package. `test/check-a-commit.test.mjs` checks a made-up project (a local bare repository). Its cases:
@@ -50,5 +52,10 @@ The card also declares exactly three private targets, all on `127.0.0.1`: port `
 - a `steps` input refused by name before anything is fetched;
 - a commit with no steps file, one that is not JSON, one with no steps, a bad step, and a steps file that links out of the checkout;
 - refused inputs (`steps_file` absolute, with `..`, not `.json`, or missing).
+- the shipped row's native capability and its non-empty declared `may_reach` hosts (no empty network override), which a local bare-repository test does not exercise;
+- the committed source-proof steps file, returning the actual Git HEAD, platform and declared input/network boundary;
+- an opt-in real GitHub checkout using that same committed steps file.
 
 Run `node --test tools/check-a-commit-in-a-clean-checkout/test/check-a-commit.test.mjs`.
+
+For a registered source proof, name `tools/check-a-commit-in-a-clean-checkout/checks/read-checked-source.json` as `steps_file` and read back `{out}/checked-source.json`. The step compares `git rev-parse HEAD` to the requested commit before writing its evidence. This proves which source was fetched and checked; it does not claim that another installed runtime is serving it. After the source is published, `CHECKOUT_LIVE_TEST=1 CHECKOUT_LIVE_COMMIT=<published-commit> node --test tools/check-a-commit-in-a-clean-checkout/test/check-a-commit.test.mjs` also exercises the public Git fetch. The run keeps its normal proxy environment and removes its own temporary clone afterwards.

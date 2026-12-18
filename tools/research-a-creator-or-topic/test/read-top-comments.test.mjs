@@ -28,6 +28,44 @@ test('a read that answers gives its comments', async () => {
   assert.deepEqual(await readTopComments(URL_OF, 5, settings, noPause), [{ id: 'c1', text: 'hello' }]);
 });
 
+test('the pinned comment reader executes the first runtime PATH program without ambient location overrides', async () => {
+  const first = program(`process.stdout.write(JSON.stringify({ comments: [{ id: 'runtime-pin', text: 'first on PATH' }] }));`);
+  const later = program(`process.stdout.write(JSON.stringify({ comments: [{ id: 'ambient', text: 'later on PATH' }] }));`);
+  const settings = readSettings();
+  assert.deepEqual(settings.program.places, []);
+  assert.deepEqual(settings.program.places_under_home, []);
+  const previous = process.env.PATH;
+  try {
+    process.env.PATH = [first.folder, later.folder, previous].filter(Boolean).join(':');
+    assert.deepEqual(await readTopComments(URL_OF, 5, settings, noPause), [{ id: 'runtime-pin', text: 'first on PATH' }]);
+  } finally {
+    if (previous === undefined) delete process.env.PATH;
+    else process.env.PATH = previous;
+  }
+});
+
+test('the comment reader honors only host-declared CA trust while keeping TLS checks on', async () => {
+  const { settings } = program(`process.stdout.write(JSON.stringify({ comments: process.argv.slice(2) }));`);
+  const names = ['SSL_CERT_FILE', 'SSL_CERT_DIR'];
+  const previous = Object.fromEntries(names.map(name => [name, process.env[name]]));
+  try {
+    for (const declared of [null, 'SSL_CERT_FILE', 'SSL_CERT_DIR']) {
+      for (const name of names) delete process.env[name];
+      if (declared) process.env[declared] = '/host/certificates';
+      const args = await readTopComments(URL_OF, 5, settings, noPause);
+      assert.equal(args.includes('--compat-options'), declared !== null);
+      assert.equal(args.includes('no-certifi'), declared !== null);
+      assert.ok(!args.includes('--no-check-certificates'));
+      assert.equal(args.at(-1), URL_OF);
+    }
+  } finally {
+    for (const name of names) {
+      if (previous[name] === undefined) delete process.env[name];
+      else process.env[name] = previous[name];
+    }
+  }
+});
+
 test('the program\'s own error words are the reason', async () => {
   const { settings } = program(`process.stderr.write('ERROR: Sign in to confirm you are not a bot\\n'); process.exit(1);`);
   await assert.rejects(readTopComments(URL_OF, 5, settings, noPause), /was not read: .*Sign in to confirm you are not a bot/);

@@ -19,6 +19,11 @@ test('shared browser tool uses the bundled Node reader in the network-enabled co
   // package_files is a list since 64acd394a (Dec 1 2026); this tool's own item carries the reader and its word readers.
   assert.deepEqual(row.invoke.files.package_files.find(spec => spec.package === 'browse-public-page').paths,
     ['do-work/browse_public_page.mjs', 'do-work/page-facts.mjs', 'do-work/page-conventions.json', 'do-work/word-readers.json', 'do-work/walk-archive.mjs', 'do-work/archive-facts.mjs']);
+  // The pinned link reader is shared with hearing and channel listing; the row lays out each owner's module.
+  assert.deepEqual(row.invoke.files.package_files.find(spec => spec.package === 'audio-transcription'),
+    { package: 'audio-transcription', paths: ['read-data/run-link-fetcher.mjs'], at: '/opt/audio-transcription' });
+  assert.deepEqual(row.invoke.files.package_files.find(spec => spec.package === 'research-a-creator-or-topic'),
+    { package: 'research-a-creator-or-topic', paths: ['do-work/harvest-channels.mjs', 'do-work/harvest-parts.mjs', 'do-work/harvest-settings.json', 'do-work/sources.mjs'], at: '/opt/research-a-creator-or-topic' });
   assert.deepEqual(row.placements, ['placement:small-container']);
 });
 

@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runDeployBranch } from '../do-work/deploy-branch.mjs';
@@ -14,6 +14,15 @@ import { runDeployBranch } from '../do-work/deploy-branch.mjs';
 const AUTHOR = { name: 'Deploy workflow', email: 'deploy@example.com' };
 const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 'Maker', GIT_AUTHOR_EMAIL: 'maker@example.com', GIT_COMMITTER_NAME: 'Maker', GIT_COMMITTER_EMAIL: 'maker@example.com' };
 const git = (dir, ...args) => execFileSync('git', ['-C', dir, ...args], { env, encoding: 'utf8' }).trim();
+
+test('the shipped row permits a public GitHub fetch when no credential is supplied', () => {
+  const row = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8')).records
+    .map(record => record.payload).find(tool => tool.id === 'tool:put-a-checked-commit-on-a-deploy-branch');
+  assert.equal(row.needs.network_egress, true);
+  assert.deepEqual(row.invoke.may_reach, ['github.com']);
+  assert.notEqual(row.invoke.public_read, true);
+  assert.equal(row.invoke.key[0].only_when.input, 'git_credential_name');
+});
 
 /** A bare origin with `work` and `live` at one commit, and a working clone to make more commits in. */
 function site() {

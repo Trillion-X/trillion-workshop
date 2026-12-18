@@ -1,0 +1,47 @@
+{
+  "_what": "Direct transcript providers are tried before any native link reader or speech program is needed. These are public transcript pages, not media downloads. The HTML/JSON shape was read from the publisher on 2026-12-04; unsupported providers and absent translations continue to the existing link reader.",
+  "max_bytes": 2000000,
+  "timeout_ms": 12000,
+  "max_redirects": 5,
+  "fallback_tool": "tool:hear-a-link-with-a-link-reader",
+  "providers": [
+    {
+      "id": "ted",
+      "hosts": [
+        "www.ted.com",
+        "ted.com"
+      ],
+      "origin": "https://www.ted.com",
+      "path_pattern": "^/talks/(?:lang/(?<language>[^/]+)/)?(?<id>[A-Za-z0-9_-]+)(?:/transcript(?:\\.json)?)?/?$",
+      "transcript_path": "/talks/{id}/transcript",
+      "language_parameter": "language",
+      "default_language": "en",
+      "native_only_language_expressions": ["all"],
+      "format": "next-data-cues",
+      "script_id": "__NEXT_DATA__",
+      "page_path": [
+        "props",
+        "pageProps"
+      ],
+      "video_path": [
+        "videoData"
+      ],
+      "transcript_video_path": [
+        "transcriptData",
+        "video"
+      ],
+      "translation_path": [
+        "transcriptData",
+        "translation"
+      ],
+      "language_path": [
+        "language",
+        "internalLanguageCode"
+      ],
+      "time_divisor": 1000,
+      "produced_by": "the publisher's transcript page",
+      "shape_read_at": "2026-12-04",
+      "shape_source": "https://www.ted.com/talks/sir_ken_robinson_do_schools_kill_creativity/transcript?language=en"
+    }
+  ]
+}

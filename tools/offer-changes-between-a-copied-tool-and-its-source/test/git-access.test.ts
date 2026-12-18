@@ -13,6 +13,15 @@ import { gitEnv, withGitAccess } from '../../add-a-tool-to-a-project/read-data/g
 import { scratch } from '../../add-a-tool-to-a-project/test/fixtures.ts';
 import { makeUpstream, toolFiles } from './fixtures.ts';
 
+test('the shipped sync row permits GitHub reads when no credential is supplied', () => {
+  const row = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8')).records
+    .map((record: any) => record.payload).find((tool: any) => tool.id === 'tool:offer-changes-between-a-copied-tool-and-its-source');
+  assert.equal(row.needs.network_egress, true);
+  assert.deepEqual(row.invoke.may_reach, ['github.com']);
+  assert.notEqual(row.invoke.public_read, true);
+  assert.equal(row.invoke.key[0].only_when.input, 'git_credential_name');
+});
+
 test('Git reads through the SSH proxy with the exact vault key and verifies its host', async () => {
   const folder = scratch('git-ssh');
   const host = join(folder, 'host');

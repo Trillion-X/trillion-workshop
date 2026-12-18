@@ -85,7 +85,7 @@ export const channelTools = {
     const kinds = applying.flatMap(rule => rule.kinds ?? []);
     const most = (settings.most_minutes ?? 10) * 60;
     const read = async address => JSON.parse(await runFetcher(fetcher, 'list', { url: address, node: process.execPath }, most));
-    const failed = error => new Error(fill(refusedThisCopy(error) && fetcher.update_hint ? words.stale_fetcher : words.list_failed,
+    const failed = error => new Error(fill(refusedThisCopy(error) ? words.refused_fetcher ?? words.list_failed : words.list_failed,
       { url, error: String(error?.message ?? error), fetcher: fetcher.label ?? fetcher.id, hint: fetcher.update_hint ?? '' }));
 
     let answer;

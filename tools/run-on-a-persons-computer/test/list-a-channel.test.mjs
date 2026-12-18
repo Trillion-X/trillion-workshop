@@ -30,7 +30,7 @@ const PAGES = {
 };
 // A fetcher row whose `list` command is a node one-liner printing the kept answer for {url} (or failing for `refuse`).
 const fetcherRow = ({ refuse = null } = {}) => ({
-  id: 'node-reader', label: 'a link reader', check: [process.execPath], program: process.execPath, update_hint: 'update it',
+  id: 'node-reader', label: 'a link reader', check: [process.execPath], program: process.execPath, update_hint: 'Inspect the selected reader and its checked pin.',
   list: [process.execPath, '-e', `const pages = ${JSON.stringify(PAGES)}; const url = process.argv[1];
     if (${JSON.stringify(refuse)} && url === ${JSON.stringify(refuse)}) { process.stderr.write('ERROR: HTTP Error 403: Forbidden'); process.exit(1); }
     if (!pages[url]) { process.stderr.write('ERROR: Unsupported URL: ' + url); process.exit(1); }
@@ -92,7 +92,7 @@ test('nothing listed never comes back empty: each road says why', async () => {
   await assert.rejects(channelTools.list({ url: 'not a link' }, {}, { fetchers: [fetcherRow()], rules }), /Send the link/);
   await assert.rejects(channelTools.list({ url: 'https://videos.example/list/empty' }, {}, { fetchers: [fetcherRow()], rules }), /lists no videos/);
   await assert.rejects(channelTools.list({ url: 'https://videos.example/unknown' }, {}, { fetchers: [fetcherRow()], rules }), /Could not list https:\/\/videos.example\/unknown on this computer: Unsupported URL/);
-  await assert.rejects(channelTools.list({ url: CHANNEL }, {}, { fetchers: [fetcherRow({ refuse: CHANNEL })], rules }), /refused this computer's copy of a link reader; updating it often fixes this \(update it\)/);
+  await assert.rejects(channelTools.list({ url: CHANNEL }, {}, { fetchers: [fetcherRow({ refuse: CHANNEL })], rules }), /The request was refused\. Inspect the selected reader and its checked pin\./);
 });
 
 test('the shipped rows: the link reader has a list command, and a YouTube channel reads its uploads list and its own page', () => {

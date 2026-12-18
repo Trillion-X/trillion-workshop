@@ -28,6 +28,8 @@ import { promisify } from 'node:util';
 import { hearingHere } from '../../computer-programs/read-data/program-here.mjs';
 import { captionWords, refusedThisCopy } from './read-link-captions.mjs';
 import { linkToolsFor } from './hear-link-flow.mjs';
+import { createLinkFetcher } from './run-link-fetcher.mjs';
+import { personalHearingHere } from './personal-hearing.mjs';
 import { fileURLToPath } from 'node:url';
 
 export { captionWords, refusedThisCopy };
@@ -43,21 +45,11 @@ const fill = (template, values) => String(template ?? '').replace(/\{(\w+)\}/g, 
  * With the DATA switch on (hear-a-link.json `confine`) the link reader, which reads untrusted pages, runs confined under
  * the switch's tier (the Seatbelt runner of tools/run-on-a-persons-computer): it writes only in this run's folder.
  */
-export const runFetcher = (row, part, values, seconds, confine = linkSettings().confine) => {
-  const [first, ...args] = row[part].map(word => fill(word, values));
-  const command = row.program && first === row.check[0] ? row.program : first;
-  const failure = (error, stderr = error.stderr) => new Error((String(stderr ?? '').trim().split('\n').filter(line => !/^WARNING/.test(line)).pop() || error.message).replace(/^ERROR:\s*/, ''));
-  if (confine?.enabled === true) {
-    return import('../../run-on-a-persons-computer/confined-run.mjs')
-      .then(({ runConfined }) => runConfined(command, args, { tier: confine.tier, workspace: values.folder, timeout_ms: seconds * 1000, scoped_env: row.env ?? {} }))
-      .then(done => done.stdout, error => { throw failure(error); });
-  }
-  return new Promise((resolve, reject) => {
-    execFile(command, args, { env: row.env, maxBuffer: 64 * 1024 * 1024, timeout: seconds * 1000 }, (error, stdout, stderr) => {
-      if (error) return reject(failure(error, stderr));
-      resolve(String(stdout));
-    });
-  });
+const fetchLink = createLinkFetcher({ execFile, fill });
+export const runFetcher = async (row, part, values, seconds, confine = linkSettings().confine) => {
+  const runConfined = confine?.enabled === true
+    ? (await import('../../run-on-a-persons-computer/confined-run.mjs')).runConfined : null;
+  return fetchLink(row, part, values, seconds, confine, runConfined);
 };
 const expand = place => String(place).replace(/^~(?=\/|$)/, os.homedir());
 const said = (template, values, status) => Object.assign(new Error(fill(template, values)), status ? { status } : {});
@@ -168,16 +160,16 @@ export function fetcherProgram(row, given = null) {
 /**
  * tool:hear-a-link: { url, languages?, model_path? } -> { url, title, duration_seconds, text,
  * segments, language, heard_whole, source: 'captions' | 'heard', produced_by }. Throws why when there are none.
- * The link reader is this computer's: a fetcher row of the settings, found in its search_path or on PATH. An input never
+ * The link reader is a fetcher row of the settings, found on the runtime's pinned-companion PATH. An input never
  * names a program (Dec 3 2026: link_reader let whoever sent the input pick the program the tool runs), so one that does
  * is refused by name before anything runs.
  */
-export async function hearALink(input, _context = {}, { fetchers = null, hear = hearFile, settings = linkSettings() } = {}) {
+export async function hearALink(input, _context = {}, { fetchers = null, hear = hearFile, settings = linkSettings(), captionsOnly = false } = {}) {
   if (input && typeof input === 'object' && 'link_reader' in input) {
-    throw new Error('link_reader is not an input: a program is never named in a tool\'s input; the link reader is this computer\'s (a fetcher row of its settings, in its search_path or on PATH)');
+    throw new Error('link_reader is not an input: the declared link reader is selected from the runtime PATH.');
   }
   const words = settings.words;
-  const hearing = hear === hearFile
+  const hearing = captionsOnly ? null : hear === hearFile
     ? (String(input?.model_path ?? '').trim() ? { ...hearingOf(input, words), produced_by: words.heard_by } : null)
     : { produced_by: words.heard_by };
   const flow = linkToolsFor({
@@ -186,5 +178,13 @@ export async function hearALink(input, _context = {}, { fetchers = null, hear = 
     hearWith: (row, file) => hear(file, hear === hearFile ? hearingOf(input, words) : {}, words),
     runFetcher, captionWords, refusedThisCopy, fill,
   });
-  return flow.hear(input, {}, { fetchers, hearing });
+  return flow.hear(input, {}, { fetchers, hearing, ...(captionsOnly ? {
+    onNoCaptions: about => ({ ...about, needs_hearing: true, reason: 'no_matching_captions' }),
+  } : {}) });
 }
+
+/** Portable caption branch: only declared pinned companions, no personal program or model path is used. */
+export const hearLinkCaptions = (input, host, options = {}) => hearALink(input, host, { ...options, captionsOnly: true });
+
+/** The engine admits this variant through the existing scoped record-and-hear capability before it starts. */
+export const hearLinkWithPersonalModel = async (input, host, options = {}) => hearALink(personalHearingHere(input), host, options);
