@@ -1,5 +1,5 @@
 // Answering a question before it reaches the person, as the row of workflow_recipes holds it (the original; read through
-// definitionsOf). The run first asks the person's approval settings whether the question is already covered; a covered one
+// definitionsOf). The run first has the question classified (which approval_kind it needs, or none), then asks the person's approval settings whether it is already covered; a covered one
 // ends there without reaching the person, and one that is not covered goes on to read the rulings that bear on it. The test
 // holds the order of the steps and the edges that decide it, not the words of any step: another lane may reword the row.
 // Made-up values only.
@@ -14,18 +14,27 @@ const ID = 'workflow:answer-a-question-before-it-reaches-the-person';
 const { definitions, skip } = reachedDefinitions(ID);
 const input = { question: 'Remove the second copy of the meeting?', why_it_came_up: 'a made-up test', subject: 'made-up-person', purpose: 'made-up-purpose' };
 const run = answers => makeWorkflowDefinitionRunner(workflowEngine).runWorkflowDefinition({ definitions, workflow_id: ID, input, answers });
-const covered = { 'covered-check': { rows: [{ verdict: 'covered', reaches_the_person: false, setting_id: 'made-up-setting', reason: 'made up', grant_id: null }] } };
-const reaches = { 'covered-check': { rows: [{ verdict: 'reaches', reaches_the_person: true, setting_id: null, reason: 'made up', grant_id: null }] } };
+// The run first has the question classified (which approval_kind it needs, or none), so the check reads a kind and never a caller's flag.
+const classified = { 'classify-the-question': { question: input.question, kind: 'none', read: [{ where: 'made-up-row', quote: 'made up quote of a row' }] } };
+const covered = { ...classified, 'covered-check': { rows: [{ verdict: 'covered', reaches_the_person: false, setting_id: 'made-up-setting', reason: 'made up', grant_id: null }] } };
+const reaches = { ...classified, 'covered-check': { rows: [{ verdict: 'reaches', reaches_the_person: true, setting_id: null, reason: 'made up', grant_id: null }] } };
 
 test('the row is a workflow with the steps the run is made of', { skip }, () => {
   const [definition] = definitions;
   assert.equal(definition.id, ID);
   const ids = new Set(definition.steps.map(step => step.id));
-  for (const id of ['covered-check', 'read-the-rulings', 'judge', 'ended-covered']) assert.ok(ids.has(id), `step ${id} is in the row`);
+  for (const id of ['classify-the-question', 'covered-check', 'read-the-rulings', 'judge', 'ended-covered']) assert.ok(ids.has(id), `step ${id} is in the row`);
 });
 
-test('the run first asks the person’s approval settings, through the database tool, and pauses there', { skip }, async () => {
+test('the run first has the question classified by whoever answers, and pauses there', { skip }, async () => {
   const result = await run({});
+  assert.equal(result.status, 'paused');
+  const [asked] = result.waiting;
+  assert.equal(asked.step_id, 'classify-the-question');
+});
+
+test('once classified, the run asks the person’s approval settings, through the database tool, and pauses there', { skip }, async () => {
+  const result = await run(classified);
   assert.equal(result.status, 'paused');
   const [asked] = result.waiting;
   assert.equal(asked.step_id, 'covered-check');
