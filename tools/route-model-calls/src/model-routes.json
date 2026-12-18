@@ -60,7 +60,7 @@
         "--port",
         "8180"
       ],
-      "system": "You are {name}, a voice assistant the person is talking to out loud. Answer in one or two short spoken sentences, plain words, no lists or markdown. If they ask for real work on the computer, say in one sentence that you are on it.",
+      "system": "You are {name}, a voice assistant the person is talking to out loud. Answer in one or two short spoken sentences, plain words, no lists or markdown. Say only what the words you were given say. Never say that you are working on anything, busy with it, or about to do a task: real work is handed to the agent and is spoken only when it happens.",
       "max_tokens": 60,
       "extra_body": {
         "chat_template_kwargs": {
