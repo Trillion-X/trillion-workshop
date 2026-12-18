@@ -50,6 +50,51 @@ function checkAfterSignUp(after) {
   if (!(Number.isInteger(after.timeout_ms) && after.timeout_ms > 0)) throw new Error('settings.after_sign_up.timeout_ms must be a whole number of milliseconds above 0');
 }
 
+function envBool(name) {
+  const value = process.env[name];
+  if (value === undefined || value === '') return undefined;
+  if (value === 'true') return true;
+  if (value === 'false') return false;
+  throw new Error(`${name} must be 'true' or 'false', not ${JSON.stringify(value)}`);
+}
+const APPLICATION_TYPES = ['infer', 'web', 'native'];
+function checkDynamicClientRegistration(mcp) {
+  const dcr = { ...(mcp?.dynamic_client_registration ?? {}) };
+  const enabledEnv = envBool('BETTER_AUTH_ALLOW_DYNAMIC_CLIENT_REGISTRATION');
+  const unauthEnv = envBool('BETTER_AUTH_ALLOW_UNAUTHENTICATED_CLIENT_REGISTRATION');
+  if (enabledEnv !== undefined) dcr.enabled = enabledEnv;
+  if (unauthEnv !== undefined) dcr.allow_unauthenticated = unauthEnv;
+  if (dcr.enabled !== undefined && typeof dcr.enabled !== 'boolean') {
+    throw new Error('settings.mcp.dynamic_client_registration.enabled must be a boolean');
+  }
+  if (dcr.allow_unauthenticated !== undefined && typeof dcr.allow_unauthenticated !== 'boolean') {
+    throw new Error('settings.mcp.dynamic_client_registration.allow_unauthenticated must be a boolean');
+  }
+  if (dcr.default_application_type !== undefined && !APPLICATION_TYPES.includes(dcr.default_application_type)) {
+    throw new Error(`settings.mcp.dynamic_client_registration.default_application_type must be one of ${APPLICATION_TYPES.join(', ')}`);
+  }
+  if (mcp) mcp.dynamic_client_registration = dcr;
+}
+function checkPublicCors(mcp) {
+  const cors = { ...(mcp?.public_cors ?? {}) };
+  const enabledEnv = envBool('BETTER_AUTH_PUBLIC_OAUTH_CORS');
+  if (enabledEnv !== undefined) cors.enabled = enabledEnv;
+  if (cors.enabled !== undefined && typeof cors.enabled !== 'boolean') {
+    throw new Error('settings.mcp.public_cors.enabled must be a boolean');
+  }
+  if (cors.enabled) {
+    for (const field of ['allow_origin', 'allow_methods', 'allow_headers']) {
+      if (typeof cors[field] !== 'string' || !cors[field].trim()) {
+        throw new Error(`settings.mcp.public_cors.${field} must be a non-empty string`);
+      }
+    }
+    if (!(Number.isInteger(cors.max_age) && cors.max_age >= 0)) {
+      throw new Error('settings.mcp.public_cors.max_age must be a whole number of seconds 0 or above');
+    }
+  }
+  if (mcp) mcp.public_cors = cors;
+}
+
 export function readSettings() {
   const shipped = objectIn(SHIPPED);
   const named = process.env.BETTER_AUTH_SETTINGS ? resolve(process.env.BETTER_AUTH_SETTINGS) : null;
@@ -61,5 +106,7 @@ export function readSettings() {
   settings.two_factor_issuer ??= name;
   checkBeforeDelete(settings.delete_user);
   checkAfterSignUp(settings.after_sign_up);
+  checkDynamicClientRegistration(settings.mcp);
+  checkPublicCors(settings.mcp);
   return { settings };
 }

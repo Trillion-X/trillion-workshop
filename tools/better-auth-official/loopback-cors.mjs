@@ -40,3 +40,36 @@ export function loopbackCorsHeaders(request, settings) {
     vary: 'Origin',
   };
 }
+
+const PUBLIC_OAUTH_DISCOVERY_PREFIXES = [
+  '/.well-known/oauth-authorization-server',
+  '/.well-known/oauth-protected-resource',
+  '/.well-known/openid-configuration',
+];
+
+function isPublicOAuthPath(path, settings) {
+  for (const prefix of PUBLIC_OAUTH_DISCOVERY_PREFIXES) {
+    if (path === prefix || path.startsWith(`${prefix}/`)) return true;
+  }
+  const base = settings.base_path ?? '/api/auth';
+  return path === `${base}/oauth2/register` || path === `${base}/oauth2/token` || path === `${base}/jwks`;
+}
+
+/** Spec-compliant public OAuth CORS headers (RFC 8414 / RFC 9728 / RFC 7591 / OAuth 2.1 token) when settings.mcp.public_cors.enabled is true, else null. Never sets Access-Control-Allow-Credentials. */
+export function publicOAuthCorsHeaders(request, settings) {
+  const cors = settings.mcp?.public_cors;
+  if (cors?.enabled !== true) return null;
+  const path = (request.url ?? '').split('?')[0];
+  if (!isPublicOAuthPath(path, settings)) return null;
+  return {
+    'access-control-allow-origin': cors.allow_origin ?? '*',
+    'access-control-allow-methods': cors.allow_methods ?? 'GET, POST, OPTIONS',
+    'access-control-allow-headers': cors.allow_headers ?? 'Content-Type, Authorization, MCP-Protocol-Version',
+    'access-control-max-age': String(cors.max_age ?? 600),
+  };
+}
+
+/** The CORS headers `request` is answered with: public OAuth CORS when enabled, otherwise loopback-only CORS. */
+export function oauthCorsHeaders(request, settings) {
+  return publicOAuthCorsHeaders(request, settings) ?? loopbackCorsHeaders(request, settings);
+}

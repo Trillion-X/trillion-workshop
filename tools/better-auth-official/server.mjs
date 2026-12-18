@@ -11,7 +11,7 @@ import { pageAnswer, signInFirst } from './pages.mjs';
 import { relatedOrigins } from './attached-origins.mjs';
 import { appleAppSiteAssociation } from './apple-app-site-association.mjs';
 import { serveInternal } from './internal-verify.mjs';
-import { loopbackCorsHeaders } from './loopback-cors.mjs';
+import { oauthCorsHeaders } from './loopback-cors.mjs';
 import { readiness, stopWithoutDropping } from './stop-without-dropping.mjs';
 import { BUY_PATH, buyAnswer } from './sell.mjs';
 
@@ -33,8 +33,8 @@ const server = createServer(async (request, response) => {
   if (association) {
     return response.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'max-age=300' }).end(JSON.stringify(association));
   }
-  // The token endpoint answers a page on a person's own loopback address (loopback-cors.mjs): its preflight here, its POST with the headers.
-  const cors = loopbackCorsHeaders(request, settings);
+  // OAuth discovery, registration and token CORS (oauth-cors.mjs, falling back to loopback-cors.mjs when public_cors is off): preflight here, requests with the headers.
+  const cors = oauthCorsHeaders(request, settings);
   if (cors && request.method === 'OPTIONS') return response.writeHead(204, cors).end();
   if (cors) for (const [name, value] of Object.entries(cors)) response.setHeader(name, value);
   if (ours(url)) return handler(request, response);
