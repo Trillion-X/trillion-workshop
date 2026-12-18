@@ -105,3 +105,24 @@ test('the host refuses a drive of this Mac\'s screen while the person has it, an
   const again = await tools.drive({});
   assert.equal(again.told, undefined);
 });
+
+test('hands win for one act: a person input younger than person_busy_ms refuses that act; older passes; input inside the AI\'s own act is not theirs', async () => {
+  let idleNs = 0.5e9;
+  const { places, tick } = await pretend({ answer: argv => idleAnswer(idleNs)(argv) });
+  await assert.rejects(places.handsWin('this-mac'), error => {
+    assert.match(error.message, /The person is using this-mac right now \(their last input was 0\.5 seconds ago\)\. Their hands win/);
+    assert.equal(error.status, 423);
+    assert.equal(error.retry_after_ms, 1000);
+    return true;
+  });
+  idleNs = 1.6e9;
+  assert.equal(await places.handsWin('this-mac'), null, 'input older than person_busy_ms (1.5 s) lets the act go');
+  // The act marked itself: input made since (the AI\'s own action, within acted_slack_ms) is not the person's.
+  tick(100);
+  idleNs = 0.2e9;
+  assert.equal(await places.handsWin('this-mac'), null, 'input inside the AI\'s own act is not refused');
+  // The hands-win check never holds the place: an old input passes it, while handsOn still holds for idle_ttl_ms.
+  idleNs = 2e9;
+  assert.equal(await places.handsWin('this-mac'), null);
+  await assert.rejects(places.handsOn('this-mac'), /right now/);
+});
