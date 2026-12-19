@@ -1,0 +1,45 @@
+{
+  "drafted_from": "The original workflow:change-a-computer-row owner, native-review-configuration.mjs and its actual-row-owner, PostgreSQL claim, continuation and package tests. Examples are synthetic and perform no production operation.",
+  "start_here": "Say to your AI: \"Use the original claimed computer-change workflow to prepare the existing review services' reviewed source pins, established run store and canonical page look. Read its plan and continue its existing owner checks.\"",
+  "lists": [],
+  "no_lists_because": "The existing computer row, original workflow and calendar task remain the only deployment and coordination records.",
+  "workflows": [
+    "workflow:change-a-computer-row"
+  ],
+  "tools": [
+    "tool:apply-a-native-review-configuration",
+    "tool:read-an-original-workflow-context",
+    "tool:answer-an-original-workflow-step",
+    "tool:move-a-stored-task"
+  ],
+  "instructions": [
+    "1. Read the current computer row and existing production owner handover. Call operation inspect-host with no other deployment fields to observe the declared wf companion's actual build-info metadata. It runs no workflow and reads no credential or settings contents. Use only its observed compiled commit as expected_host_commit; a null or unknown build is not a reviewed source pin. Then read the original workflow context and use the actual registered actor and existing native task claim. original.run/task_id/taken_at/claim_key identify that exact current claim. A heartbeat is separate from claim age. Preserve every original answer and claim history.",
+    "2. Make names only existing review player/Better Auth units. Source pins are complete reviewed Workshop commits. player.runs_database is the workflow recorder's established database, never inferred from the feedback database. sign_in.page_look true resolves the existing canonical PAGE_LOOK; no CSS, policy words, identities, credentials, teams, providers or arbitrary arguments are admitted. Existing pass-admit stays intact.",
+    "3. operation make reads the current row and calls the original make owner, then returns request_file, request_sha256 and row_last_render. Read-only plan and differences consume those exact bytes. Keep the actual expected files/restarts/removals and all difference explanations on the original workflow and task.",
+    "4. If the original make answer already names an older request or renderer, do not answer it again or bypass it with apply. Use the existing native wf correct RUN make-the-request ANSWER --why WHY owner under the actual authorized actor. That owner preserves the old accepted make and every invalidated descendant in corrections.json and generates the current descendant tasks. Read the original context back and claim its actual next task; never invent or reset task IDs, generations, answers or the original input. A missing admitted correction invocation is an owner capability dependency, not permission to apply outside the original run.",
+    "5. Continue that same run's newly generated plan-the-apply and read-the-booking-activity asks using their exact native schemas and normal answer owner. The plan must match the fresh actual plan and only its intended changes. Read current booking activity immediately before apply through the existing owner and use the window actually given by the original window owner. Tell the other row appliers. No helper response substitutes for those steps.",
+    "6. Claim the actual current apply-the-row task, reread its context, and call operation apply with the unchanged made request hash, current expected_snapshot/expected_host_commit, exact plan hash and truthful window_go_from. The adapter rechecks the registered claimant, live heartbeat and original accepted evidence after planning. The original row owner alone holds the row, applies its CAS, probes, rolls back when its rules permit and records its native logs. An unknown outcome needs same-key recovery and readback; never submit a new blind apply.",
+    "7. Record the actual apply receipt through the original answer owner only after it proves the native step's required outputs. Check actual installed source, running processes, preserved services, sign-in presentation and authorized signed-in product behavior. Read back the original task and plan keeper; a test, source merge, helper placement or successful probe alone is not a finished review product."
+  ],
+  "worked_examples": [
+    {
+      "title": "Read the bounded service configuration contract",
+      "ask": "Show the exact existing-service changes and original workflow evidence this entry accepts.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:apply-a-native-review-configuration",
+            "input": {
+              "operation": "contract"
+            }
+          }
+        }
+      },
+      "given": "The manifest-staged local contract test supplies no credential, original run or live computer; the native host stand-in exits if called.",
+      "hands_back": "protocol native-review-configuration/1, contract true and submitted false. It describes only existing source pins, an appended established run database and the canonical page look; it does not run a native command or modify a record."
+    }
+  ]
+}
