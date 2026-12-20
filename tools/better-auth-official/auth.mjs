@@ -433,6 +433,12 @@ export const auth = betterAuth({
       consentPage: settings.mcp.consent_page,
       // The sign-in pages name the AI that is asking before the person has signed in: its public fields (name, address, icon) for a request whose signed query names that client.
       allowPublicClientPrelogin: true,
+      // RFC 7591 dynamic client registration, gated by settings.mcp.dynamic_client_registration (off by default; CIMD stays enabled alongside it).
+      ...(settings.mcp.dynamic_client_registration?.enabled ? {
+        allowDynamicClientRegistration: true,
+        allowUnauthenticatedClientRegistration: settings.mcp.dynamic_client_registration.allow_unauthenticated === true,
+        clientRegistrationDefaultApplicationType: settings.mcp.dynamic_client_registration.default_application_type ?? 'infer',
+      } : {}),
       resource: settings.mcp.resource,
       // Every client may ask for every configured resource (the door and a person's own engine, any port, made on demand): there is no per-client list to keep.
       enforcePerClientResources: false,

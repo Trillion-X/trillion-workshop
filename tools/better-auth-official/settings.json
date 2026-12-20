@@ -98,7 +98,21 @@
       "sharing.*",
       "secrets:*"
     ],
-    "access_token_seconds": 3600
+    "access_token_seconds": 3600,
+    "dynamic_client_registration": {
+      "_what": "RFC 7591 dynamic client registration at POST {base_path}/oauth2/register, alongside CIMD for MCP clients that do not publish a Client ID Metadata Document. Off by default so deployments that do not admit arbitrary OAuth clients refuse registration with 403. When enabled is true, allow_unauthenticated lets public/PKCE clients register without a session or initial access token (Better Auth still refuses client_credentials for unauthenticated callers and validates every redirect_uri). default_application_type ('infer', 'web' or 'native') chooses how registrations that omit application_type are classified ('infer' treats exact loopback HTTP and custom-scheme redirects as native and HTTPS redirects as web). Env overrides BETTER_AUTH_ALLOW_DYNAMIC_CLIENT_REGISTRATION and BETTER_AUTH_ALLOW_UNAUTHENTICATED_CLIENT_REGISTRATION ('true'/'false') also apply when set.",
+      "enabled": false,
+      "allow_unauthenticated": false,
+      "default_application_type": "infer"
+    },
+    "public_cors": {
+      "_what": "Spec-compliant public CORS headers for OAuth discovery (/.well-known/oauth-authorization-server, /.well-known/oauth-protected-resource, /.well-known/openid-configuration), JWKS ({base_path}/jwks), dynamic client registration ({base_path}/oauth2/register) and token exchange ({base_path}/oauth2/token), with OPTIONS preflight answered 204. Never sets Access-Control-Allow-Credentials, so session cookies never ride cross-origin. Off by default (loopback-cors.mjs still answers loopback browser pages); a computer serving public browser MCP clients sets enabled: true. Env override BETTER_AUTH_PUBLIC_OAUTH_CORS ('true'/'false') also applies when set.",
+      "enabled": false,
+      "allow_origin": "*",
+      "allow_methods": "GET, POST, OPTIONS",
+      "allow_headers": "Content-Type, Authorization, MCP-Protocol-Version",
+      "max_age": 600
+    }
   },
   "disabled_paths": [
     "/token"
@@ -164,7 +178,8 @@
     ],
     "oauth": {
       "token": { "window": 60, "max": 300 },
-      "authorize": { "window": 60, "max": 300 }
+      "authorize": { "window": 60, "max": 300 },
+      "register": { "window": 60, "max": 10 }
     },
     "_oauth_why": "Window in seconds and max calls per client address, in the OAuth provider plugin's own rateLimit shape (the library's defaults were token 20 and authorize 30 a minute). Every session on one computer, and every person in one office or phone network, shares one client address, so a fresh page load's first token call was refused 429 (Nov 21 2026, about 9:25 PM CST). 300 a minute lets one address make many page loads a minute, and still refuses a script that sends more than five token or authorize calls a second from one address."
   },
