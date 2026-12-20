@@ -50,6 +50,11 @@ export function parseVersions(xml: string) {
   if (truncatedText !== 'true' && truncatedText !== 'false') {
     throw new Error('The store returned a file-version listing without a valid truncation flag.');
   }
+  // A version tag that cannot be paired must not disappear from a recovery listing.
+  const versionTags = [...xml.matchAll(/<\/?Version(?=[\s/>])[^>]*>/g)].map(match => match[0]);
+  if (versionTags.length % 2 !== 0 || versionTags.some((tag, index) => tag !== (index % 2 === 0 ? '<Version>' : '</Version>'))) {
+    throw new Error('The store returned an incomplete or invalid file version.');
+  }
   const versions: FileVersion[] = [...xml.matchAll(/<Version>([\s\S]*?)<\/Version>/g)].map(([, block]) => {
     const name = xmlText(block, 'Key');
     const file_id = xmlText(block, 'VersionId');
@@ -65,6 +70,10 @@ export function parseVersions(xml: string) {
   const next_version_id_marker = xmlText(xml, 'NextVersionIdMarker') ?? null;
   if (truncatedText === 'true' && !next_key_marker) {
     throw new Error('The store returned a truncated file-version listing without a next key marker.');
+  }
+  // This request never sends a delimiter, so a truncated page must identify both the key and its version.
+  if (truncatedText === 'true' && !next_version_id_marker) {
+    throw new Error('The store returned a truncated file-version listing without a next version marker.');
   }
   return {
     versions,

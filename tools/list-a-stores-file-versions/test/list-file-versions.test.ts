@@ -109,3 +109,34 @@ test('a legitimate empty page is distinguishable from an invalid upstream respon
   const zero = await run('<ListVersionsResult><IsTruncated>false</IsTruncated><Version><Key>a</Key><VersionId>v1</VersionId><Size>0</Size><LastModified>2026-12-07T00:00:00Z</LastModified></Version></ListVersionsResult>');
   assert.equal(zero.versions[0].size, 0);
 });
+
+test('incomplete version tags and missing version pagination markers never look like a successful listing', async () => {
+  const run = (body: string, truncated = false) => listFileVersions({ store: 'downloads-store', prefix: 'app/' }, {
+    store: STORE,
+    fetchImpl: async () => new Response(`<ListVersionsResult><IsTruncated>${truncated}</IsTruncated>${body}</ListVersionsResult>`),
+  });
+  await assert.rejects(run('<Version><Key>app/a</Key>'), /invalid file version/);
+  await assert.rejects(run('<Version/>'), /invalid file version/);
+  await assert.rejects(run('<Version><Version><Key>app/a</Key></Version></Version>'), /invalid file version/);
+  await assert.rejects(run('<NextKeyMarker>app/a</NextKeyMarker>', true), /without a next version marker/);
+  await assert.rejects(run('<NextKeyMarker>app/a</NextKeyMarker><NextVersionIdMarker/>', true), /without a next version marker/);
+});
+
+test('two versions of one key across pages preserve the version marker in the second request', async () => {
+  const sent: URL[] = [];
+  const fetchImpl = async (url: string) => {
+    const target = new URL(url);
+    sent.push(target);
+    const second = sent.length === 2;
+    const id = second ? 'older' : 'newer';
+    const marker = second ? '' : '<NextKeyMarker>app/a&amp;b</NextKeyMarker><NextVersionIdMarker>newer</NextVersionIdMarker>';
+    return new Response(`<ListVersionsResult><IsTruncated>${!second}</IsTruncated>${marker}<Version><Key>app/a&amp;b</Key><VersionId>${id}</VersionId><Size>0</Size><LastModified>2026-12-07T00:00:00Z</LastModified></Version></ListVersionsResult>`);
+  };
+  const first = await listFileVersions({ store: 'downloads-store', prefix: 'app/', max_keys: 1 }, { store: STORE, fetchImpl });
+  assert.equal(first.truncated, true);
+  const second = await listFileVersions({ store: 'downloads-store', prefix: 'app/', max_keys: 1, key_marker: first.next_key_marker!, version_id_marker: first.next_version_id_marker! }, { store: STORE, fetchImpl });
+  assert.equal(sent[1].searchParams.get('key-marker'), 'app/a&b');
+  assert.equal(sent[1].searchParams.get('version-id-marker'), 'newer');
+  assert.deepEqual([...first.versions, ...second.versions].map(one => [one.name, one.file_id]), [['app/a&b', 'newer'], ['app/a&b', 'older']]);
+  assert.equal(second.truncated, false);
+});
