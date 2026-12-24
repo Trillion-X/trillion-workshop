@@ -98,6 +98,40 @@ html[data-look-scheme="dark"] { color-scheme: dark !important; }
   --notification-spring: var(--ease-overshoot);
   --notification-ease: var(--ease-enter);
 
+  /* What stands up from its ground (a glossy tile, a raised row): lit from above, shaded below, with a fine edge. */
+  --light-above: var(--white-pure, #ffffff);
+  --shade-below: #000000;
+  --raised-top: light-dark(#ffffff, rgb(255 255 255 / .12));
+  --raised-bottom: light-dark(#f7f7f7, rgb(255 255 255 / .07));
+  --raised-lit: light-dark(#ffffff, rgb(255 255 255 / .16));
+  --raised-edge: light-dark(rgb(0 0 0 / .14), rgb(255 255 255 / .1));
+  --raised-shade: light-dark(rgb(0 0 0 / .14), rgb(0 0 0 / .42));
+  --raised-face: inset 0 1px 0 var(--raised-lit), inset 0 0 0 1px var(--raised-edge), 0 1px 2px var(--raised-shade);
+
+  /* Someone's round face (living-face.css). The rings are the palette keys its rows name
+     (read-data/mac-look/face.json) in the values the Mac apps use (read-data/screen-look-palette.json). */
+  --face-ring-landed: light-dark(#16865c, #4fcf94);
+  --face-ring-sky: light-dark(#2563eb, #6aa8ff);
+  --face-ring-cutaway: light-dark(#b42318, #ff6b6b);
+  --face-ring-canopy: #ff1d1d;
+  --face-ring-hairline_strong: light-dark(rgb(25 25 25 / .16), rgb(255 255 255 / .18));
+  --face-paper: light-dark(#fffdf8, #f5f0e6);
+  --face-logo-paper: light-dark(#ffffff, #f7f2e8);
+  --face-logo-ink: #1c1917;
+
+  /* A notice with nobody behind it leads with a glossy tile in its kind's colour (read-data/mac-look/badge.json), and the
+     words of a state are written in its tone, readable on the panel (read-data/mac-look/notices.json). */
+  --notification-tile-blue: #599eff, #2e75f5 50%, #1c54cc;
+  --notification-tile-green: #47cc8c, #1fa369 50%, #12784c;
+  --notification-tile-red: #ff5952, #f52929 50%, #c2141a;
+  --notification-tile-yellow: #fcb538, #e08014 50%, #ad590a;
+  --notification-tile-purple: #857afa, #5c52e0 50%, #3d36b2;
+  --notification-tile-neutral: #758094, #545e70 50%, #3b4252;
+  --notification-ink-info: light-dark(#235ddd, #6aa8ff);
+  --notification-ink-good: light-dark(#137751, #4fcf94);
+  --notification-ink-bad: light-dark(#b42318, #ff6b6b);
+  --notification-ink-attention: light-dark(#a44c08, #f59e0b);
+
   /* A whole split into parts (usage-meter.css): taken and free space, then ten tones for kinds of things, chosen by the
      caller's DATA, from the same hue family so they read as one family in light and dark looks. */
   --usage-meter-track: var(--glass-bg-subtle);

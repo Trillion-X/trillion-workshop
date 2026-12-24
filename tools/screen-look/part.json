@@ -78,6 +78,7 @@
     "do-work/screen-look-records.ts",
     "do-work/update-editable-screen-look-theme.ts",
     "read-data/read-current-screen-look.ts",
+    "read-data/mac-look/face.json",
     "read-data/read-editable-screen-look-themes.ts",
     "read-data/theme-from-inputs.ts",
     "read-data/resolve-screen-look-palette.js",

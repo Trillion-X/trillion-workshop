@@ -26,10 +26,11 @@ export type RunStatement = (sql: string, params: unknown[]) => Promise<Array<Rec
 
 type AccountRun = (tool: string, input: Record<string, unknown>) => Promise<{ result?: unknown }>;
 
-/** Use the caller's account door. A missing or malformed reply must never look like an empty account. */
-export function accountRecords(run: AccountRun) {
+/** Use the caller's account door. A missing or malformed reply must never look like an empty account. `credential_name` is
+ *  the connection to the person's rows, by the name their vault holds it under. */
+export function accountRecords(run: AccountRun, credential_name = kept.credential_name) {
   const statement: RunStatement = async (sql, params) => {
-    const { result } = await run(kept.tool, { credential_name: kept.credential_name, sql, params });
+    const { result } = await run(kept.tool, { credential_name, sql, params });
     if (!result || typeof result !== 'object' || !('rows' in result) || !Array.isArray(result.rows)) {
       throw new Error('The account did not return its saved records.');
     }

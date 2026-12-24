@@ -67,6 +67,8 @@
 .sidebar-rail-dot.sidebar-rail-dot{position:absolute;top:6px;left:calc(50% + 5px);width:8px;height:8px;
   box-shadow:0 0 0 2px var(--surface,var(--color-popover));pointer-events:none}
 .sidebar-row-dot.sidebar-row-dot{width:8px;height:8px}
+/* A dot is round in every look, also in one that squares its corners off. */
+:is(.sidebar-rail-dot,.sidebar-row-dot){corner-shape:round}
 /* Red is for notifications (status error); a dot drawn in a state's tone keeps the StatusDot colour it was given. */
 .sidebar-rail-dot.sidebar-rail-dot[data-status=error],.sidebar-row-dot.sidebar-row-dot[data-status=error]{background:var(--notification-tone-red)}
 

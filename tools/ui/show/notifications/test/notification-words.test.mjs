@@ -45,3 +45,18 @@ test('the raw words are kept for Details when the gate changes them', () => {
   assert.ok(raw.includes('tool:run-a-workflow'));
   assert.ok(raw.includes('missing field'));
 });
+
+test('what somebody wrote or an AI said is shown as it is, with the name they gave', () => {
+  const said = { kind: 'ai-said', face: { name: 'an AI' }, title: 'app shell', detail: 'tests pass in tools/ui (12 of 12); see <App/> at https://example.test' };
+  assert.deepEqual(words.shownWords(said, kinds), { title: said.title, detail: said.detail });
+  assert.equal(words.rawWordsOf(said, kinds), null);
+  assert.equal(words.shownWords({ kind: 'person-message', face: { name: 'Sam' }, title: 'Hi!' }, kinds).title, 'Hi!');
+});
+
+test('a title a store keeps may start small; a program\'s words in it are still replaced', () => {
+  const kept = { kind: 'notice', kept: true, title: 'a router had a problem' };
+  assert.equal(words.shownWords(kept, kinds).title, 'A router had a problem');
+  assert.equal(words.rawWordsOf(kept, kinds), null);
+  assert.equal(words.shownWords({ ...kept, title: RAW_TITLE }, kinds).title, 'Something did not work.');
+  assert.ok(words.rawWordsOf({ ...kept, title: RAW_TITLE }, kinds).startsWith('tool:run-a-workflow'));
+});

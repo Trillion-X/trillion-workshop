@@ -1,0 +1,49 @@
+/* One round face (tools/ui/show/living-face): the person's picture or their hand-drawn character, the ring that says what
+ * they do now, the logo of where they are from. Sizes, moods and which ring a state has are rows
+ * (screen-look/read-data/mac-look/face.json, the rows the Mac face reads too). */
+[data-slot="living-face"] { position: relative; display: inline-flex; flex: none; width: var(--face-size); height: var(--face-size); --face-alive: paused; }
+/* At work, or its row under the pointer: awake. */
+[data-slot="living-face"][data-lively], [data-slot="listing-card"]:hover [data-slot="living-face"] { --face-alive: running; }
+[data-face-body] { position: absolute; inset: 0; }
+/* Round in every look, also in one that squares its corners off (corner-shape). */
+[data-face-portrait], [data-face-portrait]::after, [data-face-ring]::before, [data-face-ring]::after, [data-face-logo] { border-radius: 50%; corner-shape: round; }
+[data-face-portrait] { position: absolute; inset: var(--face-inset); overflow: hidden; background: var(--face-ground); }
+[data-face-portrait]::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 .75px var(--face-ring-hairline_strong); }
+[data-face-portrait] > :is(svg, img) { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* Its ring: whole, or an arc that runs around over a pale one while somebody is at it. */
+[data-face-ring] { position: absolute; inset: 0; }
+[data-face-ring]::before, [data-face-ring][data-turns]::after { content: ""; position: absolute; inset: 0; background: var(--face-ring);
+  mask: radial-gradient(farthest-side, transparent calc(100% - var(--face-ring-width) - .3px), var(--shade-below) calc(100% - var(--face-ring-width) + .3px)); }
+[data-face-ring][data-turns]::before { opacity: .26; }
+[data-face-ring][data-turns]::after { background: conic-gradient(transparent, var(--face-ring) var(--face-arc), transparent 0); animation: living-face-turn var(--face-turn) linear infinite; }
+@keyframes living-face-turn { to { rotate: 1turn; } }
+
+/* The logo, on its own round paper. The gap around it is cut out of the face, so the surface under the face shows. A logo
+ * nobody ships draws nothing, and the face stays whole. */
+[data-face-logo] { position: absolute; right: var(--face-logo-hang); bottom: var(--face-logo-hang); display: grid; place-items: center; width: var(--face-logo-size); height: var(--face-logo-size);
+  background: var(--face-logo-paper); box-shadow: 0 0 0 .5px color-mix(in srgb, var(--shade-below) 12%, transparent), 0 .75px 1.5px var(--raised-shade); }
+[data-face-logo]:not(:has([data-provider-mark])) { display: none; }
+[data-slot="living-face"]:has([data-provider-mark]) [data-face-body] { mask: radial-gradient(circle at var(--face-logo-at) var(--face-logo-at), transparent calc(var(--face-logo-size) / 2 + var(--face-logo-cut)), var(--shade-below) calc(var(--face-logo-size) / 2 + var(--face-logo-cut) + .5px)); }
+/* The mark's own box is made for a line of text: here it fills its paper, and a one-colour logo is ink on paper in every look. */
+[data-face-logo] [data-provider-mark] { width: 70% !important; height: 70% !important; }
+[data-face-logo] [data-provider-mark-image] { width: 100% !important; height: 100% !important; color: var(--face-logo-ink) !important; }
+
+/* The character. Both pairs of eyes are drawn; one shows. */
+[data-face-character] { animation: living-face-breathe 3.6s ease-in-out infinite; animation-play-state: var(--face-alive); }
+[data-face-character] [data-eyes="closed"] { opacity: 0; animation: living-face-shut var(--face-blink-every) linear var(--face-blink-first) infinite; animation-play-state: var(--face-alive); }
+[data-face-character] [data-eyes="open"] { animation: living-face-open var(--face-blink-every) linear var(--face-blink-first) infinite; animation-play-state: var(--face-alive); }
+[data-mood="asleep"] [data-face-character] [data-eyes="closed"] { opacity: 1; animation: none; }
+[data-mood="asleep"] [data-face-character] [data-eyes="open"] { opacity: 0; animation: none; }
+[data-face-character] [data-pupil] { translate: calc(var(--face-look-x, 0) * 3.1px) calc(var(--face-look-y, 0) * 2.3px); transition: translate .16s ease-out; }
+[data-mood="talking"] [data-face-character] [data-mouth="speaking"] { transform-origin: 50px 68.2px; animation: living-face-talk .34s ease-in-out infinite alternate; animation-play-state: var(--face-alive); }
+@keyframes living-face-breathe { 50% { translate: 0 1.6%; } }
+@keyframes living-face-shut { 0%, 4% { opacity: 1; } 4.01%, 100% { opacity: 0; } }
+@keyframes living-face-open { 0%, 4% { opacity: 0; } 4.01%, 100% { opacity: 1; } }
+@keyframes living-face-talk { from { transform: scaleY(.45); } to { transform: scaleY(1.12); } }
+/* Where nothing points, the eyes wander by themselves. */
+@media (hover: none) {
+  [data-lively] [data-face-character] [data-pupil] { animation: living-face-wander 7s ease-in-out infinite; }
+  @keyframes living-face-wander { 0%, 18%, 100% { translate: 0; } 26%, 44% { translate: 2.2px .3px; } 54%, 72% { translate: -2.4px -.4px; } 82% { translate: .4px 1.2px; } }
+}
+@media (prefers-reduced-motion: reduce) { [data-slot="living-face"] *, [data-slot="living-face"] *::after { animation: none !important; transition: none !important; } }

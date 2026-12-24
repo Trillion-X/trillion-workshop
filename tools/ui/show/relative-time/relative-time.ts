@@ -22,6 +22,9 @@ export type RelativeWhenOptions = {
   inSentence?: boolean;
   /** Past the first hour, also say the time of day: "4:12 PM" today, "Yesterday 4:12 PM", "Sep 3, 4:12 PM". */
   clock?: boolean;
+  /** The shortest words, for a narrow place beside a title: "now", "4m", "3h", "Tue", "Sep 3" (the Mac's notice list
+   *  reads the same: NoticeListing.swift ageWords). */
+  short?: boolean;
 };
 
 const MINUTE = 60_000;
@@ -29,6 +32,7 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'long' });
+const shortWeekday = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
 const thisYear = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
 const otherYear = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 const timeOfDay = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
@@ -53,7 +57,12 @@ export function relativeWhen(when: string | number, now: number = Date.now(), op
   const time = typeof when === 'number' ? when : Date.parse(when);
   if (!Number.isFinite(time) || !Number.isFinite(now)) return '';
   const ago = now - time;
-  if (ago < 45_000 && ago > -MINUTE) return 'just now';
+  if (options.short && ago > -MINUTE && ago < 6 * DAY) {
+    if (ago < MINUTE) return 'now';
+    if (ago < HOUR) return `${Math.floor(ago / MINUTE)}m`;
+    return ago < DAY ? `${Math.floor(ago / HOUR)}h` : shortWeekday.format(time);
+  }
+  if (!options.short && ago < 45_000 && ago > -MINUTE) return 'just now';
   if (ago >= 45_000 && ago < HOUR) return `${Math.max(1, Math.round(ago / MINUTE))} min ago`;
   const days = ago > 0 ? calendarDaysBetween(time, now) : -1;
   const sameYear = new Date(time).getFullYear() === new Date(now).getFullYear();
@@ -69,7 +78,7 @@ export function relativeWhen(when: string | number, now: number = Date.now(), op
     return `${hours} ${hours === 1 ? 'hour' : 'hours'} ago`;
   }
   if (days === 1) return options.inSentence ? 'yesterday' : 'Yesterday';
-  if (days > 1 && days < 7) return weekday.format(time);
+  if (days > 1 && days < 7 && !options.short) return weekday.format(time);
   return (sameYear ? thisYear : otherYear).format(time);
 }
 

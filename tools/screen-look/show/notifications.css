@@ -10,12 +10,12 @@
    an activity feed grouped by date (full list: ui/show/notifications/README.md). */
 
 /* Its tokens (--notification-tone-*, --notification-spring, --notification-ease) are defined once, in the one token sheet (look-bridges.css). */
-[data-tone="blue"]{--notification-tone:var(--notification-tone-blue)}
-[data-tone="green"]{--notification-tone:var(--notification-tone-green)}
-[data-tone="red"]{--notification-tone:var(--notification-tone-red)}
-[data-tone="yellow"]{--notification-tone:var(--notification-tone-yellow)}
-[data-tone="purple"]{--notification-tone:var(--notification-tone-purple)}
-[data-tone="neutral"]{--notification-tone:var(--notification-tone-neutral)}
+[data-tone="blue"]{--notification-tone:var(--notification-tone-blue);--notification-tile:var(--notification-tile-blue)}
+[data-tone="green"]{--notification-tone:var(--notification-tone-green);--notification-tile:var(--notification-tile-green)}
+[data-tone="red"]{--notification-tone:var(--notification-tone-red);--notification-tile:var(--notification-tile-red)}
+[data-tone="yellow"]{--notification-tone:var(--notification-tone-yellow);--notification-tile:var(--notification-tile-yellow)}
+[data-tone="purple"]{--notification-tone:var(--notification-tone-purple);--notification-tile:var(--notification-tile-purple)}
+[data-tone="neutral"]{--notification-tone:var(--notification-tone-neutral);--notification-tile:var(--notification-tile-neutral)}
 
 /* Integrate the source viewport with app dialogs and device safe areas. The
    stack sits above floating panels and picture-in-picture (layer-order 9998)
@@ -44,25 +44,32 @@
   box-shadow:0 1px 0 color-mix(in srgb,var(--white-pure) 5%,transparent) inset,0 12px 32px -12px color-mix(in srgb,var(--shadow-tint) 55%,transparent),0 2px 6px -2px color-mix(in srgb,var(--shadow-tint) 35%,transparent)!important}
 .notification-root[data-expanded]{background:var(--surface,var(--color-popover))!important}
 .notification-card{position:relative;z-index:1;padding:4px}
-/* Each notification is the shared glance row (tools/ui/show/listing-card); the toast and the center row draw its edge
-   and surface, so the row inside them is bare. */
-.notification-card [data-slot="listing-card"],.notification-center-row [data-slot="listing-card"]{border:0;background:transparent;box-shadow:none}
-/* A notification reads whole, as a notification (pairs/04-notification): its tile, then the title with when after a bar,
-   its one short line under them (up to two lines, never cut to nothing), and its buttons under that, lined up with the
-   words. The glance row stays one line everywhere else; only the toast and the center stack it. */
-:is(.notification-card,.notification-center-row) [data-form="row"]{align-items:flex-start;padding-block:10px}
-:is(.notification-card,.notification-center-row) [data-form="row"] [data-listing-line]{height:auto;min-height:36px;align-items:flex-start;flex-basis:100%;flex-wrap:wrap;row-gap:6px}
-/* The words get the line beside the tile (and the percent at its end); who has it and its state go under them. */
-:is(.notification-card,.notification-center-row) [data-form="row"] [data-listing-line]>p:not([data-listing-value]){order:1;flex:1 1 calc(100% - 112px)}
-:is(.notification-card,.notification-center-row) [data-form="row"] [data-listing-line]>[data-listing-value]{order:2}
-:is(.notification-card,.notification-center-row) [data-form="row"] [data-listing-line]>:not([data-listing-tile]):not(p){order:3;max-width:none}
-:is(.notification-card,.notification-center-row) [data-form="row"] [data-listing-line]>p:not([data-listing-value])+:not([data-listing-value]){margin-left:44px}
-/* The tile keeps its kind's icon while work goes on with no known share; its state is the badge beside the words. */
-:is(.notification-card,.notification-center-row) [data-form="row"] [data-listing-working]{display:none}
-:is(.notification-card,.notification-center-row) [data-form="row"] [data-listing-line]>p:not([data-listing-value]){flex-wrap:wrap;align-self:center;white-space:normal;row-gap:2px;column-gap:8px}
-:is(.notification-card,.notification-center-row) [data-form="row"] [data-listing-line]>p:not([data-listing-value])>span:first-child{max-width:100%;flex:0 1 auto;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-:is(.notification-card,.notification-center-row) [data-form="row"] [data-listing-line]>p:not([data-listing-value])>span:last-child:not(:first-child):not([data-listing-when]){flex-basis:100%;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:12.5px;line-height:18px}
-:is(.notification-card,.notification-center-row) [data-form="row"]>[data-slot="listing-actions"]{margin-left:44px;flex-basis:calc(100% - 44px)}
+/* Each notification is the shared glance row (tools/ui/show/listing-card, a whole row with its time aside); the toast and
+   the center row draw its edge and surface, so the row inside them is bare. The numbers are the Mac bell's
+   (screen-look/read-data/mac-look/notices.json and badge.json). */
+:is(.notification-card,.notification-center-row) [data-slot="listing-card"][data-form="row"]{gap:8px;padding:10px;border:0;background:transparent;box-shadow:none;translate:none}
+:is(.notification-card,.notification-center-row) [data-listing-line]{gap:11px;align-items:flex-start}
+/* The words stand as tall as the face, so a title alone sits level with its middle. */
+:is(.notification-card,.notification-center-row) [data-listing-line]>:has(>[data-listing-top]){gap:1px;min-height:34px;justify-content:center}
+:is(.notification-card,.notification-center-row) [data-listing-title]{font-size:14px;font-weight:600}
+:is(.notification-card,.notification-center-row) [data-listing-note]{font-size:13px;line-height:18px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+:is(.notification-card,.notification-center-row) :is([data-listing-when],[data-listing-value],[data-listing-unit]){font-size:12px;line-height:20px;font-variant-numeric:tabular-nums}
+:is(.notification-card,.notification-center-row) [data-slot="listing-actions"]{margin-left:45px;margin-right:auto}
+/* The state is the ring around the face; its words follow the title in the same colour, with no pill around them. */
+:is(.notification-card,.notification-center-row) [data-slot="listing-card"] [data-listing-badge][data-tone]{display:inline;color:var(--muted,var(--color-muted-foreground));padding:0;border:0;background:none;font-size:12.5px;font-weight:600;line-height:inherit;white-space:nowrap}
+:is(.notification-card,.notification-center-row) [data-listing-badge] [data-listing-dot]{display:none}
+:is(.notification-card,.notification-center-row) [data-slot="listing-card"] [data-listing-badge][data-tone="good"]{color:var(--notification-ink-good)}
+:is(.notification-card,.notification-center-row) [data-slot="listing-card"] [data-listing-badge][data-tone="attention"]{color:var(--notification-ink-attention)}
+:is(.notification-card,.notification-center-row) [data-slot="listing-card"] [data-listing-badge][data-tone="bad"]{color:var(--notification-ink-bad)}
+:is(.notification-card,.notification-center-row) [data-slot="listing-card"] [data-listing-badge][data-tone="info"]{color:var(--notification-ink-info)}
+/* Nobody behind it: the kind's icon on a glossy tile in the kind's own colour, lit from above. */
+:is(.notification-card,.notification-center-row) [data-slot="listing-card"][data-form="row"] [data-listing-tile]{width:34px;height:34px;border:0;border-radius:9px;color:var(--light-above);
+  background:linear-gradient(color-mix(in srgb,var(--light-above) 28%,transparent),color-mix(in srgb,var(--light-above) 4%,transparent) 45%,color-mix(in srgb,var(--shade-below) 14%,transparent)),linear-gradient(var(--notification-tile));
+  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--light-above) 40%,transparent),inset 0 0 0 .75px color-mix(in srgb,var(--shade-below) 18%,transparent),0 1px 1.5px var(--raised-shade)}
+:is(.notification-card,.notification-center-row) [data-form="row"] [data-listing-tile] svg:not([data-listing-ring]){filter:drop-shadow(0 .75px .8px color-mix(in srgb,var(--shade-below) 24%,transparent))}
+:is(.notification-card,.notification-center-row) [data-slot="listing-card"][data-form="row"] [data-listing-tile][data-working]{border-radius:999px;--listing-ring:var(--face-ring-sky)}
+/* The tile keeps its kind's icon while work goes on with no known share: the row's words say it. */
+:is(.notification-card,.notification-center-row) [data-listing-working]{display:none}
 
 /* Dismiss: quiet until the card is hovered or focused; always there on touch */
 .notification-dismiss{display:grid;place-items:center;width:22px;height:22px;border-radius:999px;border:0;padding:0;cursor:pointer;
@@ -79,33 +86,39 @@
 .notification-center{box-sizing:border-box;width:100%;height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;
   background:var(--surface,var(--color-popover));color:var(--text,var(--color-foreground))}
 .notification-center-host{height:100%;min-height:0}
-.notification-center-count{margin:0;padding:10px 16px 0;font-size:12px;font-weight:600;color:var(--notification-tone-blue)}
-.notification-center[data-compact] .notification-center-row{padding:0 0 0 8px}
-.notification-center-header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 12px 6px 16px}
-.notification-center-title{margin:0;font-size:15px;font-weight:650;letter-spacing:-.01em}
-.notification-center-header-actions{display:flex;align-items:center;gap:6px}
-.notification-center-filters{padding:4px 12px 10px;border-bottom:1px solid var(--line,color-mix(in srgb,var(--color-foreground) 8%,transparent))}
-.notification-center-scroll{overflow-y:auto;overscroll-behavior:contain;padding-bottom:8px}
-.notification-center-group-label{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:7px;margin:0;padding:10px 16px 6px;
-  font-size:11px;font-weight:650;color:var(--muted,var(--color-muted-foreground));background:var(--surface,var(--color-popover))}
+.notification-center-count{margin:0;padding:10px 18px 0;font-size:12px;font-weight:600;color:var(--notification-ink-info)}
+.notification-center-header{flex:none;padding:12px 12px 8px 18px}
+.notification-center-title{margin:0;font-size:16px;font-weight:650;letter-spacing:-.01em}
+/* The filters are words; the chosen one stands up like every chosen thing. */
+[data-segmented-control].notification-center-filters{flex:none;align-self:flex-start;flex-wrap:wrap;height:auto;margin:0 10px 8px;padding:0;gap:2px;border:0;background:none}
+.notification-center-filters [role="radio"][data-corner-follows]{height:28px;padding:0 10px;border-radius:9px;font-size:13px;box-shadow:none}
+.notification-center-filters [role="radio"][aria-checked="true"]{color:var(--text,var(--color-foreground));background:linear-gradient(var(--raised-top),var(--raised-bottom));box-shadow:var(--raised-face)}
+.notification-center-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:8px}
+.notification-center-group+.notification-center-group{margin-top:6px}
+.notification-center-group-label{position:sticky;top:0;z-index:2;margin:0;padding:8px 18px 4px;
+  font-size:12px;font-weight:550;color:var(--muted,var(--color-muted-foreground));background:var(--surface,var(--color-popover))}
 /* One column that never grows past the panel: a row's one line truncates instead of pushing its value and buttons out. */
-.notification-center-list{list-style:none;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:0;padding:0 10px}
-.notification-center-row{position:relative;display:block;min-width:0;padding:0 0 0 8px;border-radius:12px;cursor:default;transition:background-color .15s}
-.notification-center-row:hover,.notification-center-row:focus-within{background:var(--surface-soft,color-mix(in srgb,var(--color-foreground) 5%,transparent))}
-.notification-center-row[data-running]{background:color-mix(in srgb,var(--notification-tone) 7%,var(--surface))}
-.notification-center-unread{position:absolute;left:3px;top:21px;width:6px;height:6px;border-radius:999px;background:transparent;transition:background-color .2s}
-.notification-center-row[data-unread] .notification-center-unread{background:var(--notification-tone-blue)}
-.notification-center-row:not([data-unread]) [data-listing-line] p:not([data-listing-value])>span:first-child{font-weight:450;color:var(--muted,var(--color-muted-foreground))}
-.notification-center-row-actions{display:flex;gap:4px;opacity:0;transition:opacity .15s}
-.notification-center-row:hover .notification-center-row-actions,.notification-center-row:focus-within .notification-center-row-actions{opacity:1}
-@media (pointer:coarse){.notification-center-row-actions{opacity:1}}
-.notification-center-empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:44px 24px 40px;text-align:center}
-.notification-center-empty-mark{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--surface-soft,color-mix(in srgb,var(--color-foreground) 6%,transparent));color:var(--muted)}
-.notification-center-empty-mark svg{width:18px;height:18px}
-.notification-center-empty-title{margin:0;font-size:13.5px;font-weight:600}
-.notification-center-empty-detail{margin:0;max-width:280px;font-size:12.5px;color:var(--muted,var(--color-muted-foreground))}
-
-
+.notification-center-list{list-style:none;display:grid;grid-template-columns:minmax(0,1fr);gap:2px;margin:0;padding:1px 8px}
+/* What asks the person for something stands up from the list, and so does the row under the pointer; what was read steps
+   back. No dot says either. */
+.notification-center-row{position:relative;display:block;min-width:0;border-radius:12px;cursor:default}
+.notification-center-row::before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(var(--raised-top),var(--raised-bottom));box-shadow:var(--raised-face);opacity:0;transition:opacity .14s var(--ease-enter,ease-out)}
+.notification-center-row:is([data-needs],:hover,:has(:focus-visible))::before{opacity:1}
+.notification-center-row:not([data-unread],[data-running]) [data-listing-title]{font-weight:500;color:var(--muted,var(--color-muted-foreground))}
+.notification-center-row:not([data-unread],[data-running]) :is([data-listing-tile],[data-slot="living-face"]){opacity:.78}
+/* A row's own keys (mark as read, remove) come up over its time, on the row's own ground, so no word ever moves. On a
+   touch screen a press on the row marks it read, so those keys stay away and what else the row offers stands under its
+   words. */
+@media (hover:hover){
+  .notification-center-row [data-slot="listing-controls"]{position:absolute;inset:1px 1px 1px auto;padding:0 8px 0 32px;border-radius:0 11px 11px 0;opacity:0;transition:opacity .14s var(--ease-enter,ease-out);
+    background:linear-gradient(var(--raised-top),var(--raised-bottom)),linear-gradient(var(--surface,var(--color-popover)) 0 0);mask:linear-gradient(to right,transparent,var(--shade-below) 28px)}
+  .notification-center-row:is(:hover,:has(:focus-visible)) [data-slot="listing-controls"]{opacity:1}
+}
+@media (hover:none){
+  .notification-center-row-actions,.notification-center-row [data-slot="listing-controls"]:has(>.notification-center-row-actions:only-child){display:none}
+  .notification-center-row [data-listing-line]{flex-wrap:wrap}
+  .notification-center-row [data-slot="listing-controls"]{flex-basis:100%;margin:-4px 0 -4px 35px}
+}
 
 @media(prefers-reduced-motion:reduce){
   .coss-ui [data-slot="toast-viewport"] *,.notification-center,.notification-center *{transition:none!important;animation:none!important}

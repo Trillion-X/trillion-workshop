@@ -48,6 +48,10 @@ export function ProviderMark({
   decorative = false,
 }: ProviderMarkProps): React.ReactElement | null {
   const resolved = resolveProviderMark({ providerSlug, providerName }, registry);
+  // One object for one drawing: React writes the markup again for every new object, and a card that watches itself for
+  // changes (a toast) would then draw itself without end.
+  const drawing = resolved?.foregroundSvg ?? '';
+  const ink = React.useMemo(() => ({ __html: drawing }), [drawing]);
   if (!resolved) return null;
   return (
     <span
@@ -79,7 +83,7 @@ export function ProviderMark({
             height: PROVIDER_IMAGE_PIXELS[size],
             color: 'var(--text-primary)',
           }}
-          dangerouslySetInnerHTML={{ __html: resolved.foregroundSvg }}
+          dangerouslySetInnerHTML={ink}
         />
       ) : resolved.image ? (
         <img
