@@ -1,0 +1,1470 @@
+{
+  "_what": "Steps the notice list must answer the same way on the web (notification-center.ts + notification-rows.ts) and on the Mac (ScreenLookMacChrome/Notices/NoticeCenter.swift). Each case starts from an empty list with its limit (the list holds that many records). The rows checked are All: quiet kinds are left out of it and show under their own place (Servers). A step does one thing and then checks the list. Actions: take (one record or a list, as the web writes them), takeRepeats (the same record many times: id gets -0, -1 ... and at grows by gapMs), now (the clock from here on, used only for a record with no at), press (a row by its position in the list), markRow (a row read or unread by position), markAll (every notice read), setRead (one notice by id). Expect after the step: rows in list order (title, count default 1, unread default false, running default false, face name when given, firstAt and lastAt when given), unread (the unread count), filters (the filters shown, in order), pressedLabel (the label of the action the press returned; empty string means nothing was returned). Rows are a list of the notices as one row each: a repeat group is one row. A quiet notice never raises the unread count. Kind rows that are not in notification-kinds.json draw as plain rows. The unread count is the number of rows with a dot, not the records inside them (500 repeats in one row are 1). Records fold only by their group, else by the thing they are about; a title never joins two records. A server warning shows under Problems and Servers.",
+  "cases": [
+    {
+      "name": "an empty list shows only All and nothing unread",
+      "steps": [
+        {
+          "expect": {
+            "rows": [],
+            "unread": 0,
+            "filters": [
+              "all"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "one new notice is one unread row",
+      "steps": [
+        {
+          "take": {
+            "id": "a",
+            "at": 1000,
+            "kind": "info",
+            "title": "Saved in Files"
+          },
+          "expect": {
+            "rows": [
+              {
+                "title": "Saved in Files",
+                "unread": true
+              }
+            ],
+            "unread": 1,
+            "filters": [
+              "all",
+              "unread"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a notice that arrives read is listed but not counted",
+      "steps": [
+        {
+          "take": {
+            "id": "a",
+            "at": 1000,
+            "title": "Old news",
+            "read": true
+          },
+          "expect": {
+            "rows": [
+              {
+                "title": "Old news",
+                "unread": false
+              }
+            ],
+            "unread": 0,
+            "filters": [
+              "all"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "newest first by time, whatever the order they came in",
+      "steps": [
+        {
+          "take": [
+            {
+              "id": "a",
+              "at": 1000,
+              "title": "First"
+            },
+            {
+              "id": "b",
+              "at": 3000,
+              "title": "Third"
+            },
+            {
+              "id": "c",
+              "at": 2000,
+              "title": "Second"
+            }
+          ],
+          "expect": {
+            "rows": [
+              {
+                "title": "Third",
+                "unread": true
+              },
+              {
+                "title": "Second",
+                "unread": true
+              },
+              {
+                "title": "First",
+                "unread": true
+              }
+            ],
+            "unread": 3
+          }
+        }
+      ]
+    },
+    {
+      "name": "at the same time the newest arrival leads",
+      "steps": [
+        {
+          "take": {
+            "id": "a",
+            "at": 1000,
+            "title": "A"
+          },
+          "expect": {
+            "rows": [
+              {
+                "title": "A"
+              }
+            ]
+          }
+        },
+        {
+          "take": {
+            "id": "b",
+            "at": 1000,
+            "title": "B"
+          },
+          "expect": {
+            "rows": [
+              {
+                "title": "B"
+              },
+              {
+                "title": "A"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "500 repeats of one warning are one row with a count, its first and last time",
+      "limit": 1000,
+      "steps": [
+        {
+          "takeRepeats": {
+            "times": 500,
+            "gapMs": 1000,
+            "record": {
+              "id": "w",
+              "group": "stopped",
+              "at": 10000,
+              "kind": "warning",
+              "title": "The wake alarm did not run"
+            }
+          },
+          "expect": {
+            "rows": [
+              {
+                "title": "The wake alarm did not run",
+                "count": 500,
+                "unread": true,
+                "firstAt": 10000,
+                "lastAt": 509000
+              }
+            ],
+            "unread": 1,
+            "filters": [
+              "all",
+              "unread",
+              "problems"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "reading a repeated row marks all its repeats read",
+      "steps": [
+        {
+          "takeRepeats": {
+            "times": 3,
+            "gapMs": 1000,
+            "record": {
+              "id": "w",
+              "group": "stopped",
+              "at": 10000,
+              "kind": "warning",
+              "title": "Warning"
+            }
+          }
+        },
+        {
+          "markRow": 0,
+          "read": true,
+          "expect": {
+            "rows": [
+              {
+                "title": "Warning",
+                "count": 3,
+                "unread": false
+              }
+            ],
+            "unread": 0,
+            "filters": [
+              "all",
+              "problems"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a new repeat after a row was read makes it unread again",
+      "steps": [
+        {
+          "takeRepeats": {
+            "times": 2,
+            "gapMs": 1000,
+            "record": {
+              "id": "w",
+              "group": "stopped",
+              "at": 10000,
+              "title": "Warning"
+            }
+          }
+        },
+        {
+          "markRow": 0,
+          "read": true
+        },
+        {
+          "take": {
+            "id": "w-late",
+            "group": "stopped",
+            "at": 20000,
+            "title": "Warning"
+          },
+          "expect": {
+            "rows": [
+              {
+                "title": "Warning",
+                "count": 3,
+                "unread": true,
+                "lastAt": 20000
+              }
+            ],
+            "unread": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "two groups stay two rows, each with its own count",
+      "steps": [
+        {
+          "take": [
+            {
+              "id": "g1-a",
+              "group": "g1",
+              "at": 1000,
+              "title": "Group one"
+            },
+            {
+              "id": "g2-a",
+              "group": "g2",
+              "at": 2000,
+              "title": "Group two"
+            },
+            {
+              "id": "g1-b",
+              "group": "g1",
+              "at": 3000,
+              "title": "Group one"
+            }
+          ],
+          "expect": {
+            "rows": [
+              {
+                "title": "Group one",
+                "count": 2,
+                "lastAt": 3000,
+                "firstAt": 1000
+              },
+              {
+                "title": "Group two",
+                "count": 1
+              }
+            ],
+            "unread": 2
+          }
+        }
+      ]
+    },
+    {
+      "name": "an AI that goes working, needs you, working and finished stays one row",
+      "steps": [
+        {
+          "take": {
+            "id": "ada-1",
+            "key": "ai:ada",
+            "running": true,
+            "working": true,
+            "kind": "ai-working",
+            "title": "Ada is working",
+            "at": 1000,
+            "face": {
+              "name": "Ada",
+              "provider": "claude"
+            }
+          },
+          "expect": {
+            "rows": [
+              {
+                "title": "Ada is working",
+                "running": true,
+                "unread": true
+              }
+            ],
+            "unread": 1
+          }
+        },
+        {
+          "take": {
+            "id": "ada-2",
+            "key": "ai:ada",
+            "running": false,
+            "working": false,
+            "kind": "ai-needs-you",
+            "title": "Ada needs you",
+            "at": 2000,
+            "face": {
+              "name": "Ada"
+            }
+          },
+          "expect": {
+            "rows": [
+              {
+                "title": "Ada needs you",
+                "running": false,
+                "unread": true,
+                "face": "Ada"
+              }
+            ],
+            "unread": 1
+          }
+        },
+        {
+          "take": {
+            "id": "ada-3",
+            "key": "ai:ada",
+            "running": true,
+            "working": true,
+            "kind": "ai-working",
+            "title": "Ada is working",
+            "at": 3000
+          },
+          "expect": {
+            "rows": [
+              {
+                "title": "Ada is working",
+                "running": true,
+                "unread": true
+              }
+            ],
+            "unread": 1
+          }
+        },
+        {
+          "take": {
+            "id": "ada-4",
+            "key": "ai:ada",
+            "running": false,
+            "working": false,
+            "kind": "ai-finished",
+            "title": "Ada finished",
+            "at": 4000
+          },
+          "expect": {
+            "rows": [
+              {
+                "title": "Ada finished",
+                "running": false,
+                "unread": true,
+                "face": "Ada"
+              }
+            ],
+            "unread": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "a notice whose key the list holds is updated in place, settled or not",
+      "steps": [
+        {
+          "take": {
+            "id": "s1",
+            "key": "k",
+            "title": "One",
+            "at": 1000
+          },
+          "expect": {
+            "rows": [
+              {
+                "title": "One"
+              }
+            ]
+          }
+        },
+        {
+          "take": {
+            "id": "s2",
+            "key": "k",
+            "title": "Two",
+            "at": 2000
+          },
+          "expect": {
+            "rows": [
+              {
+                "title": "Two",
+                "unread": true
+              }
+            ],
+            "unread": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "one record that stands for 12 repeats counts 12 and keeps the time of its first",
+      "steps": [
+        {
+          "take": {
+            "id": "srv",
+            "kind": "warning",
+            "count": 12,
+            "since": 1000,
+            "at": 5000,
+            "title": "Server stopped answering"
+          },
+          "expect": {
+            "rows": [
+              {
+                "title": "Server stopped answering",
+                "count": 12,
+                "firstAt": 1000,
+                "lastAt": 5000,
+                "unread": true
+              }
+            ],
+            "unread": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "a running upload with a key moves in place as its progress moves",
+      "steps": [
+        {
+          "take": {
+            "id": "u1",
+            "key": "upload",
+            "running": true,
+            "progress": {
+              "value": 0.2,
+              "label": "1 of 5"
+            },
+            "title": "Uploading",
+            "at": 1000
+          },
+          "expect": {
+            "rows": [
+              {
+                "title": "Uploading",
+                "running": true
+              }
+            ]
+          }
+        },
+        {
+          "take": {
+            "id": "u2",
+            "key": "upload",
+            "running": true,
+            "progress": {
+              "value": 0.6,
+              "label": "3 of 5"
+            },
+            "title": "Uploading",
+            "at": 2000
+          },
+          "expect": {
+            "rows": [
+              {
+                "title": "Uploading",
+                "running": true
+              }
+            ],
+            "unread": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "running work is never grouped",
+      "steps": [
+        {
+          "take": [
+            {
+              "id": "e1",
+              "group": "exports",
+              "running": true,
+              "title": "Export A",
+              "at": 1000
+            },
+            {
+              "id": "e2",
+              "group": "exports",
+              "running": true,
+              "title": "Export B",
+              "at": 2000
+            }
+          ],
+          "expect": {
+            "rows": [
+              {
+                "title": "Export B",
+                "count": 1,
+                "running": true
+              },
+              {
+                "title": "Export A",
+                "count": 1,
+                "running": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a live notice that settles is news again even if it was read",
+      "steps": [
+        {
+          "take": {
+            "id": "r",
+            "key": "job",
+            "running": true,
+            "read": true,
+            "title": "Exporting",
+            "at": 1000
+          },
+          "expect": {
+            "rows": [
+              {
+                "title": "Exporting",
+                "unread": false,
+                "running": true
+              }
+            ],
+            "unread": 0
+          }
+        },
+        {
+          "take": {
+            "id": "r-done",
+            "key": "job",
+            "running": false,
+            "kind": "done",
+            "title": "Export done",
+            "at": 2000
+          },
+          "expect": {
+            "rows": [
+              {
+                "title": "Export done",
+                "unread": true,
+                "running": false
+              }
+            ],
+            "unread": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "two people with the same name are two rows",
+      "steps": [
+        {
+          "take": [
+            {
+              "id": "p1",
+              "title": "Sam sent a message",
+              "at": 1000,
+              "face": {
+                "name": "Sam",
+                "provider": "youtube"
+              }
+            },
+            {
+              "id": "p2",
+              "title": "Sam sent a message",
+              "at": 2000,
+              "face": {
+                "name": "Sam",
+                "provider": "twitch",
+                "picture": "https://example.test/sam.png"
+              }
+            }
+          ],
+          "expect": {
+            "rows": [
+              {
+                "title": "Sam sent a message",
+                "face": "Sam"
+              },
+              {
+                "title": "Sam sent a message",
+                "face": "Sam"
+              }
+            ],
+            "unread": 2
+          }
+        }
+      ]
+    },
+    {
+      "name": "a message that is only an emoji is the whole title",
+      "steps": [
+        {
+          "take": {
+            "id": "e",
+            "title": "🙂",
+            "at": 1000,
+            "kind": "info"
+          },
+          "expect": {
+            "rows": [
+              {
+                "title": "🙂",
+                "unread": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a very long name is kept whole for the row to cut",
+      "steps": [
+        {
+          "take": {
+            "id": "long",
+            "title": "Alexandria Maximiliana Konstantina Wilhelmina Bartholomew Fitzgerald-Montgomery Hasselbach-Ruiz de la Cruz sent a message",
+            "at": 1000,
+            "face": {
+              "name": "Alexandria Maximiliana Konstantina Wilhelmina Bartholomew Fitzgerald-Montgomery Hasselbach-Ruiz de la Cruz Quintanilla Ventura Okafor-Lindqvist",
+              "provider": "x"
+            }
+          },
+          "expect": {
+            "rows": [
+              {
+                "title": "Alexandria Maximiliana Konstantina Wilhelmina Bartholomew Fitzgerald-Montgomery Hasselbach-Ruiz de la Cruz sent a message",
+                "face": "Alexandria Maximiliana Konstantina Wilhelmina Bartholomew Fitzgerald-Montgomery Hasselbach-Ruiz de la Cruz Quintanilla Ventura Okafor-Lindqvist"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "right-to-left words stay as written",
+      "steps": [
+        {
+          "take": {
+            "id": "rtl",
+            "title": "مرحبا، هذه رسالة من الفريق",
+            "at": 1000,
+            "face": {
+              "name": "أحمد"
+            }
+          },
+          "expect": {
+            "rows": [
+              {
+                "title": "مرحبا، هذه رسالة من الفريق",
+                "face": "أحمد",
+                "unread": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a record without a title has an empty title",
+      "steps": [
+        {
+          "take": {
+            "id": "nt",
+            "at": 1000,
+            "kind": "info"
+          },
+          "expect": {
+            "rows": [
+              {
+                "title": ""
+              }
+            ],
+            "unread": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "a clock that jumps back puts a record with no time last, and keeps the times it has",
+      "steps": [
+        {
+          "take": {
+            "id": "a",
+            "at": 5000,
+            "title": "Five thousand"
+          },
+          "expect": {
+            "rows": [
+              {
+                "title": "Five thousand"
+              }
+            ]
+          }
+        },
+        {
+          "now": 9000,
+          "take": {
+            "id": "b",
+            "title": "No time"
+          },
+          "expect": {
+            "rows": [
+              {
+                "title": "No time"
+              },
+              {
+                "title": "Five thousand"
+              }
+            ]
+          }
+        },
+        {
+          "now": 1000,
+          "take": {
+            "id": "c",
+            "title": "Clock went back"
+          },
+          "expect": {
+            "rows": [
+              {
+                "title": "No time"
+              },
+              {
+                "title": "Five thousand"
+              },
+              {
+                "title": "Clock went back"
+              }
+            ],
+            "unread": 3
+          }
+        }
+      ]
+    },
+    {
+      "name": "a quiet notice never raises the unread count",
+      "steps": [
+        {
+          "take": {
+            "id": "q",
+            "quiet": true,
+            "at": 1000,
+            "title": "Background sync"
+          },
+          "expect": {
+            "rows": [
+              {
+                "title": "Background sync",
+                "unread": false
+              }
+            ],
+            "unread": 0,
+            "filters": [
+              "all"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a quiet notice beside a loud one counts only the loud one",
+      "steps": [
+        {
+          "take": [
+            {
+              "id": "q",
+              "quiet": true,
+              "at": 1000,
+              "title": "Background sync"
+            },
+            {
+              "id": "l",
+              "at": 2000,
+              "title": "Hello"
+            }
+          ],
+          "expect": {
+            "rows": [
+              {
+                "title": "Hello",
+                "unread": true
+              },
+              {
+                "title": "Background sync",
+                "unread": false
+              }
+            ],
+            "unread": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "the list is cut at its limit, oldest first",
+      "limit": 3,
+      "steps": [
+        {
+          "take": [
+            {
+              "id": "1",
+              "at": 1000,
+              "title": "T1"
+            },
+            {
+              "id": "2",
+              "at": 2000,
+              "title": "T2"
+            },
+            {
+              "id": "3",
+              "at": 3000,
+              "title": "T3"
+            },
+            {
+              "id": "4",
+              "at": 4000,
+              "title": "T4"
+            },
+            {
+              "id": "5",
+              "at": 5000,
+              "title": "T5"
+            }
+          ],
+          "expect": {
+            "rows": [
+              {
+                "title": "T5"
+              },
+              {
+                "title": "T4"
+              },
+              {
+                "title": "T3"
+              }
+            ],
+            "unread": 3
+          }
+        }
+      ]
+    },
+    {
+      "name": "running work is never cut by the limit",
+      "limit": 2,
+      "steps": [
+        {
+          "take": {
+            "id": "r",
+            "key": "job",
+            "running": true,
+            "title": "Working on the export",
+            "at": 100
+          }
+        },
+        {
+          "take": [
+            {
+              "id": "1",
+              "at": 1000,
+              "title": "T1"
+            },
+            {
+              "id": "2",
+              "at": 2000,
+              "title": "T2"
+            },
+            {
+              "id": "3",
+              "at": 3000,
+              "title": "T3"
+            }
+          ],
+          "expect": {
+            "rows": [
+              {
+                "title": "T3"
+              },
+              {
+                "title": "Working on the export",
+                "running": true
+              }
+            ],
+            "unread": 2
+          }
+        }
+      ]
+    },
+    {
+      "name": "mark all read clears the count and the Unread filter",
+      "steps": [
+        {
+          "take": [
+            {
+              "id": "1",
+              "at": 1000,
+              "title": "One"
+            },
+            {
+              "id": "2",
+              "at": 2000,
+              "title": "Two"
+            },
+            {
+              "id": "3",
+              "at": 3000,
+              "title": "Three"
+            }
+          ],
+          "expect": {
+            "unread": 3,
+            "filters": [
+              "all",
+              "unread"
+            ]
+          }
+        },
+        {
+          "markAll": true,
+          "expect": {
+            "rows": [
+              {
+                "title": "Three",
+                "unread": false
+              },
+              {
+                "title": "Two",
+                "unread": false
+              },
+              {
+                "title": "One",
+                "unread": false
+              }
+            ],
+            "unread": 0,
+            "filters": [
+              "all"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "the Unread filter shows only while something is unread",
+      "steps": [
+        {
+          "take": {
+            "id": "old",
+            "at": 1000,
+            "title": "Read already",
+            "read": true
+          },
+          "expect": {
+            "filters": [
+              "all"
+            ]
+          }
+        },
+        {
+          "take": {
+            "id": "new",
+            "at": 2000,
+            "title": "Fresh"
+          },
+          "expect": {
+            "filters": [
+              "all",
+              "unread"
+            ],
+            "unread": 1
+          }
+        },
+        {
+          "setRead": "new",
+          "read": true,
+          "expect": {
+            "filters": [
+              "all"
+            ],
+            "unread": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "a finished notice of a plain kind does not show the Problems filter",
+      "steps": [
+        {
+          "take": {
+            "id": "d",
+            "kind": "done",
+            "at": 1000,
+            "title": "Export finished",
+            "read": true
+          },
+          "expect": {
+            "filters": [
+              "all"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "an error shows the Problems filter, with its own row",
+      "steps": [
+        {
+          "take": [
+            {
+              "id": "e",
+              "kind": "error",
+              "at": 1000,
+              "title": "That did not work",
+              "read": true
+            },
+            {
+              "id": "d",
+              "kind": "done",
+              "at": 2000,
+              "title": "Export finished",
+              "read": true
+            }
+          ],
+          "expect": {
+            "rows": [
+              {
+                "title": "Export finished"
+              },
+              {
+                "title": "That did not work"
+              }
+            ],
+            "filters": [
+              "all",
+              "problems"
+            ],
+            "unread": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "an unknown kind draws as a plain row and never breaks the list",
+      "steps": [
+        {
+          "take": {
+            "id": "x",
+            "kind": "zzz-new-kind",
+            "at": 1000,
+            "title": "Something new"
+          },
+          "expect": {
+            "rows": [
+              {
+                "title": "Something new",
+                "unread": true
+              }
+            ],
+            "unread": 1,
+            "filters": [
+              "all",
+              "unread"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a field the list does not know, or of the wrong type, does not stop the notice",
+      "steps": [
+        {
+          "take": {
+            "id": "x",
+            "at": 1000,
+            "title": "Still shown",
+            "wibble": {
+              "a": 1
+            },
+            "chips": "not a list",
+            "progress": "no",
+            "actions": [
+              {
+                "label": "Open",
+                "press": true
+              }
+            ]
+          },
+          "expect": {
+            "rows": [
+              {
+                "title": "Still shown",
+                "running": false
+              }
+            ],
+            "unread": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "a record with no id is skipped and the rest are taken",
+      "steps": [
+        {
+          "take": [
+            {
+              "title": "No id"
+            },
+            {
+              "id": "ok",
+              "at": 1000,
+              "title": "Ok"
+            }
+          ],
+          "expect": {
+            "rows": [
+              {
+                "title": "Ok"
+              }
+            ],
+            "unread": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "a record taken again with its id replaces the row, never adds one",
+      "steps": [
+        {
+          "take": {
+            "id": "a",
+            "at": 1000,
+            "title": "Old title"
+          }
+        },
+        {
+          "take": {
+            "id": "a",
+            "at": 1000,
+            "title": "New title"
+          },
+          "expect": {
+            "rows": [
+              {
+                "title": "New title",
+                "unread": true
+              }
+            ],
+            "unread": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "pressing a single notice reads it and returns its press action",
+      "steps": [
+        {
+          "take": {
+            "id": "p",
+            "at": 1000,
+            "title": "Ada replied",
+            "actions": [
+              {
+                "id": "open",
+                "label": "Open",
+                "press": true
+              },
+              {
+                "id": "reply",
+                "label": "Reply",
+                "input": {
+                  "placeholder": "Say something"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "press": 0,
+          "expect": {
+            "rows": [
+              {
+                "title": "Ada replied",
+                "unread": false
+              }
+            ],
+            "unread": 0,
+            "pressedLabel": "Open"
+          }
+        }
+      ]
+    },
+    {
+      "name": "pressing a repeated row only opens it and changes no read mark",
+      "steps": [
+        {
+          "takeRepeats": {
+            "times": 3,
+            "gapMs": 1000,
+            "record": {
+              "id": "w",
+              "group": "g",
+              "at": 1000,
+              "title": "Warning"
+            }
+          }
+        },
+        {
+          "press": 0,
+          "expect": {
+            "rows": [
+              {
+                "title": "Warning",
+                "count": 3,
+                "unread": true
+              }
+            ],
+            "unread": 1,
+            "pressedLabel": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "an unread notice stays unread when only another notice is read",
+      "steps": [
+        {
+          "take": [
+            {
+              "id": "1",
+              "at": 1000,
+              "title": "One"
+            },
+            {
+              "id": "2",
+              "at": 2000,
+              "title": "Two"
+            }
+          ]
+        },
+        {
+          "setRead": "1",
+          "read": true,
+          "expect": {
+            "rows": [
+              {
+                "title": "Two",
+                "unread": true
+              },
+              {
+                "title": "One",
+                "unread": false
+              }
+            ],
+            "unread": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "a server warning shows Problems and Servers and never raises the count",
+      "steps": [
+        {
+          "take": {
+            "id": "sw",
+            "kind": "server-warning",
+            "at": 1000,
+            "title": "Server stopped answering"
+          },
+          "expect": {
+            "rows": [],
+            "unread": 0,
+            "filters": [
+              "all",
+              "problems",
+              "servers"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a notice with no time takes the clock as its time",
+      "steps": [
+        {
+          "now": 7000,
+          "take": {
+            "id": "t",
+            "title": "Timed by the clock"
+          },
+          "expect": {
+            "rows": [
+              {
+                "title": "Timed by the clock",
+                "firstAt": 7000,
+                "lastAt": 7000
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "records about the same thing are one row and one unread, whatever their titles",
+      "steps": [
+        {
+          "take": [
+            {
+              "id": "d1",
+              "about": "desk",
+              "kind": "ai-working",
+              "at": 1000,
+              "title": "Desk agent"
+            },
+            {
+              "id": "d2",
+              "about": "desk",
+              "kind": "ai-idle",
+              "at": 2000,
+              "title": "Desk agent, idle"
+            },
+            {
+              "id": "d3",
+              "about": "field",
+              "kind": "person-message",
+              "at": 3000,
+              "title": "Desk agent"
+            }
+          ],
+          "expect": {
+            "rows": [
+              {
+                "title": "Desk agent",
+                "count": 1,
+                "unread": true
+              },
+              {
+                "title": "Desk agent, idle",
+                "count": 2,
+                "unread": true
+              }
+            ],
+            "unread": 2
+          }
+        }
+      ]
+    },
+    {
+      "name": "a notice that needs the person comes before the finished ones of its day",
+      "steps": [
+        {
+          "take": {
+            "id": "done",
+            "kind": "ai-finished",
+            "at": 3000,
+            "title": "Claude finished",
+            "read": true
+          },
+          "expect": {
+            "rows": [
+              {
+                "title": "Claude finished",
+                "unread": false
+              }
+            ],
+            "unread": 0
+          }
+        },
+        {
+          "take": {
+            "id": "ask",
+            "kind": "ai-needs-you",
+            "at": 1000,
+            "title": "Codex needs you"
+          },
+          "expect": {
+            "rows": [
+              {
+                "title": "Codex needs you",
+                "unread": true
+              },
+              {
+                "title": "Claude finished",
+                "unread": false
+              }
+            ],
+            "unread": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "the day stays newest first: a needs-you notice of an older day does not jump above a newer day",
+      "steps": [
+        {
+          "take": {
+            "id": "ask-old",
+            "kind": "ai-needs-you",
+            "at": 86400000,
+            "title": "Codex needs you"
+          }
+        },
+        {
+          "take": {
+            "id": "done-new",
+            "kind": "ai-finished",
+            "at": 259200000,
+            "title": "Claude finished",
+            "read": true
+          },
+          "expect": {
+            "rows": [
+              {
+                "title": "Claude finished",
+                "unread": false
+              },
+              {
+                "title": "Codex needs you",
+                "unread": true
+              }
+            ],
+            "unread": 1
+          }
+        }
+      ]
+    }
+  ]
+}

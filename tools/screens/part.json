@@ -1,6 +1,7 @@
 {
   "public": [
     "do-work/build-owned-page.mjs",
+    "read-data/provider-icons.json",
     "show/owned-screen-links.ts",
     "show/placeable-surface-host/PlaceableSurfaceHost.tsx",
     "show/placeable-surface-intent/",

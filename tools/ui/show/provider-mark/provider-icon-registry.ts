@@ -1,4 +1,5 @@
 import { BUNDLED_PROVIDER_ICON_SOURCES } from './provider-icon-assets';
+import OTHER_NAMES from './mark-names.json';
 
 export interface ProviderIconVector {
   view_box: string;
@@ -148,6 +149,14 @@ export function readProviderIconRegistry(rows: readonly ProviderIconRegistryRow[
   return [...entries.values()];
 }
 
+/** The same, read once for a list of rows: every row of a screen may draw a mark from it. */
+const READ = new WeakMap<object, { of: number; entries: ProviderIconRegistryEntry[] }>();
+function entriesOf(rows: readonly ProviderIconRegistryRow[]): ProviderIconRegistryEntry[] {
+  let held = READ.get(rows);
+  if (held?.of !== rows.length) READ.set(rows, held = { of: rows.length, entries: readProviderIconRegistry(rows) });
+  return held.entries;
+}
+
 function safeProfilePrefix(prefix: string): boolean {
   try {
     const url = new URL(prefix);
@@ -197,6 +206,9 @@ function darkNeutralHex(value: string): boolean {
   return Math.max(...channels) <= 48 && Math.max(...channels) - Math.min(...channels) <= 18;
 }
 
+/** Artwork drawn in the ink of the place it stands on: a near-black silhouette, or one that already asks for that ink. */
+const takesTheInk = (paint: string): boolean => /^currentcolor$/i.test(paint) || darkNeutralHex(paint);
+
 /** Icon packs commonly ship black silhouette SVGs that disappear on a dark
  * surface. Detect that visual class from the asset itself; provider identity is
  * deliberately irrelevant. Multi-color, gradient, white, and branded-color
@@ -208,7 +220,7 @@ function bundledAssetUsesForeground(asset: ProviderIconBundledAsset): boolean {
     .map((match) => match[1].trim())
     .filter((paint) => !/^(?:none|transparent)$/i.test(paint));
   // No explicit paint means SVG's default black fill (OpenAI is authored this way).
-  return paints.length === 0 || paints.every(darkNeutralHex);
+  return paints.length === 0 || paints.every(takesTheInk);
 }
 
 function fitInlineSvg(source: string, addDefaultForeground: boolean): string {
@@ -248,8 +260,10 @@ export function resolveProviderMark(
   const providerSlug = normalizeProviderSlug(identity.providerSlug);
   const providerName = text(identity.providerName) || providerSlug;
   if (!providerSlug || !providerName) return null;
-  const entry = readProviderIconRegistry(registryRows)
-    .find((candidate) => candidate.provider_slug === providerSlug);
+  // Its own row first, then the row its name stands for ("claude-code" is drawn with Claude's logo: mark-names.json).
+  const rows = entriesOf(registryRows);
+  const otherName = (OTHER_NAMES as Record<string, string>)[providerSlug.replaceAll('-', '')];
+  const entry = rows.find((candidate) => candidate.provider_slug === providerSlug) ?? rows.find((candidate) => candidate.provider_slug === otherName);
   const image = entry?.asset
     ? bundledAssetDataUrl(entry.asset)
     : entry?.svg

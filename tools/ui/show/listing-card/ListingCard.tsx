@@ -57,6 +57,9 @@ import { RecordChip } from '../record-chip/RecordChip';
 import { FactChips, type FactChipsProps } from '../fact-chips';
 import { LoadingMark } from '../loading-mark/index.ts';
 import { LazyShippedProviderMark } from '../provider-mark/lazy-provider-mark';
+import { LivingFace } from '../living-face';
+import { Text } from '../text/Text';
+import { Inline } from '../inline/Inline';
 
 /** A labelled fact on a card, like where it runs or what it costs. The icon says what it is; the label is read aloud. */
 export type ListingFact = { label: string; value: string; icon?: string };
@@ -76,10 +79,12 @@ export type ListingCover = { picture?: string | null; letters?: string; colour?:
  *  or a logo (person-tag: the `picture`, or initials until it has one). `arrow` draws an arrow before the chip, so a
  *  change of state reads `chip -> chip`. */
 export type ListingChip = { label: string; picture?: string | null; kind?: string; value?: string; icon?: string; colour?: string; href?: string; tone?: string; arrow?: boolean };
-/** Who is doing it, drawn as the lead instead of an icon: the provider's mark when `provider` names one the shipped
- *  registry knows, else the `picture`, else their initials on their own colour. `working` circles the face with a
- *  turning arc, so the face itself says whether they are at it now. */
-export type ListingFace = { name: string; picture?: string | null; provider?: string | null; working?: boolean };
+/** Who is doing it, drawn as the lead instead of an icon. With an `id` it is their living face (living-face): the picture,
+ *  or the character that id always gives, with a ring for what they are `doing` now (a state word of the face rows) and the
+ *  provider's logo at its corner. Without one it is a tile: the provider's mark when `provider` names one the shipped
+ *  registry knows, else the `picture`, else their initials on their own colour, and `working` circles the tile with a
+ *  turning arc. */
+export type ListingFace = { name: string; id?: string | null; doing?: string | null; picture?: string | null; provider?: string | null; working?: boolean };
 /** Field chips (fact-chips): field descriptors with `chip` placements and the thing's values; each opens on hover. */
 export type ListingFactChips = Pick<FactChipsProps, 'fields' | 'facts' | 'valueLabels' | 'valueIcons' | 'label'>;
 /** One thing, as DATA. */
@@ -106,6 +111,11 @@ export type Listing = {
   /** A row that shows its whole title, wrapping as it needs, with when and the note on one quiet line under it, instead
    *  of truncating everything onto one line. For a row a person must read in full at a glance (work they sent). */
   whole?: boolean;
+  /** On a `whole` row: the badge's words follow the title, the key value and when stand on the right of the same line, and
+   *  the note runs under all of it. For news, where when is a few short words (a notice, a message). */
+  whenAside?: boolean;
+  /** When in full words, shown while the pointer rests on a short `when` ("4m"). */
+  whenLabel?: string;
   /** The lead tile's tint, a tone word: the state of the thing at a glance. */
   tone?: string;
   /** A state as a coloured dot; its words show on hover and are read aloud. */
@@ -166,9 +176,10 @@ function WorkRing({ listing }: { listing: Listing }) {
   );
 }
 
-/** Who is doing it, as the lead tile: the provider's mark when the shipped registry knows it, else their picture, else
- *  their initials, drawn by person-tag; while they work, a short stroke runs around the tile's edge (screen-look listing-card.css). */
+/** Who is doing it, as the lead: their living face when they have an id, else a tile with the provider's mark when the
+ *  shipped registry knows it, else their picture, else their initials, drawn by person-tag; while they work, a short stroke runs around the tile's edge (screen-look listing-card.css). */
 function FaceTile({ face, small }: { face: ListingFace; small?: boolean }) {
+  if (face.id) return <LivingFace id={face.id} title={face.name} picture={face.picture} doing={face.doing} logo={face.provider} size={small ? undefined : 40} />;
   const person = <PersonTag name={face.name} picture={face.picture ?? null} size="md" />;
   return (
     <span data-listing-face="" title={face.name} className={cn('relative flex shrink-0 items-center justify-center border bg-muted/64', small ? 'size-8 rounded-lg' : 'size-10 rounded-xl')}>
@@ -311,19 +322,28 @@ export function ListingCard({ listing, onOpen: openCard, onAction, controls, con
 
   if (row && listing.whole) {
     // A row read in full at a glance: the face (or tile), the whole title wrapping as it needs, and one quiet line under
-    // it with how far it has got and when. With `onOpen` the whole row is its one control.
-    const line = [listing.text, sub].filter(Boolean).join(' · ');
+    // it with how far it has got and when (or when alone on the right). With `onOpen` the whole row is its one control.
+    const line = [listing.text, listing.whenAside ? listing.byline : sub].filter(Boolean).join(' · ');
+    const badge = listing.badge ? <Badge badge={listing.badge} /> : null;
+    // The wide space before the badge stays at the end of a line that wraps there, so its words never start with a gap.
+    const title = <Text as="p" variant={null} data-listing-title="" className="min-w-0 flex-1 text-sm font-medium leading-5 break-words"><Text as="span" variant={null} {...titleLink}>{listing.title}</Text>{listing.whenAside && badge ? <>{'\u2002'}{badge}</> : null}</Text>;
     return (
       <article {...shared} data-whole="" className={cn('group/listing relative flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border bg-card px-3 py-2 text-card-foreground shadow-xs/5 transition-[border-color,box-shadow,transform]', pressable, className)}>
         <div data-listing-line="" className="flex min-w-[min(16rem,100%)] flex-1 items-center gap-3">
           {listing.face || listing.icon || listing.logo || listing.picture || listing.tone ? <LeadTile listing={listing} small /> : null}
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <p data-listing-title="" className="text-sm font-medium leading-5 break-words"><span {...titleLink}>{listing.title}</span></p>
+            {listing.whenAside ? (
+              <Inline gap="sm" align="baseline" data-listing-top="">
+                {title}
+                <KeyValue listing={listing} small />
+                {listing.when ? <Text as="span" variant={null} data-listing-when="" title={listing.whenLabel} className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">{listing.when}</Text> : null}
+              </Inline>
+            ) : title}
             {line ? <p data-listing-note="" className="text-xs text-muted-foreground break-words">{line}</p> : null}
           </div>
           <Chips listing={listing} row stop={Boolean(onOpen)} />
-          {listing.badge ? <Badge badge={listing.badge} /> : null}
-          <KeyValue listing={listing} small />
+          {listing.whenAside ? null : badge}
+          {listing.whenAside ? null : <KeyValue listing={listing} small />}
           {controls && !listing.actions?.length ? <span data-slot="listing-controls" className="flex shrink-0 items-center" onClick={onOpen ? event => event.stopPropagation() : undefined}>{controls}</span> : null}
         </div>
         {listing.actions?.length ? <Actions listing={listing} onAction={onAction} controls={controls} className="ml-auto shrink-0 flex-nowrap" stop={Boolean(onOpen)} /> : null}

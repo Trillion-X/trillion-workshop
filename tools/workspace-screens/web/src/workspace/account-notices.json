@@ -1,8 +1,48 @@
 {
-  "_what": "Where the signed-in workspace reads the person's notices for its bell (account-notices.ts): the statements the notice workflows give (the workflow_recipes rows read-my-notices and mark-my-notices-read: table notices), run in the person's own database through the SQL tool with the person's own rights. `most` is how many of the newest the bell holds; a notice's id on the page is `id_prefix` and its number, as those workflows name it.",
-  "list": "select id, kind, title, body, made_at, read_at from notices order by made_at desc, id desc limit $1",
+  "_what": "Where the signed-in workspace reads the person's news for its bell (account-notifications.ts), run in the person's own database through the SQL tool with the person's own rights. `list`: the notices table the notice workflows write, one line per GROUP, the newest `most` groups of the last `days` days. A group is the part of a notice's key before its first colon, or, for a key with no colon, the name in `group_names` it starts with; any other notice is its own group. A line is the group's newest notice (its id, kind, title, body and whether it was read) with how many notices the group holds and when the first and the last came. The newest notice's read mark is the group's: marking the row marks that one, so a repeat that comes later is news again, and a mark changes one row, never thousands. `groups` names the kind of a group's notices (`server-warning` is kept quiet by the kinds data); a group not named here has its newest notice's kind. `ais`: what every AI thread is doing now, one line per thread, from the small table tools/actor-rows-from-ai-sessions keeps on the computer they run on. A thread nobody has heard of for `list`'s few minutes is not working any more: that computer sleeps. `no_news` are the states that are never unread: whoever works again has been answered, and an idle one has been read there. An `id_prefix` is what an id on the page starts with, so a mark goes to its own table.",
+  "days": 14,
   "most": 50,
+  "group_names": [
+    "site-page-answers",
+    "site-page-answers-stopped",
+    "inside"
+  ],
+  "list": "with notes as (\n  select n.id, n.kind, n.title, n.body, n.made_at, n.read_at,\n    coalesce(\n      case when position(':' in n.key) > 0 then split_part(n.key, ':', 1) end,\n      (select g.name from unnest($2::text[]) as g(name) where n.key like g.name || ' %' limit 1),\n      'id:' || n.id::text\n    ) as grp\n  from notices n\n  where n.made_at > now() - make_interval(days => $3::int)\n), newest as (\n  select distinct on (grp) grp, count(*) over same as repeats, min(made_at) over same as first_at, made_at as last_at,\n    read_at is not null as read, id, kind, title, body\n  from notes window same as (partition by grp)\n  order by grp, made_at desc, id desc\n)\nselect * from newest order by last_at desc, grp limit $1",
+  "groups": {
+    "stopped record": {
+      "kind": "server-warning"
+    },
+    "again record": {
+      "kind": "server-warning"
+    },
+    "tool": {
+      "kind": "server-warning"
+    },
+    "recorded-path-drafted": {
+      "kind": "server-warning"
+    },
+    "site-page-answers": {
+      "kind": "server-warning"
+    },
+    "site-page-answers-stopped": {
+      "kind": "server-warning"
+    },
+    "inside": {
+      "kind": "server-warning"
+    }
+  },
   "mark_read": "update notices set read_at = now() where id = any($1::bigint[]) and read_at is null",
   "mark_unread": "update notices set read_at = null where id = any($1::bigint[])",
-  "id_prefix": "told:"
+  "id_prefix": "told:",
+  "ais": {
+    "most": 40,
+    "list": "select key, title, provider, said, coalesce(since, seen_at) as since, read_at is not null as read,\n  case when state = 'working' and seen_at < now() - interval '3 minutes' then 'idle' else state end as state\nfrom ai_threads_now\nwhere state <> 'idle' or since > now() - interval '3 hours'\norder by since desc nulls last limit $1",
+    "no_news": [
+      "working",
+      "idle"
+    ],
+    "mark_read": "update ai_threads_now set read_at = now() where key = any($1::text[]) and read_at is null",
+    "mark_unread": "update ai_threads_now set read_at = null where key = any($1::text[])",
+    "id_prefix": "ai:"
+  }
 }

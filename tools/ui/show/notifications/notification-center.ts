@@ -9,15 +9,17 @@
 // NON-NEGOTIABLE INVARIANTS
 // 1. One store per document. Every toast, every progress card and every
 //    history row reads the same record; nothing keeps a second copy.
-// 2. Kinds are DATA. The store never names a kind; appearance for a kind key
-//    comes from notification-kinds.json (beside this file) through the renderer.
+// 2. Kinds are DATA. The store names no kind; appearance and place come from
+//    notification-kinds.json (beside this file) through notification-kinds.ts.
 // 3. A running notification (live progress or `running: true`) never expires.
 //    It stays until the caller finishes it, then expires on its settled
 //    timeout. Dismissing it hides the card; its history row remains.
 // 4. Every change is published as {type, record}: subscribers do O(changed).
-// 5. `key` is the caller's stable identity for one ongoing thing (a transfer,
-//    a batch). Emitting with a live key updates that card instead of stacking
-//    a duplicate.
+// 5. `key` is the caller's stable identity for one thing that keeps changing
+//    (a transfer, an AI's row). Emitting with a key the store still holds
+//    updates that record in place, running or settled, and never stacks a copy.
+// 6. A quiet kind (its row says `place: "quiet"`) is kept in history only: it
+//    never pops up, never adds to the unread count, and is always read.
 //
 // KEY CONCEPTS
 // - visible: the card is on screen. History keeps records after they hide.
@@ -25,12 +27,16 @@
 //   opened, "Mark as read", "Mark all as read"). Unread records drive the
 //   bell's count. Merely opening the center does not mark anything read.
 // - progress.value: 0..1 for determinate, null for indeterminate.
+// - group, count, since: records with the same group read as one row (see
+//   notification-rows.ts). `count` is how many repeats one record stands for.
 // - shown: before a card pops up the center asks the page's show rules (tools/ui/show/show-rules showOf) how a
 //   notice like it shows on the toast channel; a silenced or hidden one is kept in history without a card. When the
 //   rules change, a card they now silence leaves the screen. The center never decides a rule itself.
 
 import {onShowChange, showOf, type ShowThing} from '../show-rules/show-of.ts';
 import {sayHappened} from '../happened/happened.ts';
+import {isQuietKind} from './notification-kinds.ts';
+import {rowKeyOf} from './notification-rows.ts';
 
 export interface NotificationAction {
   /** Stable id within one notification, used for keyboard focus and tests. */
@@ -54,6 +60,8 @@ export interface NotificationAction {
  *  else the `picture`, else initials. */
 export interface NotificationFace {
   name: string;
+  /** Who it is, for the face drawn when they have no picture: the same id is the same face in every app. */
+  id?: string | null;
   picture?: string | null;
   provider?: string | null;
 }
@@ -89,7 +97,7 @@ export interface NotificationInput {
   preview?: string | null;
   /** Someone is doing the work now (the face turns). Left out, a running notification counts as being worked on. */
   working?: boolean;
-  /** Stable identity for an ongoing thing; a live match is updated in place. */
+  /** Stable identity for one thing that keeps changing; a record the store still holds is updated in place. */
   key?: string;
   /**
    * Background work the person did not start: it appears in the notification
@@ -106,7 +114,8 @@ export interface NotificationInput {
   at?: number;
   /** Whether the person has read it, as the caller's store says. */
   read?: boolean;
-  /** false: it goes into the center only, with no card on screen (a list read at page open is not news again). */
+  /** false: it goes into the center only, with no card on screen (a list read at page open is not news again). true for a
+   *  row the center already holds (its `id`): it is news again, so its card comes back. */
   toast?: boolean;
   /** The caller's store is told when the person marks it read or unread; the store stays the one truth. */
   onRead?: (read: boolean) => void;
@@ -115,6 +124,13 @@ export interface NotificationInput {
   /** The id of the thing it is about in the caller's store (a request, a press that asked for work), so a control on
    *  that thing can follow what its notifications say. */
   about?: string;
+  /** Records with the same group read as one row: the newest title, how many, first and last. Running work is never
+   *  grouped; left out, nothing groups. */
+  group?: string;
+  /** How many repeats this one record stands for (a server's count of the same warning). Left out, it is 1. */
+  count?: number;
+  /** When the first of its repeats happened (ms since the epoch); `at` is the last. Left out, `at` is the first too. */
+  since?: number;
 }
 
 export interface NotificationRecord extends NotificationInput {
@@ -183,7 +199,9 @@ export const NOTICE_SUBJECT = 'notification';
 export function noticeThing(record: Pick<NotificationRecord, 'id' | 'kind' | 'title'> & {key?: string; about?: string}, channel: string): ShowThing {
   return {id: record.id, kind: record.kind, title: record.title, ...(record.key ? {key: record.key} : {}), ...(record.about ? {about: record.about} : {}), channel};
 }
-const poppedUp = (record: Pick<NotificationRecord, 'id' | 'kind' | 'title'>) => !showOf(NOTICE_SUBJECT, noticeThing(record, 'toast')).silenced;
+/** A quiet kind never pops up; every other notice asks the person's show rules. */
+const poppedUp = (record: Pick<NotificationRecord, 'id' | 'kind' | 'title'>) =>
+  !isQuietKind(record.kind) && !showOf(NOTICE_SUBJECT, noticeThing(record, 'toast')).silenced;
 /** How long a settled card stays on screen unless its caller says otherwise. */
 export const NOTIFICATION_TIMEOUT = 5000;
 
@@ -193,7 +211,7 @@ export function createNotificationCenter(options: NotificationCenterOptions = {}
   const now = options.now ?? Date.now;
   const records: NotificationRecord[] = [];
   const byId = new Map<string, NotificationRecord>();
-  const liveByKey = new Map<string, string>();
+  const byKey = new Map<string, string>();
   const listeners = new Set<(change: NotificationChange) => void>();
   let sequence = 0;
 
@@ -219,30 +237,27 @@ export function createNotificationCenter(options: NotificationCenterOptions = {}
     }
   };
 
+  // Every field the caller gives is kept (undefined is "not given"); the rules below decide what a change means.
   const apply = (record: NotificationRecord, patch: Partial<NotificationInput> & { title?: string }, settle: boolean) => {
-    const next: NotificationRecord = { ...record };
-    if (patch.title !== undefined) next.title = String(patch.title);
-    if (patch.kind !== undefined) next.kind = patch.kind;
-    if (patch.detail !== undefined) next.detail = patch.detail;
-    if (patch.chips !== undefined) next.chips = patch.chips;
+    const given = Object.fromEntries(Object.entries(patch).filter(([name, value]) => value !== undefined && name !== 'read' && name !== 'toast' && name !== 'id'));
+    const next = { ...record, ...given } as NotificationRecord;
+    next.title = patch.title !== undefined ? String(patch.title) : record.title;
     if (patch.actions !== undefined) next.actions = [...patch.actions];
     if (patch.progress !== undefined) next.progress = clampProgress(patch.progress);
     if (patch.running !== undefined) next.running = patch.running;
     else if (patch.progress !== undefined) next.running = isRunning({ ...next, progress: patch.progress });
     if (settle) { next.running = false; next.progress = null; }
     next.timeout = patch.timeout ?? (next.running ? 0 : record.running ? defaultTimeout : record.timeout);
-    // A finished or updated notification the person already dismissed comes
-    // back into view only when it changes state (running → settled), because
-    // that is news; a routine progress tick stays in the bell.
-    if (!next.quiet && (settle || (record.running && !next.running)) && poppedUp(next)) next.visible = true;
-    next.read = next.quiet || (next.read && !(settle || (record.running && !next.running)));
+    // A finished or updated notification the person already dismissed comes back into view only when it changes state
+    // (running → settled, or a new kind), because that is news; a routine progress tick stays in the bell.
+    const changed = settle || (record.running && !next.running) || (patch.kind !== undefined && patch.kind !== record.kind);
+    if (!next.quiet && changed && poppedUp(next)) next.visible = true;
+    next.read = Boolean(next.quiet) || isQuietKind(next.kind) || (record.read && !changed);
     next.updatedAt = now();
     next.revision = record.revision + 1;
-    const index = records.indexOf(record);
-    records[index] = next;
+    records[records.indexOf(record)] = next;
     byId.set(next.id, next);
-    if (!next.running && next.key && liveByKey.get(next.key) === next.id) liveByKey.delete(next.key);
-    if (next.running && next.key) liveByKey.set(next.key, next.id);
+    if (next.key) byKey.set(next.key, next.id);
     publish({ type: 'updated', record: next });
     return next;
   };
@@ -264,33 +279,36 @@ export function createNotificationCenter(options: NotificationCenterOptions = {}
       const stored = input.id ? byId.get(input.id) : undefined;
       if (stored) {
         const time = input.at ?? stored.updatedAt;
-        const next: NotificationRecord = { ...stored, ...input, id: stored.id, title: String(title), kind: input.kind ?? stored.kind,
-          actions: [...(input.actions ?? stored.actions)], read: input.read ?? stored.read, updatedAt: time, revision: stored.revision + 1 };
+        const kind = input.kind ?? stored.kind;
+        const next: NotificationRecord = { ...stored, ...input, id: stored.id, title: String(title), kind,
+          actions: [...(input.actions ?? stored.actions)], read: isQuietKind(kind) || (input.read ?? stored.read), updatedAt: time, revision: stored.revision + 1 };
+        if (input.toast && poppedUp(next)) next.visible = true; // its caller says it is news again
         records[records.indexOf(stored)] = next;
         byId.set(next.id, next);
+        if (next.key) byKey.set(next.key, next.id);
         publish({ type: 'updated', record: next });
         return handleFor(next.id);
       }
-      const liveId = input.key ? liveByKey.get(input.key) : undefined;
-      const live = liveId ? byId.get(liveId) : undefined;
-      if (live) {
-        const settle = live.running && !isRunning(input);
-        apply(live, { ...input, title }, settle);
-        return handleFor(live.id);
+      // The record this key names is updated in place, whatever state it is in (a running transfer, an AI's one row).
+      const keyed = input.key ? byId.get(byKey.get(input.key) ?? '') : undefined;
+      if (keyed) {
+        apply(keyed, { ...input, title: String(title) }, keyed.running && !isRunning(input));
+        return handleFor(keyed.id);
       }
       const running = isRunning(input);
       const time = input.at ?? now();
+      const kind = input.kind ?? DEFAULT_KIND;
       const record: NotificationRecord = {
         ...input,
         id: input.id ?? `notification-${time.toString(36)}-${(sequence++).toString(36)}`,
-        kind: input.kind ?? DEFAULT_KIND,
+        kind,
         title: String(title),
         actions: [...(input.actions ?? [])],
         progress: clampProgress(input.progress),
         running,
         timeout: input.timeout ?? (running ? 0 : defaultTimeout),
         visible: false,
-        read: input.read ?? Boolean(input.quiet),
+        read: isQuietKind(kind) || (input.read ?? Boolean(input.quiet)),
         createdAt: time,
         updatedAt: time,
         revision: 0,
@@ -300,7 +318,7 @@ export function createNotificationCenter(options: NotificationCenterOptions = {}
       const at = records.findIndex((other) => other.createdAt <= record.createdAt);
       records.splice(at < 0 ? records.length : at, 0, record);
       byId.set(record.id, record);
-      if (record.key && running) liveByKey.set(record.key, record.id);
+      if (record.key) byKey.set(record.key, record.id);
       publish({ type: 'added', record });
       // A notice that pops up is said on the happened channel, so the device's feel answers its arrival.
       if (record.visible) sayHappened({ event_kind: 'notice-arrived', kind: record.kind });
@@ -310,11 +328,18 @@ export function createNotificationCenter(options: NotificationCenterOptions = {}
     get: (id) => byId.get(id),
     history: () => [...records],
     visible: () => records.filter((record) => record.visible),
-    // A notice a show rule hides is out of the list, so it is not counted either.
-    unreadCount: () => records.reduce((count, record) => count + (record.read || showOf(NOTICE_SUBJECT, noticeThing(record, 'list')).hidden ? 0 : 1), 0),
+    // The count is the rows with a dot, not the records inside them: 500 repeats in one row are 1. A quiet kind and a
+    // notice a show rule hides are never counted.
+    unreadCount: () => {
+      const rows = new Set<string>();
+      for (const record of records) {
+        if (!record.read && !isQuietKind(record.kind) && !showOf(NOTICE_SUBJECT, noticeThing(record, 'list')).hidden) rows.add(rowKeyOf(record));
+      }
+      return rows.size;
+    },
     setRead(id, read) {
       const record = byId.get(id);
-      if (!record || record.read === read) return;
+      if (!record || record.read === read || isQuietKind(record.kind)) return;
       const next = { ...record, read };
       records[records.indexOf(record)] = next;
       byId.set(id, next);

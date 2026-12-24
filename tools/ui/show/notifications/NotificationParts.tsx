@@ -2,12 +2,12 @@
 //
 // PURPOSE
 // What every notification view shares: a notification as one glance row
-// (tools/ui/show/listing-card, form "row", whole): who it is about as its face
-// (turning while they are at it), else the kind's icon in a tile tinted by its
-// tone; the whole title; one quiet line under it (how far its work has got, its
-// detail, and when, kept current while it runs); a chip or badge only where its
-// DATA still gives one; how far it has got as the key value on the right (and as
-// a ring on the tile while it runs); and its own buttons, except the action that
+// (tools/ui/show/listing-card, form "row", whole): who it is about as their living
+// face (its ring says what they do now, its logo where they are from), else the
+// kind's icon in a glossy tile of its tone; the whole title with the state's words
+// beside it; one quiet line under it (how far its work has got and its detail);
+// when, alone on the right, kept current while it runs; how far it has got as the
+// key value (and as a ring on the tile while it runs); and its own buttons, except the action that
 // is the row's own press, which makes the whole row open it. The stacked toast and the notification center both
 // draw it, so a notification reads the same everywhere and the same way as every
 // other thing the page shows at a glance.
@@ -36,8 +36,7 @@
 // the visual-hierarchy sheets (a notification is a row).
 
 import React from 'react';
-import kindsData from './notification-kinds.json';
-import waitingOnYou from '../../../what-is-waiting-on-me/web/src/waiting-on-you.json';
+import {doingOf, fallbackAppearance, glanceTones, kindAppearance, kindRows as kinds, words} from './notification-kinds.ts';
 import {Button} from '../coss/ui/button';
 import {ShowRuleMenu} from '../show-rules/ShowRuleMenu';
 import {NOTICE_SUBJECT, noticeThing} from './notification-center';
@@ -53,60 +52,62 @@ import {rawWordsOf, shownWords} from './notification-words';
 const ListingCard = later(() => import('../listing-card/ListingCard'), module => module.ListingCard);
 
 export type NotificationKindAppearance = {icon: string; tone: string};
-/** A kind whose words pass the failure-words gate, with what shows when the title cannot pass. */
-type GatedWords = {title: string; detail: string};
-const kinds = {...kindsData.kinds, ...waitingOnYou.presentation.notification_kinds} as Record<string, Partial<NotificationKindAppearance> & {gate_words?: GatedWords}>;
-const glanceTones = kindsData.listing_tones as Record<string, string>;
 
 /** The resolved look of a kind: its DATA row, or the fallback. */
 export function notificationKindAppearance(kind?: string | null): NotificationKindAppearance {
-  const row = kind ? kinds[kind] : undefined;
-  return {
-    icon: row?.icon ?? kindsData.fallback.icon,
-    tone: row?.tone ?? kindsData.fallback.tone,
-  };
+  return kindAppearance(kind);
 }
 
 const glanceTone = (tone?: string) => (tone ? glanceTones[tone] : undefined);
 
 /** The words for when a notification happened: how long its work has been going while someone is at it, else how long
- *  ago it happened. */
+ *  ago it happened, as short as the Mac's list says it ("4m"). */
 export function notificationWhen(record: NotificationRecord, now = Date.now()): string {
-  return relativeWhen(record.at ?? record.createdAt, now);
+  return relativeWhen(record.at ?? record.createdAt, now, {short: true});
 }
+
+/** When the first of a record's repeats was; nothing for a record that happened once. */
+const firstWhen = (record: NotificationRecord) => (record.since !== undefined && record.since !== (record.at ?? record.createdAt)
+  ? words.since.replace('{first}', relativeWhen(record.since, Date.now(), {inSentence: true})) : undefined);
 
 /** Whether someone is at the work now: the record says so, or, when it does not say, it is running. */
 const isWorking = (record: NotificationRecord) => (record.working ?? record.running) === true;
 
-/** A notification as glance DATA. `when` is already in words ("just now", "2 min ago"); left out, the row has none. */
+/** A notification as glance DATA. `when` is already in words ("just now", "2 min ago"); left out, the row has none.
+ *  `count` is how many times it happened when a row stands for several (left out, the record's own repeats). */
 export function notificationListing(record: NotificationRecord, when?: string, count?: number): Listing {
   const look = notificationKindAppearance(record.kind);
+  // A record that stands for repeats says how many (a row of many records says it in the record it shows).
+  const repeats = record.count ?? count ?? 1;
   const value = record.running ? record.progress?.value : undefined;
   const measured = typeof value === 'number';
   const percent = measured ? Math.round(Math.max(0, Math.min(1, value)) * 100) : null;
-  const states = (record.chips ?? []).filter(chip => glanceTone(chip.tone) && glanceTone(chip.tone) !== glanceTone(kindsData.fallback.tone));
-  const names = (record.chips ?? []).filter(chip => !states.includes(chip));
+  // A chip with a tone is the state it is in, said in that tone after the title; one without is a name.
+  const states = (record.chips ?? []).filter(chip => chip.tone);
+  const names = (record.chips ?? []).filter(chip => !chip.tone);
   const {title, detail} = shownWords(record, kinds);
   const text = [record.running ? record.progress?.label : undefined, detail].filter(Boolean).join(' · ');
   const buttons = record.actions.filter(action => !action.press && !action.input);
-  // A face shows who is at it by turning; without one, work going on shows on the kind's tile (a ring or the loading mark).
+  // A face shows who is at it by its ring; without one, work going on shows on the kind's tile (a ring or the loading mark).
   const progress = measured ? value : !record.face && isWorking(record) ? null : undefined;
+  const {face} = record;
   return {
     id: record.id,
     form: 'row',
     whole: true,
+    whenAside: true,
     title,
     icon: look.icon,
     tone: glanceTone(look.tone),
     ...(record.preview ? {picture: record.preview} : {}),
-    ...(record.face ? {face: {...record.face, working: isWorking(record) && !measured}} : {}),
-    ...(when ? {when} : {}),
+    ...(face ? {face: {...face, id: face.id ?? face.name, doing: doingOf(record.kind) ?? (isWorking(record) ? 'working' : null)}} : {}),
+    ...(when ? {when, whenLabel: relativeWhen(record.at ?? record.createdAt)} : {}),
     ...(text ? {text} : {}),
     ...(names.length ? {chips: names.map(chip => ({label: chip.text}))} : {}),
-    ...(states[0] ? {badge: {label: states[0].text, tone: glanceTone(states[0].tone)}} : {}),
+    ...(states[0] ? {badge: {label: states[0].text, tone: glanceTone(states[0].tone) ?? glanceTone(fallbackAppearance.tone)}} : {}),
     ...(progress !== undefined ? {progress} : {}),
     ...(percent !== null ? {value: String(percent), unit: '%', valueLabel: `${percent}% done`}
-      : count && count > 1 ? {value: String(count), unit: kindsData.words.together_unit, valueLabel: kindsData.words.together.replace('{count}', String(count))} : {}),
+      : repeats > 1 ? {value: String(repeats), unit: words.together_unit, valueLabel: [words.together.replace('{count}', String(repeats)), firstWhen(record)].filter(Boolean).join(', ')} : {}),
     ...(buttons.length ? {actions: buttons.map(action => ({id: action.id ?? String(record.actions.indexOf(action)), label: action.label, ...(action.icon ? {icon: action.icon} : {}), ...(action.danger ? {danger: true} : {})}))} : {}),
   };
 }
@@ -119,12 +120,14 @@ export interface NotificationRowProps {
   when?: string;
   /** The view's own controls (close, mark as read), drawn after the notification's buttons. */
   controls?: React.ReactNode;
-  /** How many notifications this row stands for, when a view groups the ones that say the same thing. */
+  /** How many times this row stands for, when a view groups the ones that say the same thing. */
   count?: number;
+  /** The row's own press, when the view gives one (a group opens its single records); else the record's press action. */
+  onOpen?: () => void;
   className?: string;
 }
 
-/** How often a row with work going on reads its time again, so "2 min ago" keeps up while the person watches. */
+/** How often a row reads its time again, so "2m" keeps up while the list stays open. */
 const TICK_MS = 30_000;
 
 /** One notification as a glance row: its buttons run the notification's own actions, and an action marked `press` is
@@ -168,10 +171,10 @@ function NotificationDetails({raw}: {raw: string}) {
   );
 }
 
-export function NotificationRow({record, onDismiss, when, controls, count, className}: NotificationRowProps) {
+export function NotificationRow({record, onDismiss, when, controls, count, onOpen, className}: NotificationRowProps) {
   const busy = React.useRef(false);
   const [now, setNow] = React.useState(() => Date.now());
-  const ticking = record.running && when === undefined;
+  const ticking = when === undefined;
   React.useEffect(() => {
     if (!ticking) return undefined;
     const timer = window.setInterval(() => setNow(Date.now()), TICK_MS);
@@ -198,7 +201,7 @@ export function NotificationRow({record, onDismiss, when, controls, count, class
     <ListingCard
       listing={notificationListing(record, when ?? notificationWhen(record, now), count)}
       onAction={(_id, action) => { void onAction(action); }}
-      onOpen={press >= 0 ? () => { void run(press); } : undefined}
+      onOpen={onOpen ?? (press >= 0 ? () => { void run(press); } : undefined)}
       controls={<>
         {answers.map(action => <AnswerInPlace key={action.id ?? action.label} action={action} run={text => answer(action, text)} />)}
         {rawWordsOf(record, kinds) ? <NotificationDetails raw={rawWordsOf(record, kinds) ?? ''} /> : null}
